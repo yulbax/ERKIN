@@ -34,12 +34,13 @@ import io.github.yulbax.erkin.data.ThemeMode
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val backupRepository: ConfigBackupRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    stored: StoredDataCache
 ) : ViewModel() {
 
-    val uiState: StateFlow<SettingsUiState> = settingsRepository.settings
+    val uiState: StateFlow<SettingsUiState> = stored.settings
         .map { it.toUiState() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), SettingsEntity().toUiState())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), (stored.current.value?.settings ?: SettingsEntity()).toUiState())
 
     fun toggleShowSystemApps() = update { it.copy(showSystemApps = !it.showSystemApps) }
     fun setAutoConnect(value: Boolean) = update { it.copy(autoConnect = value) }

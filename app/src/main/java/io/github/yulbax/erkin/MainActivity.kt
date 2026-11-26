@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,17 +19,21 @@ import io.github.yulbax.erkin.ui.theme.ERKINTheme
 import io.github.yulbax.erkin.ui.theme.rememberDarkTheme
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServer
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
+import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.TimeSource
 import org.koin.android.ext.android.inject
 
 class MainActivity : AppCompatActivity() {
     private val incoming: IncomingServers by inject()
     private val profiles: ProfileRepository by inject()
+    private val stored: StoredDataCache by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        holdFirstFrameUntilLoaded()
         enableEdgeToEdge()
         if (savedInstanceState == null) receive(intent)
         setContent {
@@ -40,6 +46,19 @@ class MainActivity : AppCompatActivity() {
                 MainScreen()
             }
         }
+    }
+
+    private fun holdFirstFrameUntilLoaded() {
+        val since = TimeSource.Monotonic.markNow()
+        val cache = stored
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val ready = cache.waitedEnough(since)
+                if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+                return ready
+            }
+        })
     }
 
     override fun onNewIntent(intent: Intent) {

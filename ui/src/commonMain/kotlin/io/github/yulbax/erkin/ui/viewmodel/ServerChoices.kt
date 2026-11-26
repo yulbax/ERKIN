@@ -7,7 +7,6 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.profile.ChainEntry
 import io.github.yulbax.erkin.data.profile.GroupKind
 import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.ServerKind
 import io.github.yulbax.erkin.data.profile.isLink
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
@@ -18,7 +17,6 @@ import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -28,18 +26,25 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlin.time.Duration.Companion.milliseconds
 
-internal fun ViewModel.serverChoicesOf(profiles: ProfileRepository, states: VpnStateRepository, results: ProbeResults): StateFlow<ServerChoices> =
-    profiles.serverChoices(states, results).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), ServerChoices())
-
-private fun ProfileRepository.serverChoices(states: VpnStateRepository, results: ProbeResults): Flow<ServerChoices> =
+internal fun ViewModel.serverChoicesOf(stored: StoredDataCache, states: VpnStateRepository, results: ProbeResults): StateFlow<ServerChoices> =
     combine(
-        profiles,
-        groups,
+        stored.profiles,
+        stored.groups,
         states.stats.map { it.unreachableServers }.distinctUntilChanged(),
-        results.results
-    ) { servers, groups, down, resultMap ->
-        ServerChoices(ServerTree(servers, groups.associateBy { it.id }), down, resultMap)
-    }
+        results.results,
+        ::serverChoices
+    ).stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT),
+        stored.current.value?.let { serverChoices(it.profiles, it.groups, states.stats.value.unreachableServers, results.results.value) } ?: ServerChoices()
+    )
+
+private fun serverChoices(
+    servers: List<ProfileEntity>,
+    groups: List<ServerGroupEntity>,
+    down: Set<Long>,
+    results: Map<Long, ProbeResult>
+): ServerChoices = ServerChoices(ServerTree(servers, groups.associateBy { it.id }), down, results)
 
 data class ServerLabel(val name: String, val isChain: Boolean, val unreachable: Boolean = false)
 

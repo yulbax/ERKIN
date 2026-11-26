@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
+import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.ui.platform.appsCanBypass
 import androidx.room.Room
 import io.github.yulbax.erkin.data.AppDatabase
@@ -82,6 +83,7 @@ val desktopModule = module {
 
     single { VpnStateRepository() }
     single { IncomingServers() }
+    single { StoredDataCache(get(), get(), get(), get()) }
     single { VpnCommandBus() }
     single<DiagnosticsSource> { DesktopDiagnostics(get(), get(), get(), get()) }
     single<DesktopService> {

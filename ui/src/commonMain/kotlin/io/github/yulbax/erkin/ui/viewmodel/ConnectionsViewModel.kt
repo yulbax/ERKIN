@@ -45,7 +45,8 @@ class ConnectionsViewModel(
     profileRepository: ProfileRepository,
     vpnStateRepository: VpnStateRepository,
     private val rules: RoutingRuleRepository,
-    probeResults: ProbeResults
+    probeResults: ProbeResults,
+    stored: StoredDataCache
 ) : ViewModel() {
 
     val running: StateFlow<Boolean> = vpnStateRepository.state.map { it.isActive }
@@ -59,7 +60,7 @@ class ConnectionsViewModel(
         activity.map { app -> app.resolve(lookup.find(app.app, app.path)) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
-    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(profileRepository, vpnStateRepository, probeResults)
+    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
     val ruleIndex: StateFlow<RuleIndex> = combine(rules.rules, profileRepository.groups) { own, groups ->
         RuleIndex(own.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules })

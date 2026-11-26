@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.di
 
 import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
+import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import android.content.Context
 import androidx.room.Room
 import io.github.yulbax.erkin.data.AppDao
@@ -185,4 +186,8 @@ class AppModule {
 
     @Single
     fun incomingServers(): IncomingServers = IncomingServers()
+
+    @Single
+    fun storedDataCache(settings: SettingsRepository, apps: AppDao, profiles: ProfileRepository, log: AppLog): StoredDataCache =
+        StoredDataCache(settings, apps, profiles, log)
 }

@@ -603,7 +603,7 @@ private fun ChannelsRow(c: ErkinScreenContent, cardBelow: Boolean = false) {
             active = c.stats.vpnActive,
             up = c.stats.vpnUp,
             hasApps = c.ui.hasVpnApps,
-            noServers = c.servers.profiles.isEmpty(),
+            noServers = c.servers.noServers,
             latencyMs = c.stats.vpnLatencyMs,
             country = c.stats.vpnCountry,
             wholeGroup = c.servers.tree.wholeGroupOf(c.servers.selected) != null,

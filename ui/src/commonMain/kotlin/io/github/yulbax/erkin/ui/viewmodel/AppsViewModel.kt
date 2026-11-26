@@ -13,7 +13,6 @@ import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.hasOwnChannel
-import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.ui.platform.supportsSystemAppsFilter
 import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.vpn.ProbeResults
@@ -45,16 +44,16 @@ class AppsViewModel(
     private val appDao: AppDao,
     private val installedAppsRepository: InstalledAppsSource,
     private val settingsRepository: SettingsRepository,
-    profileRepository: ProfileRepository,
     vpnStateRepository: VpnStateRepository,
-    probeResults: ProbeResults
+    probeResults: ProbeResults,
+    stored: StoredDataCache
 ) : ViewModel() {
 
-    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(profileRepository, vpnStateRepository, probeResults)
+    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
-    val appsHintSeen: StateFlow<Boolean> = settingsRepository.settings
+    val appsHintSeen: StateFlow<Boolean> = stored.settings
         .map { it.appsHintSeen }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), stored.current.value?.settings?.appsHintSeen ?: true)
 
     fun dismissAppsHint() {
         viewModelScope.launch {

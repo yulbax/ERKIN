@@ -24,14 +24,15 @@ class ChainsViewModel(
     private val profileRepository: ProfileRepository,
     private val settingsRepository: SettingsRepository,
     vpnStateRepository: VpnStateRepository,
-    probeResults: ProbeResults
+    probeResults: ProbeResults,
+    stored: StoredDataCache
 ) : ViewModel() {
 
-    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(profileRepository, vpnStateRepository, probeResults)
+    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
-    val hintSeen: StateFlow<Boolean> = settingsRepository.settings
+    val hintSeen: StateFlow<Boolean> = stored.settings
         .map { it.chainsHintSeen }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), stored.current.value?.settings?.chainsHintSeen ?: true)
 
     fun dismissHint() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -40,7 +41,7 @@ class ChainsViewModel(
     }
 
     val profiles: StateFlow<List<ProfileEntity>> =
-        profileRepository.profiles.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+        stored.profiles.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), stored.current.value?.profiles.orEmpty())
 
     fun save(existing: ProfileEntity?, name: String, chain: ProxyChain, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {

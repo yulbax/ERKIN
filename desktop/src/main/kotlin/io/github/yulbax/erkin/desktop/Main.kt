@@ -33,6 +33,7 @@ import io.github.yulbax.erkin.ui.platform.ProvideAppLocale
 import io.github.yulbax.erkin.ui.screens.MainScreen
 import io.github.yulbax.erkin.ui.theme.ERKINTheme
 import io.github.yulbax.erkin.ui.theme.rememberDarkTheme
+import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.VpnController
 import io.github.yulbax.erkin.vpn.VpnStateRepository
@@ -67,6 +68,7 @@ fun main() {
     autoConnect(koin.get(), koin.get(), koin.get(), koin.get())
 
     val vpnState = koin.get<VpnStateRepository>().state
+    runBlocking { koin.get<StoredDataCache>().awaitLoaded() }
 
     application {
         val icon = remember { BitmapPainter(Image.makeFromEncoded(appIconBytes()).toComposeImageBitmap()) }

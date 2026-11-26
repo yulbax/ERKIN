@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.ui
 
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
+import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.rulelist.InstalledSet
@@ -177,6 +178,7 @@ class DesktopRenderTest {
                     single { ServerChecks(get(), get(), get()) }
                     single { VpnStateRepository() }
                     single { IncomingServers() }
+                    single { StoredDataCache(get(), get(), get(), get()) }
                     single { VpnCommandBus() }
                     single<VpnLauncher> { VpnLauncher { } }
                     single<AppLog> { SilentLog }

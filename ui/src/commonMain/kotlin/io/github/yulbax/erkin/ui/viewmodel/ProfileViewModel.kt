@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
 import io.github.yulbax.erkin.data.profile.ServerNode
+import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.profile.ServerTree
 import io.github.yulbax.erkin.data.profile.ServerFolder
 import kotlinx.coroutines.flow.filter
@@ -65,6 +66,7 @@ sealed interface ServerError {
 }
 
 data class ServersUiState(
+    val loaded: Boolean = false,
     val tree: ServerTree = ServerTree(),
     val selected: ProfileEntity? = null,
     val results: Map<Long, ProbeResult> = emptyMap(),
@@ -77,6 +79,7 @@ data class ServersUiState(
     val profiles: List<ProfileEntity> get() = tree.profiles
     val groups: Map<Long, ServerGroupEntity> get() = tree.groups
     val testing: Boolean get() = testingIds.isNotEmpty()
+    val noServers: Boolean get() = loaded && profiles.isEmpty()
     val choices: ServerChoices by lazy { ServerChoices(tree, results = results) }
 
     fun group(id: Long): ServerNode.Group? = tree.group(id)
@@ -91,6 +94,7 @@ class ProfileViewModel(
     private val probeResults: ProbeResults,
     private val log: AppLog,
     private val states: VpnStateRepository,
+    stored: StoredDataCache,
     ruleListDatabase: RuleListDatabase
 ) : ViewModel() {
 
@@ -102,30 +106,61 @@ class ProfileViewModel(
     private val _unreachable = MutableSharedFlow<List<Long>>(extraBufferCapacity = 1)
     val unreachable: SharedFlow<List<Long>> = _unreachable
 
-    private val groups = combine(profileRepository.groups, _refreshing) { stored, refreshing ->
-        stored.associateBy { it.id } to refreshing
-    }
+    private val activity = combine(
+        probeResults.results,
+        probeResults.compared,
+        serverTests.testing,
+        _refreshing,
+        _error,
+        ::ServerActivity
+    )
 
     val uiState: StateFlow<ServersUiState> = combine(
-        profileRepository.profiles,
-        profileRepository.selected,
-        combine(probeResults.results, probeResults.compared, serverTests.testing) { results, compared, testingIds ->
-            Triple(results, ProbeResults.fastest(results, compared), testingIds)
-        },
-        groups,
-        combine(_error, settingsRepository.settings.map { it.serverSort() == ServerSort.MANUAL }.distinctUntilChanged()) { error, manual -> error to manual }
-    ) { profiles, selected, (results, fastest, testingIds), (stored, refreshing), (error, manualOrder) ->
-        ServersUiState(
-            tree = ServerTree(profiles, stored),
-            selected = selected,
-            results = results,
-            fastest = fastest,
-            testingIds = testingIds,
-            refreshing = refreshing,
-            error = error,
-            manualOrder = manualOrder
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), ServersUiState())
+        stored.profiles,
+        stored.selected,
+        stored.groups,
+        stored.settings,
+        activity,
+        ::serversUiState
+    ).stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000.milliseconds),
+        stored.current.value?.let { serversUiState(it.profiles, it.selected, it.groups, it.settings, currentActivity()) } ?: ServersUiState()
+    )
+
+    private fun currentActivity() = ServerActivity(
+        probeResults.results.value,
+        probeResults.compared.value,
+        serverTests.testing.value,
+        _refreshing.value,
+        _error.value
+    )
+
+    private fun serversUiState(
+        profiles: List<ProfileEntity>,
+        selected: ProfileEntity?,
+        groups: List<ServerGroupEntity>,
+        settings: SettingsEntity,
+        activity: ServerActivity
+    ) = ServersUiState(
+        loaded = true,
+        tree = ServerTree(profiles, groups.associateBy { it.id }),
+        selected = selected,
+        results = activity.results,
+        fastest = ProbeResults.fastest(activity.results, activity.compared),
+        testingIds = activity.testing,
+        refreshing = activity.refreshing,
+        error = activity.error,
+        manualOrder = settings.serverSort() == ServerSort.MANUAL
+    )
+
+    private data class ServerActivity(
+        val results: Map<Long, ProbeResult>,
+        val compared: Set<Long>,
+        val testing: Set<Long>,
+        val refreshing: Set<Long>,
+        val error: ServerError?
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val waitingLists: StateFlow<Set<String>> = profileRepository.groups

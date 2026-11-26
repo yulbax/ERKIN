@@ -47,7 +47,11 @@ import io.github.yulbax.erkin.vpn.core.ProbeResult
 
 @Composable
 internal fun ServerListPanel(c: ErkinScreenContent, modifier: Modifier) {
-    if (c.servers.profiles.isEmpty()) {
+    if (!c.servers.loaded) {
+        Box(modifier)
+        return
+    }
+    if (c.servers.noServers) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             EmptyState(
                 text = stringResource(Res.string.servers_empty),

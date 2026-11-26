@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
-import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
@@ -27,16 +26,16 @@ class RulesViewModel(
     private val repository: RoutingRuleRepository,
     private val settingsRepository: SettingsRepository,
     ruleListDatabase: RuleListDatabase,
-    profileRepository: ProfileRepository,
     vpnStateRepository: VpnStateRepository,
     appDao: AppDao,
     installedApps: InstalledAppsSource,
-    probeResults: ProbeResults
+    probeResults: ProbeResults,
+    stored: StoredDataCache
 ) : ViewModel() {
 
     val apps: StateFlow<List<RuleAppChoice>> = ruleAppChoicesOf(installedApps, appDao)
 
-    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(profileRepository, vpnStateRepository, probeResults)
+    val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
     val rules: StateFlow<List<RoutingRuleEntity>> =
         repository.rules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
