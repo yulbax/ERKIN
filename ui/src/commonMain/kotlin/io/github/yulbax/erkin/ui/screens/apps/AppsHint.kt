@@ -2,7 +2,6 @@ package io.github.yulbax.erkin.ui.screens.apps
 
 import io.github.yulbax.erkin.ui.components.HintCard
 import io.github.yulbax.erkin.ui.platform.appsCanBypass
-import io.github.yulbax.erkin.ui.platform.platformChannels
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -39,7 +38,7 @@ internal fun AppsHint(onDismiss: () -> Unit) {
         }
     ) {
         Spacer(Modifier.height(8.dp))
-        platformChannels.forEach { TypeLine(it, stringResource(it.ui.hint)) }
+        ConnectionType.entries.forEach { TypeLine(it, stringResource(it.ui.hint)) }
         if (appsCanBypass) {
             Spacer(Modifier.height(4.dp))
             Text(

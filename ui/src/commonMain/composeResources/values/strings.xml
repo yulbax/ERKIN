@@ -105,12 +105,14 @@
     <string name="apps_hint_title">How traffic is routed</string>
     <string name="apps_hint_direct">traffic goes directly through ERKIN, rules apply</string>
     <string name="apps_hint_bypass">traffic goes around ERKIN, the app is outside the tunnel</string>
+    <string name="apps_hint_bypass_desktop">traffic goes straight out ahead of every rule; the app still sees the VPN</string>
     <string name="apps_hint_byedpi">traffic goes through ByeDPI</string>
     <string name="apps_hint_vpn">traffic goes through the VPN · pick a server with › in the channel menu</string>
     <string name="connection_type_block">Block</string>
     <string name="apps_hint_block">no network access while ERKIN is connected</string>
     <string name="apps_block_note">While ERKIN is connected</string>
     <string name="apps_bypass_note">The app is outside the tunnel</string>
+    <string name="apps_bypass_note_desktop">Straight out, ahead of the rules</string>
     <string name="apps_direct_note">Rules and Connections</string>
     <string name="apps_hint_ru_default">ru/vk/yandex apps start in Bypass</string>
     <string name="app_server_main">Main · %1$s</string>
@@ -274,7 +276,7 @@
     <string name="rules_title">Rules</string>
     <string name="rules_description">Rules are checked from top to bottom and the first match wins. A matching rule overrides the app&apos;s channel.</string>
     <string name="rules_scope_tunneled">On Android rules apply to apps in every channel except Bypass: Bypass apps go around ERKIN completely.</string>
-    <string name="rules_scope_all">Rules apply to all traffic on this computer.</string>
+    <string name="rules_scope_all">Rules apply to all traffic on this computer except apps in Bypass: they go straight out ahead of every rule.</string>
     <string name="rules_empty">No rules yet. Traffic follows each app&apos;s channel.</string>
     <string name="add_rule">Add rule</string>
     <string name="edit_rule">Edit rule</string>

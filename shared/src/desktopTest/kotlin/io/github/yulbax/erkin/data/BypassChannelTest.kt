@@ -55,10 +55,15 @@ class BypassChannelTest {
     }
 
     @Test
-    fun theDesktopRestoresBypassAppsAsDirect() {
-        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, apps = mapOf("bank" to "BYPASS"))
+    fun theDesktopKeepsBypassAppsButNotBypassForNewApps() {
+        val backup = AppConfigBackup(
+            version = AppConfigBackup.CURRENT_VERSION,
+            apps = mapOf("bank" to "BYPASS"),
+            settings = SettingsEntity(newAppsConnectionType = "BYPASS")
+        ).adaptedTo(appsCanBypass = false)
 
-        assertEquals(mapOf("bank" to "DIRECT"), backup.adaptedTo(appsCanBypass = false).apps)
+        assertEquals(mapOf("bank" to "BYPASS"), backup.apps)
+        assertEquals("DIRECT", backup.settings?.newAppsConnectionType)
     }
 
     private fun upgrade(appsCanBypass: Boolean, tunnelDirectApps: Boolean, check: (SQLiteConnection) -> Unit) {

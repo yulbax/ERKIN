@@ -251,6 +251,7 @@ object MihomoConfigBuilder {
                 add("IN-NAME,$PROBE_LISTENER,$vpnTarget")
                 if (byeDpiProbePort != null) add("IN-NAME,$BYEDPI_PROBE_LISTENER,$BYEDPI_PROXY")
                 desktop?.directProcesses?.forEach { name -> platform.processIds(name).forEach { add("$PROCESS_NAME,$it,$DIRECT") } }
+                if (desktop != null) processChannels(listOf(engine.bypassPackages to { DIRECT }), platform)
                 val blocked = engine.blockedPackages.toSet()
                 val (blockedAppRules, listedRules) = rules.partition { it.app in blocked }
                 engine.blockedPackages.forEach { app ->
@@ -272,17 +273,14 @@ object MihomoConfigBuilder {
                     }
                 }
                 if (desktop != null) {
-                    val direct = (directPaths + engine.directPackages + engine.bypassPackages).distinct()
-                    val channels = listOf<Pair<List<String>, (String) -> String>>(
-                        byeDpiPackages to { BYEDPI_PROXY },
-                        vpnPackages to vpnTargetOf,
-                        direct to { DIRECT }
+                    processChannels(
+                        listOf(
+                            byeDpiPackages to { BYEDPI_PROXY },
+                            vpnPackages to vpnTargetOf,
+                            (directPaths + engine.directPackages).distinct() to { DIRECT }
+                        ),
+                        platform
                     )
-                    channels.forEach { (apps, target) -> processRules(PROCESS_PATH, apps.filter(::isExecutablePath), platform, target) }
-                    channels.forEach { (apps, target) -> processRules(PROCESS_NAME, apps.filterNot(::isExecutablePath), platform, target) }
-                    if (platform.childrenInheritChannels) {
-                        channels.forEach { (apps, target) -> processRules(PROCESS_NAME, apps.filter(::isExecutablePath), platform, target) }
-                    }
                 } else {
                     processRules(PROCESS_NAME, byeDpiPackages, platform) { BYEDPI_PROXY }
                     processRules(PROCESS_NAME, vpnPackages, platform, vpnTargetOf)
@@ -348,6 +346,14 @@ object MihomoConfigBuilder {
     private fun appCondition(app: String, platform: MihomoPlatform): String {
         val matches = appMatches(app, platform).map { "($it)" }
         return matches.singleOrNull() ?: "(OR,(${matches.joinToString(",")}))"
+    }
+
+    private fun JsonArrayBuilder.processChannels(channels: List<Pair<List<String>, (String) -> String>>, platform: MihomoPlatform) {
+        channels.forEach { (apps, target) -> processRules(PROCESS_PATH, apps.filter(::isExecutablePath), platform, target) }
+        channels.forEach { (apps, target) -> processRules(PROCESS_NAME, apps.filterNot(::isExecutablePath), platform, target) }
+        if (platform.childrenInheritChannels) {
+            channels.forEach { (apps, target) -> processRules(PROCESS_NAME, apps.filter(::isExecutablePath), platform, target) }
+        }
     }
 
     private fun JsonArrayBuilder.processRules(

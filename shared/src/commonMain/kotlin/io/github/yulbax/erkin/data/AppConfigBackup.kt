@@ -21,7 +21,7 @@ data class AppConfigBackup(
         val bypass = ConnectionType.BYPASS.wire
         val direct = ConnectionType.DIRECT.wire
         fun channel(app: String?, wire: String): String = when {
-            !appsCanBypass && wire == bypass -> direct
+            !appsCanBypass && app == null && wire == bypass -> direct
             appsCanBypass && version < BYPASS_VERSION && !directAppsTunneled && wire == direct && app !in ruleApps -> bypass
             else -> wire
         }

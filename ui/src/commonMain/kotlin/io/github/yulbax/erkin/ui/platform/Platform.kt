@@ -67,7 +67,7 @@ expect val supportsSystemAppsFilter: Boolean
 
 expect val appsCanBypass: Boolean
 
-val platformChannels: List<ConnectionType> = ConnectionType.entries.filter { appsCanBypass || it != ConnectionType.BYPASS }
+val newAppsChannels: List<ConnectionType> = ConnectionType.FOR_NEW_APPS.filter { appsCanBypass || it != ConnectionType.BYPASS }
 
 expect val revealInFolder: ((path: String) -> Unit)?
 

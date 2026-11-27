@@ -103,11 +103,13 @@
     <string name="apps_hint_title">Как направляется трафик</string>
     <string name="apps_hint_direct">трафик идёт через ERKIN напрямую, работают правила</string>
     <string name="apps_hint_bypass">трафик идёт мимо ERKIN, приложение вне туннеля</string>
+    <string name="apps_hint_bypass_desktop">трафик идёт напрямую раньше всех правил, приложение видит VPN</string>
     <string name="apps_hint_byedpi">трафик идёт через ByeDPI</string>
     <string name="apps_hint_vpn">трафик идёт через VPN · сервер выбирается кнопкой › в меню канала</string>
     <string name="apps_hint_block">нет доступа к сети, пока ERKIN подключён</string>
     <string name="apps_block_note">Пока ERKIN подключён</string>
     <string name="apps_bypass_note">Приложение вне туннеля</string>
+    <string name="apps_bypass_note_desktop">Напрямую, раньше правил</string>
     <string name="apps_direct_note">Правила и «Соединения»</string>
     <string name="apps_hint_ru_default">Приложения ru/vk/yandex сразу попадают в Bypass</string>
     <string name="app_server_main">Основной · %1$s</string>
@@ -270,7 +272,7 @@
     <string name="rules_title">Правила</string>
     <string name="rules_description">Правила проверяются сверху вниз, срабатывает первое подходящее. Подходящее правило важнее канала приложения.</string>
     <string name="rules_scope_tunneled">На Android правила действуют на приложения во всех каналах, кроме Bypass: такие приложения идут мимо ERKIN.</string>
-    <string name="rules_scope_all">Правила действуют на весь трафик компьютера.</string>
+    <string name="rules_scope_all">Правила действуют на весь трафик компьютера, кроме приложений в Bypass: они идут напрямую раньше всех правил.</string>
     <string name="rules_empty">Правил пока нет. Трафик идёт по каналу приложения.</string>
     <string name="add_rule">Добавить</string>
     <string name="edit_rule">Изменить правило</string>

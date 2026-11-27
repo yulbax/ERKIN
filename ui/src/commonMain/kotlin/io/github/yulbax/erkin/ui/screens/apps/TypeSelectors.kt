@@ -52,7 +52,6 @@ import io.github.yulbax.erkin.ui.components.label
 import io.github.yulbax.erkin.ui.components.ui
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.platform.appsCanBypass
-import io.github.yulbax.erkin.ui.platform.platformChannels
 import org.jetbrains.compose.resources.StringResource
 import io.github.yulbax.erkin.ui.theme.LocalDarkTheme
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
@@ -63,17 +62,13 @@ internal class ChannelChoice(val type: ConnectionType, val note: StringResource?
 
 private val BLOCK_CHOICE = ChannelChoice(ConnectionType.BLOCK, Res.string.apps_block_note)
 
-internal val appChannelChoices: List<ChannelChoice> = if (appsCanBypass) {
-    listOf(
-        ChannelChoice(ConnectionType.BYPASS, Res.string.apps_bypass_note),
-        ChannelChoice(ConnectionType.DIRECT, Res.string.apps_direct_note),
-        ChannelChoice(ConnectionType.BYEDPI),
-        ChannelChoice(ConnectionType.VPN),
-        BLOCK_CHOICE
-    )
-} else {
-    listOf(ChannelChoice(ConnectionType.DIRECT), ChannelChoice(ConnectionType.BYEDPI), ChannelChoice(ConnectionType.VPN), BLOCK_CHOICE)
-}
+internal val appChannelChoices: List<ChannelChoice> = listOf(
+    ChannelChoice(ConnectionType.BYPASS, if (appsCanBypass) Res.string.apps_bypass_note else Res.string.apps_bypass_note_desktop),
+    ChannelChoice(ConnectionType.DIRECT, Res.string.apps_direct_note),
+    ChannelChoice(ConnectionType.BYEDPI),
+    ChannelChoice(ConnectionType.VPN),
+    BLOCK_CHOICE
+)
 
 internal val ruleChannelChoices: List<ChannelChoice> =
     listOf(ChannelChoice(ConnectionType.DIRECT), ChannelChoice(ConnectionType.BYEDPI), ChannelChoice(ConnectionType.VPN), BLOCK_CHOICE)
@@ -283,7 +278,7 @@ internal fun BulkChannelBar(
     onChooseServer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val types = platformChannels
+    val types = ConnectionType.entries
     val lastIndex = if (canChooseServer) types.size else types.lastIndex
     BoxWithConstraints(modifier) {
         val serverWidth = if (canChooseServer) BULK_SERVER_WIDTH + BULK_SPACING else 0.dp

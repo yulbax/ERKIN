@@ -2,7 +2,7 @@
 
 Har bir ilova kanallardan biri orqali ishlaydi:
 
-- **Bypass** — ERKIN’ni chetlab, usiz holatdagidek. Ilova tunneldan tashqarida, qoidalar unga taʼsir qilmaydi. Faqat Android’da bor.
+- **Bypass** — ERKIN’ni chetlab, usiz holatdagidek. Ilova tunneldan tashqarida, qoidalar unga taʼsir qilmaydi. Kompyuterda uning trafigi baribir ERKIN orqali oʻtadi: barcha qoidalardan oldin toʻgʻridan-toʻgʻri chiqadi, lekin ilova VPN’ni koʻradi va «Ulanishlar»da koʻrinadi.
 - **Direct** — ERKIN orqali toʻgʻridan-toʻgʻri, serversiz. Qoidalar ishlaydi, ilova «Ulanishlar»da koʻrinadi, lekin VPN’ni koʻradi.
 - **ByeDPI** — qurilmadagi ByeDPI orqali, server kerak emas.
 - **VPN** — server orqali.

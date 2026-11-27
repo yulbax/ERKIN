@@ -103,11 +103,13 @@
     <string name="apps_hint_title">Trafik qanday yoʻnaltiriladi</string>
     <string name="apps_hint_direct">trafik ERKIN orqali toʻgʻridan-toʻgʻri boradi, qoidalar ishlaydi</string>
     <string name="apps_hint_bypass">trafik ERKIN’ni chetlab oʻtadi, ilova tunneldan tashqarida</string>
+    <string name="apps_hint_bypass_desktop">trafik barcha qoidalardan oldin toʻgʻridan-toʻgʻri chiqadi, ilova VPN’ni koʻradi</string>
     <string name="apps_hint_byedpi">trafik ByeDPI orqali boradi</string>
     <string name="apps_hint_vpn">trafik VPN orqali boradi · server kanal menyusidagi › tugmasi bilan tanlanadi</string>
     <string name="apps_hint_block">ERKIN ulangan paytda tarmoqqa kirish yoʻq</string>
     <string name="apps_block_note">ERKIN ulangan paytda</string>
     <string name="apps_bypass_note">Ilova tunneldan tashqarida</string>
+    <string name="apps_bypass_note_desktop">Toʻgʻridan-toʻgʻri, qoidalardan oldin</string>
     <string name="apps_direct_note">Qoidalar va «Ulanishlar»</string>
     <string name="apps_hint_ru_default">ru/vk/yandex ilovalari Bypass kanalida boshlanadi</string>
     <string name="app_server_main">Asosiy · %1$s</string>
@@ -264,7 +266,7 @@
     <string name="rules_title">Qoidalar</string>
     <string name="rules_description">Qoidalar yuqoridan pastga tekshiriladi va birinchi mos kelgani ishlaydi. Mos kelgan qoida ilova kanalidan ustun turadi.</string>
     <string name="rules_scope_tunneled">Android’da qoidalar Bypass’dan boshqa barcha kanallardagi ilovalarga taʼsir qiladi: Bypass ilovalari ERKIN’ni butunlay chetlab oʻtadi.</string>
-    <string name="rules_scope_all">Qoidalar ushbu kompyuterdagi barcha trafikka taʼsir qiladi.</string>
+    <string name="rules_scope_all">Qoidalar ushbu kompyuterdagi barcha trafikka taʼsir qiladi, Bypass’dagi ilovalardan tashqari: ular barcha qoidalardan oldin toʻgʻridan-toʻgʻri chiqadi.</string>
     <string name="rules_empty">Hozircha qoidalar yoʻq. Trafik har bir ilovaning kanali boʻyicha boradi.</string>
     <string name="add_rule">Qoida qoʻshish</string>
     <string name="edit_rule">Qoidani tahrirlash</string>

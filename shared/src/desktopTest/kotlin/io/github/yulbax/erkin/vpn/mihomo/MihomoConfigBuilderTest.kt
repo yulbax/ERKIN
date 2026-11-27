@@ -184,14 +184,30 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
-    fun aDesktopBypassAppGoesDirectWhenNewAppsUseTheVpn() {
-        val engine = engine(listOf(vless), "p1", emptyList(), emptyList())
-            .copy(newApps = ConnectionType.VPN, bypassPackages = listOf("legacy-name"), directPaths = listOf("/usr/bin/bank"))
+    fun aDesktopBypassAppGoesDirectAheadOfEveryRule() {
+        val engine = engine(listOf(vless), "p1", emptyList(), emptyList()).copy(
+            newApps = ConnectionType.VPN,
+            bypassPackages = listOf("/usr/bin/bank", "legacy-name"),
+            directPaths = listOf("/usr/bin/notes"),
+            network = NetworkOptions(blockQuic = true),
+            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "bank.example", RuleTarget.VPN))
+        )
         val rules = Json.parseToJsonElement(
             MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList()))
         ).jsonObject.rules()
 
-        assertEquals(listOf("IN-NAME,probe-in,p1", "PROCESS-PATH,/usr/bin/bank,DIRECT", "PROCESS-NAME,legacy-name,DIRECT", "MATCH,p1"), rules)
+        assertEquals(
+            listOf(
+                "IN-NAME,probe-in,p1",
+                "PROCESS-PATH,/usr/bin/bank,DIRECT",
+                "PROCESS-NAME,legacy-name,DIRECT",
+                "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
+                "DOMAIN-SUFFIX,bank.example,p1",
+                "PROCESS-PATH,/usr/bin/notes,DIRECT",
+                "MATCH,p1"
+            ),
+            rules
+        )
     }
 
     @Test

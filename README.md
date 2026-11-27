@@ -40,7 +40,8 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
 
 - **Per-app routing.** Assign every app one of five modes:
   - **Bypass** — leaves the device around ERKIN, with its real IP; the app does not see
-    the VPN. Android only.
+    the VPN. On a computer the app still passes ERKIN: it goes straight out ahead of every
+    rule, but it sees the VPN.
   - **Direct** — goes through ERKIN straight out, so rules apply and it shows up in
     Connections.
   - **VPN** — tunnelled through your proxy server, the main one or a server or chain of its own.
@@ -104,7 +105,7 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
   tunnel, and only if you route it there. ERKIN exposes no password-free SOCKS or HTTP port
   into the core: its only local listener, used for health checks and latency tests, takes a
   random password generated on every connect, so another app cannot send traffic through
-  your server or learn its exit IP. Bypass apps never enter the tunnel at all.
+  your server or learn its exit IP. On Android Bypass apps never enter the tunnel at all.
 - **No system proxy, control API or telemetry.** ERKIN does not change the system proxy
   settings, opens no control API and sends no telemetry.
 
@@ -126,7 +127,8 @@ ERKIN combines two engines behind a single tunnel interface:
 
 - **[mihomo](https://github.com/MetaCubeX/mihomo)** owns the tunnel and dispatches traffic
   per app — *VPN* apps to the upstream server, *ByeDPI* apps to the local bypass proxy,
-  *Direct* apps straight out; on Android *Bypass* apps never enter the tunnel. ERKIN uses
+  *Direct* apps straight out; on Android *Bypass* apps never enter the tunnel, and on a
+  computer they go straight out ahead of every rule. ERKIN uses
   the official mihomo release behind a thin wrapper (`core/mihomo`). The same core runs
   everywhere: as a Go Mobile library inside the app on Android, and inside the `erkin-service`
   background service on the desktop, which starts with the app and stops shortly after it

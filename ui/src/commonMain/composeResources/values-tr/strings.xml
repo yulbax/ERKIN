@@ -103,11 +103,13 @@
     <string name="apps_hint_title">Trafik nasıl yönlendirilir</string>
     <string name="apps_hint_direct">trafik ERKIN üzerinden doğrudan gider, kurallar çalışır</string>
     <string name="apps_hint_bypass">trafik ERKIN’i atlar, uygulama tünelin dışında</string>
+    <string name="apps_hint_bypass_desktop">trafik tüm kurallardan önce doğrudan çıkar, uygulama VPN’i görür</string>
     <string name="apps_hint_byedpi">trafik ByeDPI üzerinden gider</string>
     <string name="apps_hint_vpn">trafik VPN üzerinden gider · sunucuyu kanal menüsündeki › ile seçin</string>
     <string name="apps_hint_block">ERKIN bağlıyken ağ erişimi yok</string>
     <string name="apps_block_note">ERKIN bağlıyken</string>
     <string name="apps_bypass_note">Uygulama tünelin dışında</string>
+    <string name="apps_bypass_note_desktop">Doğrudan, kurallardan önce</string>
     <string name="apps_direct_note">Kurallar ve «Bağlantılar»</string>
     <string name="apps_hint_ru_default">ru/vk/yandex uygulamaları Bypass kanalında başlar</string>
     <string name="app_server_main">Ana · %1$s</string>
@@ -264,7 +266,7 @@
     <string name="rules_title">Kurallar</string>
     <string name="rules_description">Kurallar yukarıdan aşağıya denetlenir ve ilk eşleşen geçerli olur. Eşleşen kural, uygulamanın kanalını geçersiz kılar.</string>
     <string name="rules_scope_tunneled">Android’de kurallar Bypass dışındaki tüm kanallardaki uygulamalara uygulanır: Bypass uygulamaları ERKIN’i tamamen atlar.</string>
-    <string name="rules_scope_all">Kurallar bu bilgisayardaki tüm trafiğe uygulanır.</string>
+    <string name="rules_scope_all">Kurallar bu bilgisayardaki tüm trafiğe uygulanır, Bypass’taki uygulamalar hariç: onlar tüm kurallardan önce doğrudan çıkar.</string>
     <string name="rules_empty">Henüz kural yok. Trafik her uygulamanın kanalını izler.</string>
     <string name="add_rule">Kural ekle</string>
     <string name="edit_rule">Kuralı düzenle</string>
