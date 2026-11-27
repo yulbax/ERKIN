@@ -75,6 +75,22 @@ func TestTheOwnerOfALiveSocketIsFound(t *testing.T) {
 	}
 }
 
+func TestAUDPSocketBoundToEveryAddressIsFound(t *testing.T) {
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero})
+	if err != nil {
+		t.Skip(err)
+	}
+	defer conn.Close()
+	port := uint16(conn.LocalAddr().(*net.UDPAddr).Port)
+	if !sockDiagWorks() {
+		t.Skip("sock_diag is unavailable")
+	}
+	pid, _, ok := connectionOwner("udp", netip.MustParseAddr("198.18.0.1"), port)
+	if !ok || pid != os.Getpid() {
+		t.Fatalf("owner %d, want %d", pid, os.Getpid())
+	}
+}
+
 func TestADualStackSocketTalkingToIPv4IsFound(t *testing.T) {
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -159,4 +175,14 @@ func TestTheHostProcessTableNamesTheOwnerOfEachProcess(t *testing.T) {
 			t.Fatalf("pid %d owner %q, want %q", process.PID, process.Owner, want[process.PID])
 		}
 	}
+}
+
+func sockDiagWorks() bool {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return false
+	}
+	defer listener.Close()
+	_, _, ok := connectionOwner("tcp", netip.MustParseAddr("127.0.0.1"), uint16(listener.Addr().(*net.TCPAddr).Port))
+	return ok
 }

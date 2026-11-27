@@ -204,6 +204,7 @@ func socketIn(network string, source netip.Addr, port uint16) (uint32, uint32, b
 		return 0, 0, false
 	}
 	native := nativeEndian()
+	var wildcard []byte
 	for _, message := range messages {
 		data := message.Data
 		if len(data) < inetDiagMessageSize || binary.BigEndian.Uint16(data[inetDiagPortOffset:]) != port {
@@ -218,6 +219,12 @@ func socketIn(network string, source netip.Addr, port uint16) (uint32, uint32, b
 		if address == source.Unmap() {
 			return native.Uint32(data[inetDiagInodeOffset:]), native.Uint32(data[inetDiagUidOffset:]), true
 		}
+		if address.IsUnspecified() && wildcard == nil {
+			wildcard = data
+		}
+	}
+	if wildcard != nil {
+		return native.Uint32(wildcard[inetDiagInodeOffset:]), native.Uint32(wildcard[inetDiagUidOffset:]), true
 	}
 	return 0, 0, false
 }
