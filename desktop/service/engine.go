@@ -48,7 +48,6 @@ func (e *engine) start(config string, resolvedProxy string, resolver string) err
 			return err
 		}
 	}
-	setRuledProcesses(config)
 	config, tunnel, err := openTunnel(config)
 	if err != nil {
 		return err

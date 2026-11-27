@@ -2,4 +2,4 @@
 
 package main
 
-func setRuledProcesses(string) {}
+func setHelperProcesses([]string) {}

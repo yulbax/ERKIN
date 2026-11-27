@@ -15,23 +15,24 @@ import (
 )
 
 type request struct {
-	ID       int64  `json:"id"`
-	Op       string `json:"op"`
-	Config   string `json:"config,omitempty"`
-	Proxies  string `json:"proxies,omitempty"`
-	Resolved string `json:"resolved,omitempty"`
-	Resolver string `json:"resolver,omitempty"`
-	URL      string `json:"url,omitempty"`
-	Path     string `json:"path,omitempty"`
-	Name     string `json:"name,omitempty"`
-	Key      string `json:"key,omitempty"`
-	Format   string `json:"format,omitempty"`
-	Behavior string `json:"behavior,omitempty"`
-	Timeout  int    `json:"timeout,omitempty"`
-	IPv6     bool   `json:"ipv6,omitempty"`
-	Running  bool   `json:"runningOnly,omitempty"`
-	Port     int    `json:"port,omitempty"`
-	Sites    string `json:"sites,omitempty"`
+	ID       int64    `json:"id"`
+	Op       string   `json:"op"`
+	Config   string   `json:"config,omitempty"`
+	Proxies  string   `json:"proxies,omitempty"`
+	Resolved string   `json:"resolved,omitempty"`
+	Resolver string   `json:"resolver,omitempty"`
+	URL      string   `json:"url,omitempty"`
+	Path     string   `json:"path,omitempty"`
+	Name     string   `json:"name,omitempty"`
+	Key      string   `json:"key,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Behavior string   `json:"behavior,omitempty"`
+	Timeout  int      `json:"timeout,omitempty"`
+	IPv6     bool     `json:"ipv6,omitempty"`
+	Running  bool     `json:"runningOnly,omitempty"`
+	Port     int      `json:"port,omitempty"`
+	Sites    string   `json:"sites,omitempty"`
+	Helpers  []string `json:"helpers,omitempty"`
 }
 
 type response struct {
@@ -249,6 +250,7 @@ func (s *server) dispatch(conn io.ReadWriteCloser, message request) response {
 	case "check":
 		return fail(check(message.Config))
 	case "start":
+		setHelperProcesses(message.Helpers)
 		err := s.engine.start(message.Config, message.Resolved, message.Resolver)
 		if err == nil {
 			s.claim(conn)

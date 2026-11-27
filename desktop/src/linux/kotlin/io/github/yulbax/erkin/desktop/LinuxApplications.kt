@@ -121,7 +121,7 @@ object LinuxApplications {
         if (fields["Type"] != APPLICATION) return null
         val name = fields["Name[$language]"] ?: fields["Name"] ?: return null
         val command = fields["Exec"] ?: return null
-        val hidden = fields["NoDisplay"].toBoolean() || fields["Hidden"].toBoolean()
+        val hidden = fields["NoDisplay"].toBoolean() || fields["Hidden"].toBoolean() || fields["Terminal"].toBoolean()
         return DesktopEntry(name, command, fields["Icon"]?.ifBlank { null }, hidden, fields["X-Flatpak"]?.ifBlank { null })
     }
 

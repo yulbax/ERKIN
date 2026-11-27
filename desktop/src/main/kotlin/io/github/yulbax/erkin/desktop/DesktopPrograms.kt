@@ -5,7 +5,7 @@ import java.io.File
 data class RunningProcess(
     val executable: File,
     val isProgram: Boolean,
-    val ancestors: List<File> = emptyList(),
+    val owner: String? = null,
     val flatpak: String? = null
 )
 
@@ -15,7 +15,8 @@ data class HostProcess(
     val exe: String?,
     val name: String,
     val unit: String? = null,
-    val flatpak: String? = null
+    val flatpak: String? = null,
+    val owner: String? = null
 )
 
 class OwnApp(private val executable: String?, private val flatpak: String?) {

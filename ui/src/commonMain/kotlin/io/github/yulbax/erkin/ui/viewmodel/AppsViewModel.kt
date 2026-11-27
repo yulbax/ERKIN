@@ -176,13 +176,18 @@ internal class AppLookup(apps: List<AppInfo>) {
 internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: ConnectionType): List<AppInfo> {
     val byId = saved.associateBy { it.packageName }
     val byPath = saved.associateBy { (it.path ?: it.packageName).lowercase() }
+    fun channelOf(record: App?): App? = record?.takeIf { it.hasOwnChannel(newApps) }
     return installed.map { app ->
-        val own = byId[app.packageName]?.takeIf { it.hasOwnChannel(newApps) }
-        val parent = app.ancestors.firstNotNullOfOrNull { path -> byPath[path.lowercase()]?.takeIf { it.hasOwnChannel(newApps) } }
-        when {
-            own != null -> app.toAppInfo(own.connectionType, own.serverId)
-            parent != null -> app.toAppInfo(parent.connectionType, parent.serverId, inheritedFrom = parent.name)
-            else -> app.toAppInfo(newApps, serverId = null)
+        when (val owner = app.owner) {
+            null -> {
+                val own = channelOf(byId[app.packageName])
+                app.toAppInfo(own?.connectionType ?: newApps, own?.serverId)
+            }
+            else -> {
+                val record = byId[owner] ?: byPath[owner.lowercase()]
+                val channel = channelOf(record)
+                app.toAppInfo(channel?.connectionType ?: newApps, channel?.serverId, inheritedFrom = record?.name ?: owner.substringAfterLast('/'))
+            }
         }
     }
 }

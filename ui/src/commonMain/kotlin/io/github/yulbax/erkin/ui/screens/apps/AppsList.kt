@@ -138,15 +138,17 @@ private fun AppRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            AppLocation(app, revealable = browsing)
-            app.inheritedFrom?.let { owner ->
-                Text(
-                    text = stringResource(Res.string.apps_inherited_from, owner),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f, fill = false)) { AppLocation(app, revealable = browsing) }
+                app.inheritedFrom?.let { owner ->
+                    Text(
+                        text = " · " + stringResource(Res.string.apps_inherited_from, owner),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
 

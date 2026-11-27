@@ -22,7 +22,40 @@ func hostProcesses() []hostProcess {
 			processes = append(processes, process)
 		}
 	}
+	withOwners(processes)
 	return processes
+}
+
+func withOwners(processes []hostProcess) {
+	byPid := make(map[int]hostProcess, len(processes))
+	for _, process := range processes {
+		byPid[process.PID] = process
+	}
+	for index, process := range processes {
+		if process.Exe == "" {
+			continue
+		}
+		var chain []processNode
+		for pid := process.PID; len(chain) < maxAncestry; {
+			node, ok := byPid[pid]
+			if !ok {
+				break
+			}
+			chain = append(chain, processNode{pid: node.PID, exe: node.Exe, app: node.Flatpak})
+			if node.Parent == pid {
+				break
+			}
+			pid = node.Parent
+		}
+		owner := ownerOf(chain, map[string]struct{}{})
+		if owner.exe != process.Exe && (process.Flatpak == "" || owner.id != process.Flatpak) {
+			if owner.id != filepath.Base(owner.exe) {
+				processes[index].Owner = owner.id
+			} else {
+				processes[index].Owner = owner.exe
+			}
+		}
+	}
 }
 
 func hostProcessOf(pid int) (hostProcess, bool) {

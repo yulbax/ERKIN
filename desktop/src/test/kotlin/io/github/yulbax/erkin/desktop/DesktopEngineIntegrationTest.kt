@@ -130,7 +130,7 @@ class DesktopEngineIntegrationTest {
         )
         val service = portableService(installedSocket = File(workDir, "none.sock"))
         val client = service.control()
-        client.start(config, "", "")
+        client.start(config, "", "", emptyList())
         assertTrue("the TUN must come up", waitFor { tunUp() })
 
         val fetch = ProcessBuilder(curl, "-s", "-o", if (windows) "NUL" else "/dev/null", "https://www.example.com").start()
@@ -226,7 +226,7 @@ class DesktopEngineIntegrationTest {
         assertEquals(File(workDir, "svc").absoluteFile, service.hello?.workDir)
         assertTrue(service.hello?.core.orEmpty().isNotEmpty())
 
-        val firstStart = runCatching { client.start(config, "", "") }.exceptionOrNull()
+        val firstStart = runCatching { client.start(config, "", "", emptyList()) }.exceptionOrNull()
         assumeTrue(
             "this kernel cannot report socket owners (inet_diag/tcp_diag/udp_diag not loaded)",
             firstStart?.message?.contains(VpnFailure.PROCESS_LOOKUP_UNAVAILABLE) != true
@@ -235,8 +235,8 @@ class DesktopEngineIntegrationTest {
         client.stop()
 
         repeat(2) {
-            client.start(config, "", "")
-            assertNotNull(runCatching { client.start(config, "", "") }.exceptionOrNull())
+            client.start(config, "", "", emptyList())
+            assertNotNull(runCatching { client.start(config, "", "", emptyList()) }.exceptionOrNull())
             assertLatencyTestWorks(client)
             val country = runBlocking { withTimeout(30.seconds) { SocksHealthProbe(ProbeUrls.BYEDPI).country(FakeEngine(socksPort, user, pass)) } }
             assertEquals("country must resolve through the authenticated probe SOCKS", 2, country?.length)
@@ -245,7 +245,7 @@ class DesktopEngineIntegrationTest {
             assertNull(client.traffic())
         }
 
-        client.start(config, "", "")
+        client.start(config, "", "", emptyList())
         client.close()
         ServiceClient.connect(socket).use { other ->
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
@@ -260,7 +260,7 @@ class DesktopEngineIntegrationTest {
         val config = """{"mode": "rule", "log-level": "warning", "proxies": [{"name": "p1", "type": "direct"}], "rules": ["MATCH,p1"]}"""
         val service = DesktopService.Installed(socket, StartedByTest, log = SilentLog)
         val control = service.control()
-        control.start(config, "", "")
+        control.start(config, "", "", emptyList())
 
         checkNotNull(service.running()).close()
         Thread.sleep(500)

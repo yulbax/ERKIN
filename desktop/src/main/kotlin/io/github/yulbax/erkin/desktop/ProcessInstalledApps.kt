@@ -157,7 +157,7 @@ class ProcessInstalledApps(
                     }
                     val file = copies.first().executable
                     val isProcess = copies.none { it.isProgram }
-                    val ancestors = copies.firstNotNullOfOrNull { copy -> copy.ancestors.takeIf { it.isNotEmpty() } }.orEmpty()
+                    val owner = copies.map { it.owner }.distinct().singleOrNull()
                     InstalledApp(
                         packageName = savedByPath[file.path.lowercase()]?.packageName
                             ?: savedById[programs.stableId(file.path).lowercase()]?.packageName
@@ -166,7 +166,7 @@ class ProcessInstalledApps(
                         isSystemApp = isProcess,
                         isLaunchable = !isProcess,
                         path = file.path,
-                        ancestors = ancestors.map { it.path }.distinct()
+                        owner = owner
                     )
                 }
         }

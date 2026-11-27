@@ -6,8 +6,6 @@ object DesktopLaunchers {
     private const val SYSTEMD = "systemd"
     private const val APP_UNIT_PREFIX = "app-"
     private const val DELETED_SUFFIX = " (deleted)"
-    private const val MAX_ANCESTORS = 64
-    private val SESSION_ROOTS = setOf("systemd", "init", "erkin-service", "login")
     private val LAUNCHERS = setOf(
         "Hyprland", "hyprland", "sway", "river", "niri", "labwc", "wayfire",
         "kwin_wayland", "kwin_x11", "plasmashell", "krunner", "ksmserver",
@@ -29,20 +27,9 @@ object DesktopLaunchers {
             RunningProcess(
                 executable = ProcessInstalledApps.executableOf(exe),
                 isProgram = process.flatpak != null || startedByDesktop(byPid[process.parent]?.name, process.unit),
-                ancestors = if (process.flatpak == null) ancestorsOf(process, byPid) else emptyList(),
+                owner = process.owner?.removeSuffix(DELETED_SUFFIX),
                 flatpak = process.flatpak
             )
         }
     }
-
-    private fun ancestorsOf(process: HostProcess, byPid: Map<Long, HostProcess>): List<File> =
-        generateSequence(byPid[process.parent]) { byPid[it.parent] }
-            .take(MAX_ANCESTORS)
-            .takeWhile { it.pid > 1 }
-            .map { it.exe?.let { exe -> File(exe.removeSuffix(DELETED_SUFFIX)) } }
-            .takeWhile { it != null && !isSessionRoot(it) }
-            .filterNotNull()
-            .toList()
-
-    private fun isSessionRoot(executable: File): Boolean = executable.name in LAUNCHERS || executable.name in SESSION_ROOTS
 }

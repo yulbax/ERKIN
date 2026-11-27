@@ -39,17 +39,15 @@ sealed interface SystemDns {
 
 data class ProbeInbound(val port: Int, val username: String, val password: String)
 
-enum class DesktopOs(private val replacedExecutableSuffix: String?, val childrenInheritChannels: Boolean) {
-    WINDOWS(null, childrenInheritChannels = false),
-    LINUX(" (deleted)", childrenInheritChannels = true);
+enum class DesktopOs(private val replacedExecutableSuffix: String?) {
+    WINDOWS(null),
+    LINUX(" (deleted)");
 
     fun processIds(app: String): List<String> = listOfNotNull(app, replacedExecutableSuffix?.let { app + it })
 }
 
 sealed interface MihomoPlatform {
     fun processIds(app: String): List<String>
-
-    val childrenInheritChannels: Boolean get() = false
 
     data class Android(val systemDns: SystemDns = SystemDns.Local) : MihomoPlatform {
         override fun processIds(app: String): List<String> = listOf(app)
@@ -62,8 +60,6 @@ sealed interface MihomoPlatform {
         val byeDpiProbePort: Int? = null
     ) : MihomoPlatform {
         override fun processIds(app: String): List<String> = os.processIds(app)
-
-        override val childrenInheritChannels: Boolean get() = os.childrenInheritChannels
     }
 }
 
@@ -337,7 +333,6 @@ object MihomoConfigBuilder {
         val types = when {
             WILDCARD in app -> listOf(PROCESS_PATH_WILDCARD)
             !isExecutablePath(app) -> listOf(PROCESS_NAME)
-            platform.childrenInheritChannels -> listOf(PROCESS_PATH, PROCESS_NAME)
             else -> listOf(PROCESS_PATH)
         }
         return types.flatMap { type -> platform.processIds(app).map { "$type,$it" } }
@@ -351,9 +346,6 @@ object MihomoConfigBuilder {
     private fun JsonArrayBuilder.processChannels(channels: List<Pair<List<String>, (String) -> String>>, platform: MihomoPlatform) {
         channels.forEach { (apps, target) -> processRules(PROCESS_PATH, apps.filter(::isExecutablePath), platform, target) }
         channels.forEach { (apps, target) -> processRules(PROCESS_NAME, apps.filterNot(::isExecutablePath), platform, target) }
-        if (platform.childrenInheritChannels) {
-            channels.forEach { (apps, target) -> processRules(PROCESS_NAME, apps.filter(::isExecutablePath), platform, target) }
-        }
     }
 
     private fun JsonArrayBuilder.processRules(

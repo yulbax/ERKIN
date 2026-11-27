@@ -26,6 +26,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -65,10 +67,11 @@ class ServiceClient private constructor(
 
     fun check(config: String) = call("check", timeout = CHECK_TIMEOUT) { put("config", config) }.throwIfFailed()
 
-    fun start(config: String, resolvedProxy: String, resolver: String) = call("start", timeout = START_TIMEOUT) {
+    fun start(config: String, resolvedProxy: String, resolver: String, helpers: List<String>) = call("start", timeout = START_TIMEOUT) {
         put("config", config)
         put("resolved", resolvedProxy)
         put("resolver", resolver)
+        putJsonArray("helpers") { helpers.forEach { add(it) } }
     }.throwIfFailed()
 
     fun stop() = call("stop", timeout = STOP_TIMEOUT).throwIfFailed()
@@ -138,7 +141,8 @@ class ServiceClient private constructor(
                 exe = text("exe"),
                 name = text("name").orEmpty(),
                 unit = text("unit"),
-                flatpak = text("flatpak")
+                flatpak = text("flatpak"),
+                owner = text("owner")
             )
         }
     }

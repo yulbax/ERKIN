@@ -9,54 +9,46 @@ import (
 	"testing"
 )
 
-func ruled(ids ...string) map[string]struct{} {
-	set := map[string]struct{}{}
-	for _, id := range ids {
-		set[id] = struct{}{}
-	}
-	return set
-}
+func noHelpers() map[string]struct{} { return map[string]struct{}{} }
 
-func TestAChildTakesTheChannelOfItsNearestRuledAncestor(t *testing.T) {
+func TestACommandInATerminalBelongsToTheTerminal(t *testing.T) {
 	chain := []processNode{{40, "/usr/bin/curl", ""}, {30, "/usr/bin/fish", ""}, {20, "/usr/bin/ghostty", ""}, {10, "/usr/bin/Hyprland", ""}, {1, "/usr/lib/systemd/systemd", ""}}
-	owner, ok := inheritedOwner(chain, ruled("/usr/bin/ghostty"))
-	if !ok || owner != "/usr/bin/ghostty" {
-		t.Fatalf("got %q %v", owner, ok)
+	if owner := ownerOf(chain, noHelpers()); owner.exe != "/usr/bin/ghostty" || owner.id != "ghostty" {
+		t.Fatalf("got %+v", owner)
 	}
 }
 
-func TestAProcessWithItsOwnRuleKeepsIt(t *testing.T) {
-	chain := []processNode{{40, "/usr/bin/curl", ""}, {20, "/usr/bin/ghostty", ""}}
-	owner, ok := inheritedOwner(chain, ruled("/usr/bin/ghostty", "/usr/bin/curl"))
-	if !ok || owner != "/usr/bin/curl" {
-		t.Fatalf("got %q %v", owner, ok)
+func TestAnInterpreterWithAnEntryOfItsOwnStillBelongsToItsTerminal(t *testing.T) {
+	chain := []processNode{{50, "/usr/bin/python3.14", ""}, {40, "/usr/bin/zsh", ""}, {20, "/usr/bin/ghostty", ""}, {10, "/usr/bin/Hyprland", ""}}
+	if owner := ownerOf(chain, noHelpers()); owner.exe != "/usr/bin/ghostty" {
+		t.Fatalf("got %+v", owner)
 	}
 }
 
-func TestTheDesktopSessionPassesNothingDown(t *testing.T) {
-	chain := []processNode{{40, "/usr/bin/zen-bin", ""}, {10, "/usr/bin/Hyprland", ""}, {1, "/usr/lib/systemd/systemd", ""}}
-	if owner, ok := inheritedOwner(chain, ruled("/usr/bin/Hyprland", "/usr/lib/systemd/systemd")); ok {
-		t.Fatalf("inherited %q from the session", owner)
-	}
-	if owner, ok := inheritedOwner(chain[1:], ruled("/usr/bin/Hyprland")); !ok || owner != "/usr/bin/Hyprland" {
-		t.Fatalf("the compositor lost its own rule: %q %v", owner, ok)
-	}
-}
-
-func TestAnOrphanFallsBackToTheDefault(t *testing.T) {
-	chain := []processNode{{40, "/usr/bin/bash", ""}, {1, "/usr/lib/systemd/systemd", ""}}
-	if owner, ok := inheritedOwner(chain, ruled("/usr/bin/ghostty")); ok {
-		t.Fatalf("an orphan inherited %q", owner)
+func TestAProgramStartedByTheDesktopOwnsItself(t *testing.T) {
+	for _, root := range []processNode{{10, "/usr/bin/Hyprland", ""}, {1, "/usr/lib/systemd/systemd", ""}, {12, "/usr/bin/fuzzel", ""}} {
+		chain := []processNode{{40, "/opt/zen/zen-bin", ""}, root, {1, "/usr/lib/systemd/systemd", ""}}
+		if owner := ownerOf(chain, noHelpers()); owner.exe != "/opt/zen/zen-bin" || owner.id != "zen-bin" {
+			t.Fatalf("under %s got %+v", root.exe, owner)
+		}
 	}
 }
 
-func TestNameRulesAndReplacedBinariesMatch(t *testing.T) {
-	chain := []processNode{{40, "/usr/bin/curl", ""}, {20, "/opt/zen/zen-bin (deleted)", ""}}
-	if owner, ok := inheritedOwner(chain, ruled("/opt/zen/zen-bin (deleted)")); !ok || owner != "/opt/zen/zen-bin (deleted)" {
-		t.Fatalf("got %q %v", owner, ok)
+func TestAnUnreadableAncestorEndsTheWalk(t *testing.T) {
+	chain := []processNode{{40, "/usr/bin/curl", ""}, {30, "", ""}, {20, "/usr/bin/ghostty", ""}}
+	if owner := ownerOf(chain, noHelpers()); owner.exe != "/usr/bin/curl" {
+		t.Fatalf("got %+v", owner)
 	}
-	if owner, ok := inheritedOwner(chain, ruled("zen-bin (deleted)")); !ok || owner != "zen-bin (deleted)" {
-		t.Fatalf("got %q %v", owner, ok)
+}
+
+func TestErkinHelpersOwnThemselves(t *testing.T) {
+	chain := []processNode{{60, "/app/lib/erkin/ciadpi", "io.github.yulbax.erkin"}, {55, "/app/lib/erkin/ERKIN", "io.github.yulbax.erkin"}, {50, "/usr/bin/bwrap", "io.github.yulbax.erkin"}, {1, "/usr/lib/systemd/systemd", ""}}
+	if owner := ownerOf(chain, map[string]struct{}{"ciadpi": {}}); owner.id != "ciadpi" || owner.exe != "/app/lib/erkin/ciadpi" {
+		t.Fatalf("got %+v", owner)
+	}
+	replaced := append([]processNode{{61, "/app/lib/erkin/ciadpi (deleted)", "io.github.yulbax.erkin"}}, chain[1:]...)
+	if owner := ownerOf(replaced, map[string]struct{}{"ciadpi": {}}); owner.id != "ciadpi (deleted)" {
+		t.Fatalf("a helper replaced on disk, got %+v", owner)
 	}
 }
 
@@ -64,21 +56,6 @@ func TestTheParentIsReadPastAProcessNameWithBrackets(t *testing.T) {
 	parent, ok := parentPid("4242 (weird ) name) S 17 4242 4242 0 -1")
 	if !ok || parent != 17 {
 		t.Fatalf("got %d %v", parent, ok)
-	}
-}
-
-func TestRuledProcessesComeFromTheConfigRules(t *testing.T) {
-	setRuledProcesses(`{"rules":["PROCESS-NAME,ciadpi,DIRECT","PROCESS-PATH,/usr/bin/a,p1","PROCESS-NAME,/usr/bin/a,p1",` +
-		`"AND,((OR,((PROCESS-PATH,/usr/bin/b),(PROCESS-NAME,/usr/bin/b))),(DOMAIN,x.org)),DIRECT","MATCH,p1"]}`)
-	got := *ruledProcesses.Load()
-	want := ruled("ciadpi", "/usr/bin/a", "/usr/bin/b")
-	if len(got) != len(want) {
-		t.Fatalf("got %v", got)
-	}
-	for id := range want {
-		if _, ok := got[id]; !ok {
-			t.Fatalf("missing %q in %v", id, got)
-		}
 	}
 }
 
@@ -134,10 +111,13 @@ func TestAFlatpakAppIsKnownByItsIdInsideAndAroundItsSandbox(t *testing.T) {
 	if got := flatpakAppOf("", "0::/user.slice/user-1000.slice/session-3.scope\n"); got != "" {
 		t.Fatalf("host: %q", got)
 	}
-	chain := []processNode{{40, "/app/bin/Telegram", "org.telegram.desktop"}, {30, "/usr/bin/bwrap", ""}, {10, "/usr/bin/Hyprland", ""}}
-	owner, ok := inheritedOwner(chain, map[string]struct{}{"org.telegram.desktop": {}})
-	if !ok || owner != "org.telegram.desktop" {
-		t.Fatalf("owner %q %v", owner, ok)
+	chain := []processNode{{40, "/app/bin/Telegram", "org.telegram.desktop"}, {30, "/usr/bin/bwrap", "org.telegram.desktop"}, {10, "/usr/bin/Hyprland", ""}}
+	if owner := ownerOf(chain, noHelpers()); owner.id != "org.telegram.desktop" {
+		t.Fatalf("owner %+v", owner)
+	}
+	fromTerminal := []processNode{{40, "/app/bin/Telegram", "org.telegram.desktop"}, {30, "/usr/bin/bwrap", "org.telegram.desktop"}, {25, "/usr/bin/flatpak", ""}, {20, "/usr/bin/ghostty", ""}, {10, "/usr/bin/Hyprland", ""}}
+	if owner := ownerOf(fromTerminal, noHelpers()); owner.exe != "/usr/bin/ghostty" {
+		t.Fatalf("a Flatpak app started from a terminal, owner %+v", owner)
 	}
 }
 
@@ -161,17 +141,22 @@ func TestTheUnitIsTheLastCgroupComponent(t *testing.T) {
 	}
 }
 
-func TestAFlatpakAppWithoutARuleIsStillNamedByItsId(t *testing.T) {
-	chain := []processNode{{50, "/app/bin/Telegram", "org.telegram.desktop"}, {45, "/usr/bin/bwrap", "org.telegram.desktop"}, {10, "/usr/bin/Hyprland", ""}}
-	if owner, ok := ownerOf(chain, map[string]struct{}{}); !ok || owner != "org.telegram.desktop" {
-		t.Fatalf("owner %q %v", owner, ok)
+func TestTheHostProcessTableNamesTheOwnerOfEachProcess(t *testing.T) {
+	processes := []hostProcess{
+		{PID: 1, Parent: 0, Exe: "/usr/lib/systemd/systemd", Name: "systemd"},
+		{PID: 10, Parent: 1, Exe: "/usr/bin/Hyprland", Name: "Hyprland"},
+		{PID: 20, Parent: 10, Exe: "/usr/bin/ghostty", Name: "ghostty"},
+		{PID: 30, Parent: 20, Exe: "/usr/bin/fish", Name: "fish"},
+		{PID: 40, Parent: 30, Exe: "/usr/bin/python3.14", Name: "python3.14"},
+		{PID: 50, Parent: 10, Exe: "/usr/bin/bwrap", Name: "bwrap", Flatpak: "org.telegram.desktop"},
+		{PID: 51, Parent: 50, Exe: "/app/bin/Telegram", Name: "Telegram", Flatpak: "org.telegram.desktop"},
+		{PID: 60, Parent: 30, Exe: "/usr/bin/bwrap", Name: "bwrap", Flatpak: "org.mozilla.firefox"},
 	}
-	sandboxed := []processNode{{60, "/app/lib/erkin/ciadpi", "io.github.yulbax.erkin"}}
-	if owner, _ := ownerOf(sandboxed, map[string]struct{}{"ciadpi": {}}); owner != "ciadpi" {
-		t.Fatalf("a ruled name must win over the Flatpak id, got %q", owner)
-	}
-	host := []processNode{{70, "/usr/bin/curl", ""}, {1, "/usr/lib/systemd/systemd", ""}}
-	if owner, ok := ownerOf(host, map[string]struct{}{}); ok {
-		t.Fatalf("an unruled host process keeps its own name, got %q", owner)
+	withOwners(processes)
+	want := map[int]string{1: "", 10: "", 20: "", 30: "/usr/bin/ghostty", 40: "/usr/bin/ghostty", 50: "", 51: "", 60: "/usr/bin/ghostty"}
+	for _, process := range processes {
+		if process.Owner != want[process.PID] {
+			t.Fatalf("pid %d owner %q, want %q", process.PID, process.Owner, want[process.PID])
+		}
 	}
 }

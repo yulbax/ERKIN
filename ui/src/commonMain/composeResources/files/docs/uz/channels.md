@@ -14,13 +14,13 @@ Har bir ilova kanallardan biri orqali ishlaydi:
 - Menyuda VPN ostidagi «Server» qatori ilovaga asosiy server oʻrniga alohida server yoki zanjir beradi.
 - Roʻyxat ustidagi filtrlar har bir kanalda nechta ilova borligini koʻrsatadi va ularni saralaydi. Kanallardan keyin ilovalar bogʻlangan serverlar va zanjirlar keladi.
 - Bir nechta ilovani birdaniga oʻzgartirish uchun ilovani bosib turing yoki qidiruv maydonidagi tanlash tugmasini bosing, ilovalarni belgilang va kanal yoki serverni tanlang. Amalni bekor qilish mumkin.
-- Yangi ilovalar uchun kanal «Sozlamalar → Ilovalar»da belgilanadi. ru, vk va yandex ilovalari Bypass bilan boshlanadi.
+- Yangi ilovalar uchun kanal «Sozlamalar → Ilovalar»da belgilanadi. ru, vk va yandex ilovalari Bypass bilan boshlanadi. Keyin uni oʻzgartirsangiz, roʻyxatda allaqachon boʻlgan ilovalar koʻrsatilgan kanalda qoladi: yangisini faqat keyin paydo boʻladiganlar oladi.
 - Qoidalar kanaldan ustun: ulanish qoidaga mos kelsa, qoida koʻrsatgan joyga ketadi. Batafsil — «Qoidalar va ulanishlar» maqolasida.
 - Block umumiy qoidalardan ustun: bloklangan ilovaga tarmoqni faqat uning oʻz qoidalari ochadi.
 
 ## Linux’dagi dasturlar
 
-Linux’da oʻz kanali boʻlmagan dastur uni ishga tushirgan dasturning kanali orqali ishlaydi. Agar terminalga Direct berilgan boʻlsa, undan ishga tushirilgan hamma narsa, masalan curl, git yoki brauzer, ham toʻgʻridan-toʻgʻri chiqadi. Dasturning oʻz kanali meros olinganidan ustun. Yangi ilovalar uchun kanal oʻz kanali hisoblanmaydi: unda dastur merosni davom ettiradi.
+Linux’da boshqa dastur ishga tushirgan dastur ish stoli ishga tushirgan dasturning kanali orqali ishlaydi. Direct kanalidagi terminaldan ishga tushirilgan hamma narsa, masalan curl, git, Python skripti yoki brauzer, oʻz kanali qanday boʻlishidan qatʼi nazar, toʻgʻridan-toʻgʻri chiqadi. Dasturning oʻz kanali uni ish stolidan ishga tushirganda amal qiladi. Dastur boshqa dasturdan ishga tushirilib ishlab turganda roʻyxat u aslida qaysi kanaldan ketayotganini va kanal qaysi dasturdan olinganini koʻrsatadi.
 
 Shuning uchun har bir kanal uchun alohida terminal ochish qulay: masalan, foot ByeDPI’da, kitty esa VPN’da. Buyruq qaysi terminalda ishga tushirilgan boʻlsa, oʻsha terminal kanali orqali ketadi. Ochiq turgan brauzer oʻz kanalida qoladi: terminaldagi buyruq manzilni faqat ishlab turgan oynaga uzatadi.
 

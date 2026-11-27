@@ -45,13 +45,13 @@ class LinuxProgramsTest {
     }
 
     @Test
-    fun theHostTableTellsProgramsTheirAncestorsAndFlatpakApps() {
+    fun theHostTableTellsProgramsTheirOwnerAndFlatpakApps() {
         val table = listOf(
             HostProcess(1, 0, null, "systemd"),
             HostProcess(10, 1, "/usr/bin/Hyprland", "Hyprland", "session-3.scope"),
             HostProcess(20, 10, "/usr/bin/ghostty", "ghostty", "session-3.scope"),
-            HostProcess(30, 20, "/usr/bin/fish", "fish", "session-3.scope"),
-            HostProcess(40, 30, "/usr/bin/curl", "curl", "session-3.scope"),
+            HostProcess(30, 20, "/usr/bin/fish", "fish", "session-3.scope", owner = "/usr/bin/ghostty"),
+            HostProcess(40, 30, "/usr/bin/curl", "curl", "session-3.scope", owner = "/usr/bin/ghostty (deleted)"),
             HostProcess(45, 10, "/usr/bin/bwrap", "bwrap", "app-flatpak-org.telegram.desktop-1.scope", "org.telegram.desktop"),
             HostProcess(50, 45, "/app/bin/Telegram", "Telegram", "app-flatpak-org.telegram.desktop-1.scope", "org.telegram.desktop")
         )
@@ -60,7 +60,8 @@ class LinuxProgramsTest {
         assertEquals(setOf("/usr/bin/Hyprland", "/usr/bin/ghostty", "/usr/bin/fish", "/usr/bin/curl", "/usr/bin/bwrap", "/app/bin/Telegram"), running.keys)
         assertTrue(running.getValue("/usr/bin/ghostty").isProgram)
         assertEquals(false, running.getValue("/usr/bin/fish").isProgram)
-        assertEquals(listOf("/usr/bin/fish", "/usr/bin/ghostty"), running.getValue("/usr/bin/curl").ancestors.map { it.path })
+        assertEquals("/usr/bin/ghostty", running.getValue("/usr/bin/curl").owner)
+        assertEquals(null, running.getValue("/usr/bin/ghostty").owner)
         assertEquals(listOf("org.telegram.desktop", "org.telegram.desktop"), listOf(running.getValue("/usr/bin/bwrap").flatpak, running.getValue("/app/bin/Telegram").flatpak))
         assertTrue(running.getValue("/app/bin/Telegram").isProgram)
     }

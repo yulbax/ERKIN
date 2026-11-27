@@ -2,11 +2,9 @@ package main
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"net/netip"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -17,6 +15,7 @@ import (
 )
 
 const (
+	deletedSuffix        = " (deleted)"
 	maxAncestry          = 64
 	inetDiagMessageSize  = 72
 	inetDiagUidOffset    = 64
@@ -26,14 +25,14 @@ const (
 )
 
 var (
-	ruledProcessPattern = regexp.MustCompile(`PROCESS-NAME,([^,()]+)`)
-	ruledProcesses      atomic.Pointer[map[string]struct{}]
-	sessionRoots        = map[string]struct{}{
+	helperProcesses atomic.Pointer[map[string]struct{}]
+	sessionRoots    = map[string]struct{}{
 		"systemd": {}, "init": {}, "erkin-service": {}, "login": {},
 		"Hyprland": {}, "sway": {}, "river": {}, "niri": {}, "labwc": {}, "wayfire": {}, "hyprland": {},
-		"kwin_wayland": {}, "kwin_x11": {}, "plasmashell": {}, "ksmserver": {}, "startplasma-wayland": {}, "startplasma-x11": {},
-		"gnome-shell": {}, "gnome-session-binary": {}, "xfce4-session": {}, "cinnamon": {}, "mate-session": {}, "lxqt-session": {},
-		"sddm-helper": {}, "gdm-wayland-session": {}, "gdm-x-session": {}, "lightdm": {},
+		"kwin_wayland": {}, "kwin_x11": {}, "plasmashell": {}, "krunner": {}, "ksmserver": {}, "startplasma-wayland": {}, "startplasma-x11": {},
+		"gnome-shell": {}, "gnome-session-binary": {}, "xfce4-session": {}, "xfce4-panel": {}, "cinnamon": {}, "mate-session": {}, "mate-panel": {},
+		"lxqt-session": {}, "lxqt-panel": {}, "sddm-helper": {}, "gdm-wayland-session": {}, "gdm-x-session": {}, "lightdm": {},
+		"rofi": {}, "wofi": {}, "fuzzel": {}, "tofi": {}, "walker": {}, "anyrun": {}, "ulauncher": {}, "albert": {},
 	}
 )
 
@@ -47,19 +46,12 @@ func init() {
 	process.DefaultPackageNameResolver = inheritedOwnerOf
 }
 
-func setRuledProcesses(config string) {
-	var parsed struct {
-		Rules []string `json:"rules"`
+func setHelperProcesses(names []string) {
+	set := map[string]struct{}{}
+	for _, name := range names {
+		set[name] = struct{}{}
 	}
-	ids := map[string]struct{}{}
-	if json.Unmarshal([]byte(config), &parsed) == nil {
-		for _, rule := range parsed.Rules {
-			for _, match := range ruledProcessPattern.FindAllStringSubmatch(rule, -1) {
-				ids[match[1]] = struct{}{}
-			}
-		}
-	}
-	ruledProcesses.Store(&ids)
+	helperProcesses.Store(&set)
 }
 
 func inheritedOwnerOf(metadata *C.Metadata) (string, error) {
@@ -71,58 +63,44 @@ func inheritedOwnerOf(metadata *C.Metadata) (string, error) {
 	if len(chain) == 0 || chain[0].exe == "" {
 		return "", process.ErrNotFound
 	}
-	metadata.ProcessPath = chain[0].exe
+	helpers := map[string]struct{}{}
+	if loaded := helperProcesses.Load(); loaded != nil {
+		helpers = *loaded
+	}
+	owner := ownerOf(chain, helpers)
+	metadata.ProcessPath = owner.exe
 	metadata.Uid = uid
-	ruled := map[string]struct{}{}
-	if loaded := ruledProcesses.Load(); loaded != nil {
-		ruled = *loaded
-	}
-	if owner, ok := ownerOf(chain, ruled); ok {
-		return owner, nil
-	}
-	return filepath.Base(chain[0].exe), nil
+	return owner.id, nil
 }
 
-func ownerOf(chain []processNode, ruled map[string]struct{}) (string, bool) {
-	if owner, ok := inheritedOwner(chain, ruled); ok {
-		return owner, true
-	}
-	if len(chain) > 0 && chain[0].app != "" {
-		return chain[0].app, true
-	}
-	return "", false
+type processOwner struct {
+	exe string
+	id  string
 }
 
-func inheritedOwner(chain []processNode, ruled map[string]struct{}) (string, bool) {
-	for index, node := range chain {
-		if index > 0 && isSessionRoot(node) {
-			return "", false
+func ownerOf(chain []processNode, helpers map[string]struct{}) processOwner {
+	self := chain[0]
+	if _, ok := helpers[strings.TrimSuffix(filepath.Base(self.exe), deletedSuffix)]; ok {
+		return processOwner{exe: self.exe, id: filepath.Base(self.exe)}
+	}
+	owner := self
+	for _, node := range chain[1:] {
+		if node.exe == "" || isSessionRoot(node) {
+			break
 		}
-		for _, id := range node.ids() {
-			if _, ok := ruled[id]; ok {
-				return id, true
-			}
-		}
+		owner = node
 	}
-	return "", false
-}
-
-func (node processNode) ids() []string {
-	var ids []string
-	if node.app != "" {
-		ids = append(ids, node.app)
+	if owner.app != "" {
+		return processOwner{exe: owner.exe, id: owner.app}
 	}
-	if node.exe != "" {
-		ids = append(ids, node.exe, filepath.Base(node.exe))
-	}
-	return ids
+	return processOwner{exe: owner.exe, id: filepath.Base(owner.exe)}
 }
 
 func isSessionRoot(node processNode) bool {
 	if node.pid == 1 {
 		return true
 	}
-	_, ok := sessionRoots[strings.TrimSuffix(filepath.Base(node.exe), " (deleted)")]
+	_, ok := sessionRoots[strings.TrimSuffix(filepath.Base(node.exe), deletedSuffix)]
 	return ok
 }
 

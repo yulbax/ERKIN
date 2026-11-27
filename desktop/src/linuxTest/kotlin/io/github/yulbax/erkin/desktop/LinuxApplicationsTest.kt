@@ -42,6 +42,7 @@ class LinuxApplicationsTest {
     fun linksAndHiddenEntriesAreNotApplications() {
         assertNull(LinuxApplications.parse("[Desktop Entry]\nType=Link\nName=Docs\nURL=https://example.org"))
         assertTrue(LinuxApplications.parse("[Desktop Entry]\nType=Application\nName=X\nExec=x\nNoDisplay=true")!!.hidden)
+        assertTrue(LinuxApplications.parse("[Desktop Entry]\nType=Application\nName=htop\nExec=htop\nTerminal=true")!!.hidden)
     }
 
     @Test

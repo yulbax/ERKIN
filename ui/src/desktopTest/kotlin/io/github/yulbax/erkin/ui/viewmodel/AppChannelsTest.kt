@@ -10,33 +10,42 @@ import org.junit.Test
 class AppChannelsTest {
     private val terminal = App("/usr/bin/ghostty", "ghostty", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = "/usr/bin/ghostty")
 
-    private fun process(path: String, vararg ancestors: String) =
-        InstalledApp(path, path.substringAfterLast('/'), isSystemApp = true, isLaunchable = false, path = path, ancestors = ancestors.toList())
+    private fun program(path: String, owner: String? = null) =
+        InstalledApp(path, path.substringAfterLast('/'), isSystemApp = false, isLaunchable = true, path = path, owner = owner)
 
     @Test
-    fun aCommandShowsTheChannelOfTheTerminalItRunsIn() {
-        val curl = appInfos(listOf(process("/usr/bin/curl", "/usr/bin/fish", "/usr/bin/ghostty")), listOf(terminal), ConnectionType.VPN).single()
+    fun aProgramStartedFromATerminalShowsTheTerminalChannel() {
+        val firefox = appInfos(listOf(program("/usr/lib/firefox/firefox", owner = "/usr/bin/ghostty")), listOf(terminal), ConnectionType.VPN).single()
 
-        assertEquals(ConnectionType.DIRECT, curl.connectionType)
-        assertEquals("ghostty", curl.inheritedFrom)
+        assertEquals(ConnectionType.DIRECT, firefox.connectionType)
+        assertEquals("ghostty", firefox.inheritedFrom)
     }
 
     @Test
-    fun aProcessWithItsOwnChannelKeepsIt() {
-        val ownRule = App("/usr/bin/curl", "curl", isSystemApp = true, connectionType = ConnectionType.BYEDPI, path = "/usr/bin/curl")
-        val curl = appInfos(listOf(process("/usr/bin/curl", "/usr/bin/ghostty")), listOf(terminal, ownRule), ConnectionType.VPN).single()
+    fun theTerminalChannelWinsOverTheProgramsOwn() {
+        val python = App("/usr/bin/python3.14", "python3.14", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/usr/bin/python3.14")
+        val script = appInfos(listOf(program("/usr/bin/python3.14", owner = "/usr/bin/ghostty")), listOf(terminal, python), ConnectionType.DIRECT).single()
 
-        assertEquals(ConnectionType.BYEDPI, curl.connectionType)
-        assertNull(curl.inheritedFrom)
+        assertEquals(ConnectionType.DIRECT, script.connectionType)
+        assertEquals("ghostty", script.inheritedFrom)
     }
 
     @Test
-    fun anAncestorOnTheDefaultChannelPassesNothingDown() {
+    fun aProgramStartedByTheDesktopKeepsItsOwnChannel() {
+        val firefox = App("/usr/lib/firefox/firefox", "Firefox", isSystemApp = false, connectionType = ConnectionType.BYEDPI, path = "/usr/lib/firefox/firefox")
+        val shown = appInfos(listOf(program("/usr/lib/firefox/firefox")), listOf(terminal, firefox), ConnectionType.VPN).single()
+
+        assertEquals(ConnectionType.BYEDPI, shown.connectionType)
+        assertNull(shown.inheritedFrom)
+    }
+
+    @Test
+    fun anOwnerOnTheDefaultChannelPassesTheDefaultDown() {
         val onDefault = terminal.copy(connectionType = ConnectionType.VPN)
-        val curl = appInfos(listOf(process("/usr/bin/curl", "/usr/bin/ghostty")), listOf(onDefault), ConnectionType.VPN).single()
+        val shown = appInfos(listOf(program("/usr/bin/curl", owner = "/usr/bin/ghostty")), listOf(onDefault), ConnectionType.VPN).single()
 
-        assertEquals(ConnectionType.VPN, curl.connectionType)
-        assertNull(curl.inheritedFrom)
+        assertEquals(ConnectionType.VPN, shown.connectionType)
+        assertEquals("ghostty", shown.inheritedFrom)
     }
 
     @Test

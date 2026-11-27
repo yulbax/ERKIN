@@ -8,6 +8,7 @@ import io.github.yulbax.erkin.data.AppConfigBackup
 import io.github.yulbax.erkin.data.BackupSelection
 import io.github.yulbax.erkin.data.ConfigBackupRepository
 import io.github.yulbax.erkin.data.ImportResult
+import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
@@ -35,6 +36,7 @@ class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val backupRepository: ConfigBackupRepository,
     private val profileRepository: ProfileRepository,
+    private val installedApps: InstalledAppsSource,
     stored: StoredDataCache
 ) : ViewModel() {
 
@@ -53,7 +55,11 @@ class SettingsViewModel(
     fun setHomeCardPosition(value: HomeCardPosition) = update { it.copy(homeCardPosition = value.wire) }
 
     fun setThemeMode(value: ThemeMode) = update { it.copy(themeMode = value.wire) }
-    fun setNewAppsConnectionType(value: ConnectionType) = update { it.copy(newAppsConnectionType = value.wire) }
+    fun setNewAppsConnectionType(value: ConnectionType) {
+        viewModelScope.launch {
+            settingsRepository.changeNewAppsChannel(value, installedApps.installedApps.value, platformNewAppsConnectionType)
+        }
+    }
 
     fun setMtu(value: Int) = updateNetwork { it.copy(mtu = value.coerceIn(NetworkOptions.MTU_RANGE)) }
     fun setIpv6Mode(value: Ipv6Mode) = updateNetwork { it.copy(ipv6Mode = value) }

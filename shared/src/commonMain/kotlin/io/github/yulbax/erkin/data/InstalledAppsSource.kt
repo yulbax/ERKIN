@@ -8,7 +8,7 @@ data class InstalledApp(
     val isSystemApp: Boolean,
     val isLaunchable: Boolean,
     val path: String? = null,
-    val ancestors: List<String> = emptyList()
+    val owner: String? = null
 ) {
     val isRegular: Boolean get() = !isSystemApp || isLaunchable
 }

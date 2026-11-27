@@ -59,10 +59,10 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
   into a rule for that app.
 - **Desktop.** On Windows and Linux apps are matched by their program, and programs
   without a channel of their own use the channel for new apps — the VPN on a new install.
-- **Channels follow the launcher on Linux.** A program without a channel of its own takes
-  the channel of the program that started it, so everything run from a terminal set to
-  Direct goes straight out. Keep a terminal per channel to pick the route for a command
-  by where you start it.
+- **Channels follow the launcher on Linux.** A program started by another program takes
+  the channel of the program the desktop started, so everything run from a terminal goes
+  through its channel. This breaks when a program is started by a background service
+  rather than by you, as in GNOME Terminal, whose windows all share one process.
 
 ### Servers
 
