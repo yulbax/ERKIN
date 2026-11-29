@@ -37,7 +37,8 @@ internal object ClashYamlReader : FormatReader {
 
 internal object ClashYamlDocument {
     private const val MERGE_KEY = "<<"
-    private const val MAX_ALIASES = 50
+    private const val MAX_ALIASES = 100_000
+    private const val MAX_NODES = 1_000_000
     private const val MAX_CHARS = 10 * 1024 * 1024
 
     fun load(text: String): JsonElement? = runCatching {
@@ -47,17 +48,24 @@ internal object ClashYamlDocument {
             .setCodePointLimit(MAX_CHARS)
             .setAllowDuplicateKeys(true)
             .build()
-        toJson(Load(settings).loadFromString(text))
+        Expansion().toJson(Load(settings).loadFromString(text))
     }.getOrNull()
 
-    private fun toJson(value: Any?): JsonElement = when (value) {
-        null -> JsonNull
-        is Map<*, *> -> JsonObject(mergedEntries(value).mapValues { toJson(it.value) })
-        is List<*> -> JsonArray(value.map(::toJson))
-        is Boolean -> JsonPrimitive(value)
-        is Int, is Long, is BigInteger, is Float, is Double -> JsonPrimitive(value as Number)
-        is String -> JsonPrimitive(value)
-        else -> JsonPrimitive(value.toString())
+    private class Expansion {
+        private var nodesLeft = MAX_NODES
+
+        fun toJson(value: Any?): JsonElement {
+            check(--nodesLeft >= 0) { "YAML expands beyond $MAX_NODES nodes" }
+            return when (value) {
+                null -> JsonNull
+                is Map<*, *> -> JsonObject(mergedEntries(value).mapValues { toJson(it.value) })
+                is List<*> -> JsonArray(value.map(::toJson))
+                is Boolean -> JsonPrimitive(value)
+                is Int, is Long, is BigInteger, is Float, is Double -> JsonPrimitive(value as Number)
+                is String -> JsonPrimitive(value)
+                else -> JsonPrimitive(value.toString())
+            }
+        }
     }
 
     private fun mergedEntries(map: Map<*, *>): Map<String, Any?> {

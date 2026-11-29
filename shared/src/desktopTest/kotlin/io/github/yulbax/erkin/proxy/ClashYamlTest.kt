@@ -70,6 +70,31 @@ class ClashYamlTest {
     }
 
     @Test
+    fun readsProxiesThatGroupsReferenceHundredsOfTimes() {
+        val servers = 120
+        val proxies = (1..servers).joinToString("\n") { i ->
+            "  - &p$i {name: Server $i, type: trojan, server: s$i.example.com, port: 443, password: x}"
+        }
+        val members = (1..servers).joinToString(", ") { "*p$it" }
+        val groups = (1..8).joinToString("\n") { "  - {name: Group $it, type: select, proxies: [$members]}" }
+        val text = "proxies:\n$proxies\nproxy-groups:\n$groups\n"
+
+        assertEquals(SubscriptionFormat.CLASH_YAML, SubscriptionFormat.detect(text))
+        assertEquals((1..servers).map { "Server $it" }, SubscriptionParser.parseBody(text).map { it.name })
+    }
+
+    @Test(timeout = 10_000)
+    fun refusesAliasesThatExpandWithoutBound() {
+        val levels = (1..9).joinToString("\n") { level ->
+            val previous = if (level == 1) "x" else "*l${level - 1}"
+            "l$level: &l$level [${List(10) { previous }.joinToString(", ")}]"
+        }
+        val text = "proxies:\n  - {name: A, type: trojan, server: a.example.com, port: 443, password: x}\n$levels\n"
+
+        assertNull(ClashYamlDocument.load(text))
+    }
+
+    @Test
     fun everyLinkReparsesIntoTheSameDescriptor() {
         SubscriptionParser.parseBody(SUBSCRIPTION).forEach { profile ->
             val again = requireNotNull(LinkParser.parse(profile.link)) { profile.name }
