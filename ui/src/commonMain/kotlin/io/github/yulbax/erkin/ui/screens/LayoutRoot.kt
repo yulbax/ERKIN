@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -31,6 +33,7 @@ import androidx.compose.material3.SnackbarDuration
 import io.github.yulbax.erkin.ui.components.SwipeableSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -106,6 +109,7 @@ fun MainScreen(
 
     val appsViewModel: AppsViewModel = koinViewModel()
     val appsMode by appsViewModel.mode.collectAsStateWithLifecycle()
+    val foundUpdate by updates.found.collectAsStateWithLifecycle()
     val onAppsScreen = currentRoute == Screen.Apps.route
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(currentRoute) {
@@ -207,6 +211,9 @@ fun MainScreen(
                             }
                         },
                         actions = {
+                            if (currentScreen == Screen.Main) {
+                                foundUpdate?.let { UpdateButton(it.release.version.toString(), updates::showFound) }
+                            }
                             if (currentScreen == Screen.About) {
                                 IconButton(onClick = { runCatching { uriHandler.openUri(REPOSITORY_URL) } }) {
                                     Icon(
@@ -248,6 +255,25 @@ fun MainScreen(
             }
             UpdatePrompt(updates)
         }
+    }
+}
+
+@Composable
+private fun UpdateButton(version: String, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .height(36.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Download,
+            contentDescription = stringResource(Res.string.update_available_title, version),
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(version)
     }
 }
 

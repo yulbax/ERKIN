@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import org.koin.compose.viewmodel.koinViewModel
 import org.junit.Assert.assertEquals
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
@@ -365,8 +366,14 @@ class DesktopRenderTest {
             assets = listOf(ReleaseAsset("ERKIN-1.4.0-windows-x86_64.msi", "https://example.com", 1, null)),
             notes = "## ERKIN 1.4.0\n\n### Improvements\n- Faster **server test**\n- Smaller download"
         )
+        val updates = UpdateViewModel(UpdateChecker(FakeVersionInfo, NoUpdatePlatform) { listOf(release) }, UpdateDownloader(), NoUpdatePlatform)
+        render("main-update", width = 420, height = 860) { MainScreen(updates = updates) }
         render("update", width = 420, height = 600) {
-            UpdatePrompt(UpdateViewModel(UpdateChecker(FakeVersionInfo, NoUpdatePlatform) { listOf(release) }, UpdateDownloader(), NoUpdatePlatform))
+            LaunchedEffect(updates) {
+                updates.found.filterNotNull().first()
+                updates.showFound()
+            }
+            UpdatePrompt(updates)
         }
     }
 

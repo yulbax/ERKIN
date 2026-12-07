@@ -32,6 +32,8 @@ class UpdateViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Hidden)
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+    private val _found = MutableStateFlow<UpdateUiState.Available?>(null)
+    val found: StateFlow<UpdateUiState.Available?> = _found.asStateFlow()
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
     val currentVersion: String? get() = checker.currentVersion?.toString()
@@ -44,20 +46,27 @@ class UpdateViewModel(
 
     fun checkNow(onResult: (UpdateCheckResult) -> Unit) {
         if (_checking.value) return
-        viewModelScope.launch { onResult(check()) }
+        viewModelScope.launch {
+            val result = check()
+            if (result == UpdateCheckResult.AVAILABLE) showFound()
+            onResult(result)
+        }
+    }
+
+    fun showFound() {
+        val available = _found.value ?: return
+        if (_state.value !is UpdateUiState.Downloading) _state.value = available
     }
 
     private suspend fun check(): UpdateCheckResult {
         _checking.value = true
         return try {
             val release = checker.check() ?: return UpdateCheckResult.UP_TO_DATE
-            if (_state.value !is UpdateUiState.Downloading) {
-                _state.value = UpdateUiState.Available(
-                    release = release,
-                    current = checker.currentLabel.toString(),
-                    installable = platform.assetSuffix?.let(release::asset) != null
-                )
-            }
+            _found.value = UpdateUiState.Available(
+                release = release,
+                current = checker.currentLabel.toString(),
+                installable = platform.assetSuffix?.let(release::asset) != null
+            )
             UpdateCheckResult.AVAILABLE
         } catch (error: CancellationException) {
             throw error
