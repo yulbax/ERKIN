@@ -21,12 +21,13 @@ import org.junit.Test
 class ServerFailoverTest {
 
     @Test
-    fun theLadderReconnectsOnceBeforeSwitchingAndStartsOverAfterwards() {
+    fun theLadderReconnectsOnceBeforeRefreshingAndStartsOverAfterwards() {
         val ladder = RecoveryLadder()
         val steps = List(4) { ladder.next() }
 
         val reconnect = RecoveryStep.RECONNECT
-        assertEquals(listOf(reconnect, RecoveryStep.SWITCH_SERVER, reconnect, RecoveryStep.SWITCH_SERVER), steps)
+        val refresh = RecoveryStep.REFRESH_SUBSCRIPTION
+        assertEquals(listOf(reconnect, refresh, reconnect, refresh), steps)
     }
 
     @Test
@@ -92,29 +93,20 @@ class ServerFailoverTest {
     }
 
     @Test
-    fun theLadderRefreshesTheSubscriptionBeforeLooking() = runBlocking {
+    fun theLadderRefreshesTheSubscriptionWithoutChangingTheServer() = runBlocking {
         val store = FakeStore()
-        failover(store, """{"p1":0,"p2":70,"p3":0}""").refreshAndReplace()
+        failover(store, """{"p1":0,"p2":70,"p3":0}""").refreshSubscription()
 
         assertEquals(listOf(SUBSCRIPTION.id), store.refreshed)
-        assertEquals(2L, store.selectedNow?.id)
+        assertEquals(null, store.selectedNow)
     }
 
     @Test
     fun aLocalGroupIsNotRefreshed() = runBlocking {
         val store = FakeStore(group = ServerGroupEntity(id = SUBSCRIPTION.id, name = "Mine"))
-        failover(store, """{"p1":0,"p2":70,"p3":0}""").refreshAndReplace()
+        failover(store, """{"p1":0,"p2":70,"p3":0}""").refreshSubscription()
 
         assertEquals(emptyList<Long>(), store.refreshed)
-        assertEquals(2L, store.selectedNow?.id)
-    }
-
-    @Test
-    fun aFailedRefreshStillLooksInTheStoredList() = runBlocking {
-        val store = FakeStore(refresh = ProfileOperationResult.FetchFailed(IllegalStateException("offline")))
-        failover(store, """{"p1":0,"p2":70,"p3":90}""").refreshAndReplace()
-
-        assertEquals(2L, store.selectedNow?.id)
     }
 
     private fun failover(store: FakeStore, results: String): ServerFailover {

@@ -62,6 +62,8 @@
     <string name="apps_inherited_from">via %1$s</string>
     <string name="autostart_title">Auto-connect</string>
     <string name="auto_connect">Connect on startup</string>
+    <string name="misses_to_switch">Failed checks before switching server</string>
+    <string name="misses_to_switch_default">%1$d (default)</string>
     <string name="always_on_vpn">System Always-on VPN</string>
     <string name="backup_title">Diagnostics &amp; backup</string>
     <string name="export_logs">Export logs</string>

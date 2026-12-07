@@ -1,6 +1,6 @@
 package io.github.yulbax.erkin.vpn
 
-enum class RecoveryStep { RECONNECT, SWITCH_SERVER }
+enum class RecoveryStep { RECONNECT, REFRESH_SUBSCRIPTION }
 
 class RecoveryLadder(private val reconnectsBeforeSwitch: Int = RECONNECTS_BEFORE_SWITCH) {
     @Volatile private var failedReconnects = 0
@@ -11,7 +11,7 @@ class RecoveryLadder(private val reconnectsBeforeSwitch: Int = RECONNECTS_BEFORE
             return RecoveryStep.RECONNECT
         }
         failedReconnects = 0
-        return RecoveryStep.SWITCH_SERVER
+        return RecoveryStep.REFRESH_SUBSCRIPTION
     }
 
     fun reset() {

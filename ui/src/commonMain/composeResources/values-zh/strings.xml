@@ -60,6 +60,8 @@
     <string name="apps_inherited_from">经由 %1$s</string>
     <string name="autostart_title">自动连接</string>
     <string name="auto_connect">开机时连接</string>
+    <string name="misses_to_switch">切换服务器前的失败检测次数</string>
+    <string name="misses_to_switch_default">%1$d（默认）</string>
     <string name="always_on_vpn">系统始终开启的 VPN</string>
     <string name="backup_title">诊断与备份</string>
     <string name="export_logs">导出日志</string>

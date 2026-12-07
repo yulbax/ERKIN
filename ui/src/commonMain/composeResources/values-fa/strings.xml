@@ -60,6 +60,8 @@
     <string name="apps_inherited_from">از طریق %1$s</string>
     <string name="autostart_title">اتصال خودکار</string>
     <string name="auto_connect">اتصال هنگام راه‌اندازی</string>
+    <string name="misses_to_switch">تعداد بررسی ناموفق پیش از تعویض سرور</string>
+    <string name="misses_to_switch_default">%1$d (پیش‌فرض)</string>
     <string name="always_on_vpn">VPN همیشه‌روشن سیستم</string>
     <string name="backup_title">عیب‌یابی و پشتیبان‌گیری</string>
     <string name="export_logs">خروجی گرفتن گزارش‌ها</string>

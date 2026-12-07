@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlin.time.Duration
 
-internal enum class LivenessAction { NONE, VPN_UP, VPN_FAILING, VPN_DOWN, LOGIN_REJECTED }
+internal enum class LivenessAction { VPN_UP, VPN_MISSED, VPN_DOWN, LOGIN_REJECTED }
 
 internal data class LivenessStep(val counters: LivenessCounters, val action: LivenessAction)
 
@@ -17,13 +17,20 @@ internal data class LivenessCounters(val failures: Int = 0) {
         result == ProbeResult.LoginRejected -> LivenessStep(this, LivenessAction.LOGIN_REJECTED)
         else -> {
             val next = LivenessCounters(failures = failures + 1)
-            val action = when {
-                next.failures % ServerProbePolicy.FAILURES_TO_RECOVER == 0 -> LivenessAction.VPN_DOWN
-                next.failures == 1 -> LivenessAction.VPN_FAILING
-                else -> LivenessAction.NONE
-            }
+            val action = if (next.failures % ServerProbePolicy.FAILURES_TO_RECOVER == 0) LivenessAction.VPN_DOWN else LivenessAction.VPN_MISSED
             LivenessStep(next, action)
         }
+    }
+}
+
+internal class MissedChecks {
+    @Volatile var toSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH
+    @Volatile private var count = 0
+
+    fun missed(): Boolean = ++count % toSwitch == 0
+
+    fun reset() {
+        count = 0
     }
 }
 
@@ -63,9 +70,11 @@ internal class VpnLiveness(
                 params.onVpnUp()
             }
             LivenessAction.LOGIN_REJECTED -> params.onLoginRejected()
-            LivenessAction.VPN_FAILING -> params.onVpnFailing()
-            LivenessAction.VPN_DOWN -> params.onVpnDown()
-            LivenessAction.NONE -> Unit
+            LivenessAction.VPN_MISSED -> params.onVpnMissed()
+            LivenessAction.VPN_DOWN -> {
+                params.onVpnMissed()
+                params.onVpnDown()
+            }
         }
         return step.action
     }

@@ -89,9 +89,10 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
   stop answering are skipped.
 - **Latency.** Test the servers on any page of the server picker and sort a group by ping;
   while connected, the servers bound to apps and rules are checked in the background.
-- **Self-healing.** A health check watches the VPN and ByeDPI. When the server stops
-  answering, ERKIN switches at once to another server of its group or subscription that
-  answers; if none does, it reloads the core and refreshes the subscription.
+- **Self-healing.** A health check watches the VPN and ByeDPI. When the server misses
+  several checks in a row (three by default, one to five in Settings), ERKIN switches to
+  another server of its group or subscription that answers; if none does, it reloads the
+  core and refreshes the subscription.
 
 ### ByeDPI
 

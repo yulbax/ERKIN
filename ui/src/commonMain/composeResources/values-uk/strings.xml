@@ -60,6 +60,8 @@
     <string name="apps_inherited_from">через %1$s</string>
     <string name="autostart_title">Автопідключення</string>
     <string name="auto_connect">Підключатися під час запуску</string>
+    <string name="misses_to_switch">Невдалих перевірок до зміни сервера</string>
+    <string name="misses_to_switch_default">%1$d (за замовчуванням)</string>
     <string name="always_on_vpn">Системний постійний VPN</string>
     <string name="backup_title">Діагностика та резервна копія</string>
     <string name="export_logs">Експорт журналу</string>

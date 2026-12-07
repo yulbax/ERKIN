@@ -33,6 +33,7 @@ import io.github.yulbax.erkin.data.profile.ServerSort
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.HomeCardPosition
 import io.github.yulbax.erkin.data.ThemeMode
+import io.github.yulbax.erkin.vpn.ServerProbePolicy
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -48,6 +49,7 @@ class SettingsViewModel(
 
     fun toggleShowSystemApps() = update { it.copy(showSystemApps = !it.showSystemApps) }
     fun setAutoConnect(value: Boolean) = update { it.copy(autoConnect = value) }
+    fun setMissesToSwitch(value: Int) = update { it.copy(missesToSwitch = value.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)) }
     fun setServerSort(value: ServerSort) {
         viewModelScope.launch {
             settingsRepository.update { it.copy(serverSort = value.wire) }
@@ -128,6 +130,7 @@ class SettingsViewModel(
 data class SettingsUiState(
     val showSystemApps: Boolean = false,
     val autoConnect: Boolean = false,
+    val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH,
     val serverSort: ServerSort = ServerSort.DEFAULT,
     val homeCardPosition: HomeCardPosition = HomeCardPosition.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
@@ -138,6 +141,7 @@ data class SettingsUiState(
 private fun SettingsEntity.toUiState() = SettingsUiState(
     showSystemApps = showSystemApps,
     autoConnect = autoConnect,
+    missesToSwitch = missesBeforeSwitch(),
     serverSort = serverSort(),
     homeCardPosition = homeCardPosition(),
     themeMode = themeMode(),

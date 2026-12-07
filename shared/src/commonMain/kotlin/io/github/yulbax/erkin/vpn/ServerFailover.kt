@@ -37,11 +37,6 @@ class ServerFailover(
         return true
     }
 
-    suspend fun refreshAndReplace(): Boolean {
-        refreshSubscription()
-        return replace(testAgain = false)
-    }
-
     suspend fun refreshSubscription() {
         val group = store.selectedGroup()
         if (group?.kind is GroupKind.Subscription) refresh(group.id)

@@ -50,6 +50,7 @@ import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 import io.github.yulbax.erkin.ui.platform.rememberSystemVpnSettings
 import kotlinx.coroutines.launch
+import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.RemoteDns
@@ -124,6 +125,7 @@ internal fun AutostartSection(ui: SettingsUiState, viewModel: SettingsViewModel)
     val openSystemVpnSettings = rememberSystemVpnSettings()
     val autoConnect = ui.autoConnect
     val alwaysOnLabel = stringResource(Res.string.always_on_vpn)
+    val defaultMissesLabel = stringResource(Res.string.misses_to_switch_default, ServerProbePolicy.MISSES_TO_SWITCH)
 
     GroupCard(
         title = stringResource(Res.string.autostart_title),
@@ -135,6 +137,15 @@ internal fun AutostartSection(ui: SettingsUiState, viewModel: SettingsViewModel)
             }
             if (openSystemVpnSettings != null) {
                 add { ClickableRow(label = alwaysOnLabel, onClick = openSystemVpnSettings) }
+            }
+            add {
+                DropdownSetting(
+                    label = stringResource(Res.string.misses_to_switch),
+                    options = ServerProbePolicy.MISSES_TO_SWITCH_RANGE.toList(),
+                    selected = ui.missesToSwitch,
+                    optionLabel = { if (it == ServerProbePolicy.MISSES_TO_SWITCH) defaultMissesLabel else it.toString() },
+                    onSelect = viewModel::setMissesToSwitch
+                )
             }
         }
     )

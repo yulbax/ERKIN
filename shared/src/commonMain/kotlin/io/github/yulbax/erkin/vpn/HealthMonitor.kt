@@ -19,7 +19,7 @@ data class HealthParams(
     val activeTag: String,
     val activeServer: Long?,
     val boundServers: Set<Long>,
-    val onVpnFailing: () -> Unit,
+    val onVpnMissed: () -> Unit,
     val onVpnDown: suspend () -> Unit,
     val onLoginRejected: suspend () -> Unit,
     val onVpnUp: () -> Unit,

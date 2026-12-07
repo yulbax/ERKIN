@@ -247,7 +247,7 @@ class HealthMonitorTest {
                     activeTag = "p1",
                     activeServer = 1,
                     boundServers = setOf(2, 3),
-                    onVpnFailing = {},
+                    onVpnMissed = {},
                     onVpnDown = { vpnDowns.incrementAndGet() },
                     onLoginRejected = { rejections.incrementAndGet() },
                     onVpnUp = {},

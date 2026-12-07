@@ -54,6 +54,7 @@ class VpnSession(
     private var byeDpiCheckJob: Job? = null
     private var failoverJob: Job? = null
     @Volatile private var serverAnswered = false
+    private val missedChecks = MissedChecks()
     private val recovery = RecoveryLadder()
 
     val isIdle: Boolean get() = phase == Phase.Idle
@@ -69,11 +70,13 @@ class VpnSession(
         rapidByeDpiExits = 0
         recovery.reset()
         serverAnswered = false
+        missedChecks.reset()
         log.i(TAG, "start requested system=$systemInitiated")
         stateRepository.update(VpnState.Connecting)
         appliedConfig = null
         store.refreshProfiles()
         val inputs = store.load()
+        missedChecks.toSwitch = inputs.settings.missesBeforeSwitch()
         byeDpiArgs = ByeDpiArgs.parse(inputs.settings.byeDpiArgs)
         byeDpiPort = freeLoopbackPort()
         val config = EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists)
@@ -98,6 +101,7 @@ class VpnSession(
     suspend fun reload(): ReloadOutcome {
         if (!isRunning) return ReloadOutcome.Done
         val inputs = store.load()
+        missedChecks.toSwitch = inputs.settings.missesBeforeSwitch()
         val current = checkNotNull(appliedConfig) { "VPN has no applied config" }
         val desired = runCatching { EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists) }.getOrElse { error ->
             if (inputs.selected == null) {
@@ -115,6 +119,7 @@ class VpnSession(
         if (serverSwitched) {
             recovery.reset()
             serverAnswered = false
+            missedChecks.reset()
         }
         resetChannels()
         applyReload(desired)
@@ -147,16 +152,16 @@ class VpnSession(
                 applyReload(EngineConfigComposer.compose(store.load(), ownPackage, byeDpiPort, ruleLists))
                 startHealth()
             }
-            RecoveryStep.SWITCH_SERVER -> {
-                log.i(TAG, "vpn channel still down after ${RecoveryLadder.RECONNECTS_BEFORE_SWITCH} reloads; looking for another server")
-                switchServer()
+            RecoveryStep.REFRESH_SUBSCRIPTION -> {
+                log.i(TAG, "vpn channel still down after ${RecoveryLadder.RECONNECTS_BEFORE_SWITCH} reloads; refreshing the subscription")
+                refreshSubscription()
             }
         }
     }
 
     fun serverFailing() {
         if (!isRunning || failoverJob?.isActive == true || appliedConfig?.engineConfig?.balancer != null) return
-        log.i(TAG, "the server does not answer; looking for another server of its group")
+        log.i(TAG, "the server missed ${missedChecks.toSwitch} checks in a row; looking for another server of its group")
         failoverJob = scope.launch {
             try {
                 if (failover.replace(testAgain = serverAnswered)) requestWork(Command.Reload)
@@ -168,11 +173,10 @@ class VpnSession(
         }
     }
 
-    private fun switchServer() {
-        val wholeGroup = appliedConfig?.engineConfig?.balancer != null
+    private fun refreshSubscription() {
         failoverJob = scope.launch {
             try {
-                if (wholeGroup) failover.refreshSubscription() else failover.refreshAndReplace()
+                failover.refreshSubscription()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (t: Throwable) {
@@ -356,12 +360,13 @@ class VpnSession(
                 activeTag = config.engineConfig.activeProxyTag,
                 activeServer = ProxyTag.profileId(config.engineConfig.activeProxyTag),
                 boundServers = config.engineConfig.serverTags.keys,
-                onVpnFailing = { requestWork(Command.ServerFailing) },
+                onVpnMissed = { if (missedChecks.missed()) requestWork(Command.ServerFailing) },
                 onVpnDown = { requestWork(Command.Recover) },
                 onLoginRejected = { requestWork(Command.RejectLogin) },
                 onVpnUp = {
                     recovery.reset()
                     serverAnswered = true
+                    missedChecks.reset()
                 },
                 onByedpiChanged = { requestWork(Command.CheckByeDpi) }
             )

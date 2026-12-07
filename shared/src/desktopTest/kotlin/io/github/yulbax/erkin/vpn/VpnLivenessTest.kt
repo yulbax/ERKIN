@@ -16,11 +16,11 @@ class VpnLivenessTest {
     }
 
     @Test
-    fun theFirstFailureLooksForAnotherServerAndEverySecondRecoversTheVpn() {
+    fun everySecondFailureRecoversTheVpn() {
         val actions = actionsOf(*Array(4) { ProbeResult.NoAnswer })
 
         assertEquals(
-            listOf(LivenessAction.VPN_FAILING, LivenessAction.VPN_DOWN, LivenessAction.NONE, LivenessAction.VPN_DOWN),
+            listOf(LivenessAction.VPN_MISSED, LivenessAction.VPN_DOWN, LivenessAction.VPN_MISSED, LivenessAction.VPN_DOWN),
             actions
         )
     }
@@ -29,7 +29,7 @@ class VpnLivenessTest {
     fun aRejectedLoginStopsTheVpnAtOnce() {
         val actions = actionsOf(ProbeResult.NoAnswer, ProbeResult.LoginRejected)
 
-        assertEquals(listOf(LivenessAction.VPN_FAILING, LivenessAction.LOGIN_REJECTED), actions)
+        assertEquals(listOf(LivenessAction.VPN_MISSED, LivenessAction.LOGIN_REJECTED), actions)
     }
 
     @Test
@@ -41,6 +41,26 @@ class VpnLivenessTest {
         )
 
         assertEquals(LivenessAction.VPN_UP, failures[3])
-        assertEquals(listOf(LivenessAction.VPN_FAILING, LivenessAction.VPN_DOWN, LivenessAction.NONE), failures.drop(4))
+        assertEquals(listOf(LivenessAction.VPN_MISSED, LivenessAction.VPN_DOWN, LivenessAction.VPN_MISSED), failures.drop(4))
+    }
+
+    @Test
+    fun anotherServerIsLookedForOnlyAfterEveryThirdMissInARow() {
+        val checks = MissedChecks()
+
+        assertEquals(listOf(false, false, true, false, false, true), List(6) { checks.missed() })
+        checks.reset()
+        assertEquals(listOf(false, false, true), List(3) { checks.missed() })
+    }
+
+    @Test
+    fun theNumberOfMissesBeforeLookingForAnotherServerFollowsTheSetting() {
+        val checks = MissedChecks()
+
+        checks.toSwitch = 1
+        assertEquals(listOf(true, true), List(2) { checks.missed() })
+        checks.reset()
+        checks.toSwitch = 5
+        assertEquals(listOf(false, false, false, false, true), List(5) { checks.missed() })
     }
 }

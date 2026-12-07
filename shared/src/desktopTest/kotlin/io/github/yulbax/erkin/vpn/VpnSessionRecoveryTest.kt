@@ -32,7 +32,7 @@ import org.junit.Test
 class VpnSessionRecoveryTest {
 
     @Test
-    fun lookingForAnotherServerDoesNotHoldTheCommandLoop() = runBlocking {
+    fun refreshingTheSubscriptionDoesNotHoldTheCommandLoopAndKeepsTheServer() = runBlocking {
         val refreshing = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val store = Store(refreshing, release)
@@ -54,6 +54,7 @@ class VpnSessionRecoveryTest {
             release.complete(Unit)
             withTimeout(2_000) { while (requested.isEmpty()) delay(10) }
             assertEquals(listOf<Command>(Command.Reload), requested.toList())
+            assertEquals(emptyList<Long>(), store.selected.map { it.id })
         } finally {
             session.stop(VpnState.Disconnected)
             scope.cancel()
@@ -95,7 +96,11 @@ class VpnSessionRecoveryTest {
             ServerChecks(ServerLatencyProbe(store) { _, _, _, _, _, _ -> awaitCancellation() }, ProbeResults(), SilentLog),
             SilentChannels
         ),
-        failover = ServerFailover(store, ServerChecks(ServerLatencyProbe(store) { _, _, _, _, _, _ -> "{}" }, ProbeResults(), SilentLog), SilentLog),
+        failover = ServerFailover(
+            store,
+            ServerChecks(ServerLatencyProbe(store) { proxies, _, _, _, _, _ -> """{"${proxies.first().tag}":40}""" }, ProbeResults(), SilentLog),
+            SilentLog
+        ),
         quality = { _, _ -> ByeDpiReachability(0, 0) },
         log = SilentLog,
         ownPackage = "io.github.yulbax.erkin",
@@ -105,12 +110,17 @@ class VpnSessionRecoveryTest {
     )
 
     private class Store(private val refreshing: CompletableDeferred<Unit>, private val release: CompletableDeferred<Unit>) : VpnSessionStore {
-        private val profile = requireNotNull(LinkParser.parse(VLESS)).let {
-            ProfileEntity(id = 1, name = it.name, type = it.protocol.wire, link = VLESS, outboundJson = it.proxyJson(), selected = true, groupId = 7)
+        private val profile = server(1, VLESS, selected = true)
+        private val other = server(2, OTHER_VLESS, selected = false)
+        val selected = CopyOnWriteArrayList<ProfileEntity>()
+
+        private fun server(id: Long, link: String, selected: Boolean) = requireNotNull(LinkParser.parse(link)).let {
+            ProfileEntity(id = id, name = it.name, type = it.protocol.wire, link = link, outboundJson = it.proxyJson(), selected = selected, groupId = 7)
         }
 
         override suspend fun refreshProfiles() = Unit
-        override suspend fun load() = SessionInputs(profile, listOf(profile), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))
+        override suspend fun load() =
+            SessionInputs(profile, listOf(profile, other), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup() = ServerGroupEntity(id = 7, url = "https://example.com/sub")
@@ -120,7 +130,9 @@ class VpnSessionRecoveryTest {
             return ProfileOperationResult.EmptySubscription
         }
         override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(profile: ProfileEntity) = Unit
+        override suspend fun select(profile: ProfileEntity) {
+            selected += profile
+        }
     }
 
     private class Engine : VpnEngine {
@@ -156,5 +168,6 @@ class VpnSessionRecoveryTest {
 
     private companion object {
         const val VLESS = "vless://id@example.com:443?security=tls#Amsterdam"
+        const val OTHER_VLESS = "vless://id@example.org:443?security=tls#Berlin"
     }
 }

@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.DnsList
 import io.github.yulbax.erkin.vpn.core.DnsTransport
@@ -40,8 +41,11 @@ data class SettingsEntity(
     val serverSort: String = ServerSort.DEFAULT.wire,
     val homeCardPosition: String = HomeCardPosition.DEFAULT.wire,
     val byeDpiSearchSni: String = "",
-    val themeMode: String = ThemeMode.DEFAULT.wire
+    val themeMode: String = ThemeMode.DEFAULT.wire,
+    val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH
 ) {
+    fun missesBeforeSwitch(): Int = missesToSwitch.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)
+
     fun themeMode(): ThemeMode = ThemeMode.fromWire(themeMode) ?: ThemeMode.DEFAULT
 
     fun homeCardPosition(): HomeCardPosition = HomeCardPosition.fromWire(homeCardPosition) ?: HomeCardPosition.DEFAULT
