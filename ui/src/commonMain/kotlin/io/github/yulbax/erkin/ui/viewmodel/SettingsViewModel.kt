@@ -12,10 +12,12 @@ import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
+import io.github.yulbax.erkin.vpn.core.DnsList
 import io.github.yulbax.erkin.vpn.core.DnsTransport
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.RemoteDns
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
@@ -63,15 +65,19 @@ class SettingsViewModel(
 
     fun setMtu(value: Int) = updateNetwork { it.copy(mtu = value.coerceIn(NetworkOptions.MTU_RANGE)) }
     fun setIpv6Mode(value: Ipv6Mode) = updateNetwork { it.copy(ipv6Mode = value) }
-    fun setDnsRemote(value: String): Boolean {
-        if (!RemoteDns.isValid(value)) return false
-        updateNetwork { it.copy(dnsRemote = value.trim()) }
+    fun setDnsRemote(servers: List<String>): Boolean {
+        val list = DnsList.normalize(servers, RemoteDns::normalize) ?: return false
+        updateNetwork { it.copy(dnsRemote = list) }
         return true
     }
-    fun setDnsDirect(value: String) = updateNetwork { it.copy(dnsDirect = value.trim()) }
-    fun setByeDpiDnsAddress(value: String): Boolean {
-        val address = ByeDpiDns.normalizeAddress(value) ?: return false
-        updateNetwork { it.copy(byeDpiDns = it.byeDpiDns.copy(address = address)) }
+    fun setServiceDns(addresses: List<String>, system: Boolean): Boolean {
+        val list = DnsList.normalize(addresses, ServiceDns::normalizeAddress) ?: return false
+        updateNetwork { it.copy(serviceDns = ServiceDns(list, system)) }
+        return true
+    }
+    fun setByeDpiDns(addresses: List<String>): Boolean {
+        val list = DnsList.normalize(addresses, ByeDpiDns::normalizeAddress) ?: return false
+        updateNetwork { it.copy(byeDpiDns = it.byeDpiDns.copy(addresses = list)) }
         return true
     }
     fun setByeDpiDnsEncrypted(value: Boolean) =

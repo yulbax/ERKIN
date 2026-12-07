@@ -93,6 +93,17 @@ class BackupCodecTest {
     }
 
     @Test
+    fun dnsListsInABackupMustBeNormalized() {
+        fun valid(settings: SettingsEntity) = BackupCodec.isValid(validBackup().copy(settings = settings))
+        assertTrue(valid(SettingsEntity(dnsRemote = "1.1.1.1\nhttps://dns.google/dns-query", dnsDirect = "system\n1.1.1.1\ntls://9.9.9.9", byeDpiDnsAddress = "1.1.1.1\n8.8.8.8")))
+        assertFalse(valid(SettingsEntity(dnsRemote = "1.1.1.1\nsystem://")))
+        assertFalse(valid(SettingsEntity(dnsDirect = "dns.google")))
+        assertFalse(valid(SettingsEntity(dnsDirect = "system")))
+        assertFalse(valid(SettingsEntity(byeDpiDnsAddress = "1.1.1.1\n1.1.1.1")))
+        assertFalse(valid(SettingsEntity(byeDpiDnsAddress = (1..5).joinToString("\n") { "10.0.0.$it" })))
+    }
+
+    @Test
     fun rejectsUnsupportedVersionsAndInvalidSettings() {
         assertFalse(BackupCodec.isValid(validBackup().copy(version = 0)))
         assertFalse(

@@ -83,23 +83,19 @@ func Validate(content string, keepTun bool) error {
 	return err
 }
 
-func Apply(content string, keepTun bool, resolvedProxy string, resolverAddress string) error {
+func Apply(content string, keepTun bool, resolvedProxy string, resolverAddresses string) error {
 	parsed, err := parseConfig(content, keepTun)
 	if err != nil {
 		return err
 	}
-	var server *dns.NameServer
-	if resolverAddress != "" {
-		parsedServer, err := resolverNameServer(resolverAddress, resolvedProxy)
-		if err != nil {
-			return err
-		}
-		server = &parsedServer
+	servers, err := resolverNameServers(resolverAddresses, resolvedProxy)
+	if err != nil {
+		return err
 	}
 	executor.ApplyConfig(parsed, true)
 	applied.Store(true)
-	if server != nil {
-		resolveBeforeDial(resolvedProxy, *server, parsed.DNS, parsed.General.IPv6)
+	if len(servers) > 0 {
+		resolveBeforeDial(resolvedProxy, servers, parsed.DNS, parsed.General.IPv6)
 	}
 	countTraffic()
 	return nil
@@ -282,6 +278,18 @@ var resolverTransports = map[string]struct{ network, port string }{
 	"tls": {"tls", "853"},
 }
 
+func resolverNameServers(addresses string, proxy string) ([]dns.NameServer, error) {
+	var servers []dns.NameServer
+	for _, address := range strings.Fields(addresses) {
+		server, err := resolverNameServer(address, proxy)
+		if err != nil {
+			return nil, err
+		}
+		servers = append(servers, server)
+	}
+	return servers, nil
+}
+
 func resolverNameServer(address string, proxy string) (dns.NameServer, error) {
 	parsed, err := url.Parse(address)
 	if err != nil {
@@ -302,7 +310,7 @@ func resolverNameServer(address string, proxy string) (dns.NameServer, error) {
 	return dns.NameServer{Net: transport.network, Addr: net.JoinHostPort(ip.String(), port), ProxyName: proxy}, nil
 }
 
-func resolveBeforeDial(name string, server dns.NameServer, servers *config.DNS, ipv6 bool) {
+func resolveBeforeDial(name string, main []dns.NameServer, servers *config.DNS, ipv6 bool) {
 	current := tunnel.Proxies()
 	proxy, loaded := current[name]
 	if !loaded {
@@ -313,7 +321,7 @@ func resolveBeforeDial(name string, server dns.NameServer, servers *config.DNS, 
 		defaults = servers.DefaultNameserver
 	}
 	resolvers := dns.NewResolver(dns.Config{
-		Main:    []dns.NameServer{server},
+		Main:    main,
 		Default: defaults,
 		IPv6:    ipv6,
 	})
@@ -356,7 +364,7 @@ func parseConfig(content string, keepTun bool) (*config.Config, error) {
 	return config.ParseRawConfig(raw)
 }
 
-func TestSites(port int32, resolverAddress string, sites string, timeoutMs int32, ipv6 bool) (string, error) {
+func TestSites(port int32, resolverAddresses string, sites string, timeoutMs int32, ipv6 bool) (string, error) {
 	proxy, err := adapter.ParseProxy(map[string]any{
 		"name":   "byedpi-test",
 		"type":   "socks5",
@@ -368,12 +376,17 @@ func TestSites(port int32, resolverAddress string, sites string, timeoutMs int32
 		return "", err
 	}
 	defer proxy.Close()
-	server, err := resolverNameServer(resolverAddress, "")
+	servers, err := resolverNameServers(resolverAddresses, "")
 	if err != nil {
 		return "", err
 	}
-	server.ProxyAdapter = proxy
-	resolvers := dns.NewResolver(dns.Config{Main: []dns.NameServer{server}, IPv6: ipv6})
+	if len(servers) == 0 {
+		return "", errors.New("no resolver for the site check")
+	}
+	for index := range servers {
+		servers[index].ProxyAdapter = proxy
+	}
+	resolvers := dns.NewResolver(dns.Config{Main: servers, IPv6: ipv6})
 	defer resolvers.Resolver.ResetConnection()
 	tested := &resolvingProxy{Proxy: proxy, resolver: resolvers.Resolver, ipv6: ipv6}
 	hosts := strings.Fields(sites)

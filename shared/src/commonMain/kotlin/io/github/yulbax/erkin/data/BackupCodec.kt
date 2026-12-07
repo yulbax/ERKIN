@@ -14,10 +14,12 @@ import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.util.readBounded
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
+import io.github.yulbax.erkin.vpn.core.DnsList
 import io.github.yulbax.erkin.vpn.core.DnsTransport
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.RemoteDns
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
@@ -33,6 +35,7 @@ object BackupCodec {
     private const val MAX_OUTBOUND_LENGTH = 256 * 1024
     private const val MAX_BYEDPI_ARGS_LENGTH = 16 * 1024
     private const val MAX_DNS_LENGTH = 255
+    private const val MAX_DNS_LIST_LENGTH = (MAX_DNS_LENGTH + 1) * (DnsList.MAX_SERVERS + 1)
     private const val MAX_SITE_LISTS = 200
 
     private val json = Json {
@@ -111,9 +114,9 @@ object BackupCodec {
         settings.mtu in NetworkOptions.MTU_RANGE &&
             settings.byeDpiArgs.length <= MAX_BYEDPI_ARGS_LENGTH &&
             Ipv6Mode.isKnownWire(settings.ipv6Mode) &&
-            isValidDns(settings.dnsRemote) && RemoteDns.isValid(settings.dnsRemote) &&
-            isValidDns(settings.dnsDirect) &&
-            ByeDpiDns.normalizeAddress(settings.byeDpiDnsAddress) == settings.byeDpiDnsAddress &&
+            settings.dnsRemote.length <= MAX_DNS_LIST_LENGTH && DnsList.isNormalized(settings.dnsRemote, RemoteDns::normalize) &&
+            settings.dnsDirect.length <= MAX_DNS_LIST_LENGTH && ServiceDns.isValidStored(settings.dnsDirect) &&
+            DnsList.isNormalized(settings.byeDpiDnsAddress, ByeDpiDns::normalizeAddress) &&
             DnsTransport.isKnownWire(settings.byeDpiDnsTransport) &&
             (settings.newAppsConnectionType.isBlank() || ConnectionType.fromWire(settings.newAppsConnectionType) != null) &&
             ServerSort.fromWire(settings.serverSort) != null &&
@@ -128,9 +131,6 @@ object BackupCodec {
         if (RuleTarget.fromWire(rule.target) == null) return false
         return match.normalize(rule.value) == rule.value
     }
-
-    private fun isValidDns(value: String): Boolean =
-        value.isNotBlank() && value.length <= MAX_DNS_LENGTH && value.none(Char::isWhitespace)
 
     private fun isValidProfilesBackup(backups: List<ProfileBackup>): Boolean {
         val linkIds = backups.map { it.toEntity() }.filter { it.isLink && it.id != 0L }.map { it.id }

@@ -44,6 +44,13 @@
     <string name="byedpi_dns">ByeDPI uchun DNS</string>
     <string name="byedpi_dns_encrypted">ByeDPI uchun DNSni shifrlash (DNS over TLS)</string>
     <string name="direct_dns">Xizmat DNS</string>
+    <string name="dns_add">DNS qoʻshish</string>
+    <string name="dns_invalid">Manzil notoʻgʻri</string>
+    <string name="dns_system">Tizim DNS</string>
+    <string name="dns_summary_more">%1$s · yana %2$d ta</string>
+    <string name="dns_remote_hint">VPN orqali ketadigan ilovalar uchun saytlar manzilini topadi. Soʻrovlar server orqali ketadi. Hammasi bir vaqtda soʻraladi, birinchi javob ishlatiladi.</string>
+    <string name="dns_byedpi_hint">ByeDPI orqali oʻtadigan trafik uchun, xuddi shu aylanib oʻtish bilan saytlar manzilini topadi. Faqat IP manzillar. Hammasi bir vaqtda soʻraladi, birinchi javob ishlatiladi.</string>
+    <string name="dns_service_hint">VPN serverlari manzilini tunnelni aylanib oʻtib topadi. Tizim DNS — tarmogʻingiz DNS’i, odatda router. Hammasi bir vaqtda soʻraladi, birinchi javob ishlatiladi.</string>
     <string name="sniff_destination">Manzilni aniqlash (sniffing)</string>
     <string name="bypass_lan">Lokal tarmoqni chetlab oʻtish (xususiy IP’lar toʻgʻridan-toʻgʻri)</string>
     <string name="local_network_denied">Tizim sozlamalarida lokal tarmoqqa ruxsat bering, aks holda lokal tarmoqni chetlab oʻtish ishlamaydi</string>
@@ -287,8 +294,6 @@
     <string name="delete_rules_title">Qoidalar oʻchirilsinmi?</string>
     <string name="delete_rule_message">“%1$s” uchun qoida oʻchirilsinmi?</string>
     <string name="delete_rules_message">Tanlangan %1$d ta qoida oʻchirilsinmi?</string>
-    <string name="invalid_remote_dns">DNS manzili notoʻgʻri. IP yoki tls://, https://, quic://, udp:// yoxud tcp:// manzilidan foydalaning</string>
-    <string name="invalid_byedpi_dns">ByeDPI uchun DNS manzili notoʻgʻri. IP manzil kiriting</string>
     <string name="block_quic">QUIC’ni bloklash (UDP 443)</string>
     <string name="rule_country">Davlat</string>
     <string name="rule_country_search">Davlat nomini yoza boshlang</string>

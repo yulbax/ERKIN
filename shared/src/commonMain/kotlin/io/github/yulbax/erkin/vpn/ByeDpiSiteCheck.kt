@@ -12,7 +12,7 @@ class ByeDpiSiteCheck(
     private val selectedGroups: suspend () -> List<SiteGroup>
 ) : ByeDpiQualityCheck {
     suspend fun results(socksPort: Int, groups: List<SiteGroup>, dns: ByeDpiDns, ipv6: Boolean): List<SiteResult> {
-        val reachable = tester.test(socksPort, dns.nameserver(), groups.flatMap { it.sites }.distinct(), TIMEOUT, ipv6)
+        val reachable = tester.test(socksPort, dns.resolvers(), groups.flatMap { it.sites }.distinct(), TIMEOUT, ipv6)
         return groups.resultsBy { reachable[it] == true }
     }
 

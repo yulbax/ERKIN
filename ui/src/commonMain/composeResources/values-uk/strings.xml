@@ -44,6 +44,13 @@
     <string name="byedpi_dns">DNS для ByeDPI</string>
     <string name="byedpi_dns_encrypted">Шифрувати DNS для ByeDPI (DoT)</string>
     <string name="direct_dns">Службовий DNS</string>
+    <string name="dns_add">Додати DNS</string>
+    <string name="dns_invalid">Неправильна адреса</string>
+    <string name="dns_system">Системний DNS</string>
+    <string name="dns_summary_more">%1$s · ще %2$d</string>
+    <string name="dns_remote_hint">Знаходить адреси сайтів для застосунків, що йдуть через VPN. Запити йдуть через сервер. Опитуються одночасно, використовується перша відповідь.</string>
+    <string name="dns_byedpi_hint">Знаходить адреси сайтів для трафіку через ByeDPI, з тим самим обходом. Лише IP-адреси. Опитуються одночасно, використовується перша відповідь.</string>
+    <string name="dns_service_hint">Знаходить адреси VPN-серверів в обхід тунелю. Системний DNS — DNS вашої мережі, зазвичай роутер. Опитуються одночасно, використовується перша відповідь.</string>
     <string name="sniff_destination">Визначати призначення (sniff)</string>
     <string name="bypass_lan">Обхід LAN (приватні IP напряму)</string>
     <string name="local_network_denied">Дозвольте доступ до локальної мережі в налаштуваннях системи, інакше обхід LAN не працюватиме</string>
@@ -293,8 +300,6 @@
     <string name="delete_rules_title">Видалити правила?</string>
     <string name="delete_rule_message">Видалити правило для «%1$s»?</string>
     <string name="delete_rules_message">Видалити вибрані правила (%1$d)?</string>
-    <string name="invalid_remote_dns">Неправильна адреса DNS. Вкажіть IP або адресу виду tls://, https://, quic://, udp://, tcp://</string>
-    <string name="invalid_byedpi_dns">Неправильна адреса DNS для ByeDPI. Вкажіть IP-адресу</string>
     <string name="block_quic">Блокувати QUIC (UDP 443)</string>
     <string name="rule_country">Країна</string>
     <string name="rule_country_search">Почніть вводити країну</string>

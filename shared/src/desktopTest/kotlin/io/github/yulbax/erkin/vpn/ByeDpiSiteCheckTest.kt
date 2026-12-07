@@ -19,7 +19,7 @@ class ByeDpiSiteCheckTest {
             mapOf("a.com" to true)
         }) { selected }
 
-        val result = check.check(1080, NetworkOptions(byeDpiDns = ByeDpiDns("9.9.9.9", DnsTransport.UDP)))
+        val result = check.check(1080, NetworkOptions(byeDpiDns = ByeDpiDns(listOf("9.9.9.9"), DnsTransport.UDP)))
 
         assertEquals(Triple(1080, "udp://9.9.9.9", listOf("a.com", "shared.com", "b.com")), asked)
         assertEquals(ByeDpiReachability(1, 4), result)

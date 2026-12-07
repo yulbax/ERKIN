@@ -55,7 +55,7 @@ class ServiceEngine(
     private fun launch(config: EngineConfig) {
         balancer = config.balancer?.tag
         val connected = service.control()
-        connected.start(buildConfig(config), MihomoConfigBuilder.BYEDPI_PROXY, config.network.byeDpiDns.nameserver(), directProcesses)
+        connected.start(buildConfig(config), MihomoConfigBuilder.BYEDPI_PROXY, config.network.byeDpiDns.resolvers(), directProcesses)
         client = connected
         log.i(TAG, "mihomo started by the ERKIN service ${service.hello?.version.orEmpty()}")
         traffic = sampleTraffic()

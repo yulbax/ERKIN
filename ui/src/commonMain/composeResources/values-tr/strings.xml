@@ -44,6 +44,13 @@
     <string name="byedpi_dns">ByeDPI DNS</string>
     <string name="byedpi_dns_encrypted">ByeDPI DNS’ini şifrele (DNS over TLS)</string>
     <string name="direct_dns">Hizmet DNS’i</string>
+    <string name="dns_add">DNS ekle</string>
+    <string name="dns_invalid">Geçersiz adres</string>
+    <string name="dns_system">Sistem DNS’i</string>
+    <string name="dns_summary_more">%1$s · %2$d tane daha</string>
+    <string name="dns_remote_hint">VPN üzerinden giden uygulamalar için sitelerin adreslerini bulur. Sorgular sunucu üzerinden gider. Hepsi aynı anda sorulur, ilk gelen yanıt kullanılır.</string>
+    <string name="dns_byedpi_hint">ByeDPI üzerinden giden trafik için, aynı atlatma ile sitelerin adreslerini bulur. Yalnızca IP adresleri. Hepsi aynı anda sorulur, ilk gelen yanıt kullanılır.</string>
+    <string name="dns_service_hint">VPN sunucularının adreslerini tüneli atlayarak bulur. Sistem DNS’i ağınızın DNS’idir, genellikle yönlendirici. Hepsi aynı anda sorulur, ilk gelen yanıt kullanılır.</string>
     <string name="sniff_destination">Hedefi algıla (sniffing)</string>
     <string name="bypass_lan">Yerel ağı atla (özel IP’ler doğrudan)</string>
     <string name="local_network_denied">Sistem ayarlarında yerel ağ erişimine izin verin, aksi halde yerel ağı atlama çalışmaz</string>
@@ -287,8 +294,6 @@
     <string name="delete_rules_title">Kurallar silinsin mi?</string>
     <string name="delete_rule_message">“%1$s” kuralı silinsin mi?</string>
     <string name="delete_rules_message">Seçilen %1$d kural silinsin mi?</string>
-    <string name="invalid_remote_dns">Geçersiz DNS adresi. Bir IP veya tls://, https://, quic://, udp:// ya da tcp:// adresi kullanın</string>
-    <string name="invalid_byedpi_dns">Geçersiz ByeDPI DNS adresi. Bir IP adresi girin</string>
     <string name="block_quic">QUIC’i engelle (UDP 443)</string>
     <string name="rule_country">Ülke</string>
     <string name="rule_country_search">Ülke adını yazmaya başlayın</string>

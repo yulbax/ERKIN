@@ -13,6 +13,7 @@ import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -48,7 +49,7 @@ class MihomoConfigBuilderTest {
         )
         assertEquals(listOf("p1", "byedpi"), config.getValue("proxies").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content })
         assertEquals("system://", config.getValue("dns").jsonObject.getValue("direct-nameserver").jsonArray.single().jsonPrimitive.content)
-        assertEquals("system://", config.getValue("dns").jsonObject.getValue("nameserver-policy").jsonObject.values.single().jsonPrimitive.content)
+        assertEquals("system://", config.getValue("dns").jsonObject.getValue("nameserver-policy").jsonObject.values.single().jsonArray.single().jsonPrimitive.content)
     }
 
     @Test
@@ -419,10 +420,49 @@ class MihomoConfigBuilderTest {
 
     @Test
     fun remoteDnsKeepsItsProtocolAndGoesThroughTheServer() {
-        val doh = build(options = NetworkOptions(dnsRemote = "https://dns.google/dns-query"))
+        val doh = build(options = NetworkOptions(dnsRemote = listOf("https://dns.google/dns-query")))
         assertEquals("https://dns.google/dns-query#p1", doh.getValue("dns").jsonObject.getValue("nameserver").jsonArray.single().jsonPrimitive.content)
-        val broken = build(options = NetworkOptions(dnsRemote = "system://"))
+        val broken = build(options = NetworkOptions(dnsRemote = listOf("system://")))
         assertEquals("tls://1.1.1.1#p1", broken.getValue("dns").jsonObject.getValue("nameserver").jsonArray.single().jsonPrimitive.content)
+    }
+
+    @Test
+    fun everyRemoteDnsGoesThroughTheServer() {
+        val config = build(options = NetworkOptions(dnsRemote = listOf("1.1.1.1", "https://dns.google/dns-query")))
+        assertEquals(
+            listOf("tls://1.1.1.1#p1", "https://dns.google/dns-query#p1"),
+            config.getValue("dns").jsonObject.getValue("nameserver").jsonArray.map { it.jsonPrimitive.content }
+        )
+    }
+
+    @Test
+    fun serverAddressesResolveThroughEveryServiceDnsAndTheSystemOneWhenAsked() {
+        val service = ServiceDns(listOf("1.1.1.1", "2606:4700:4700::1111", "tls://9.9.9.9"), system = false)
+        val plain = build(options = NetworkOptions(serviceDns = service)).getValue("dns").jsonObject
+        val expected = listOf("1.1.1.1", "[2606:4700:4700::1111]", "tls://9.9.9.9")
+        assertEquals(expected, plain.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(expected, plain.getValue("default-nameserver").jsonArray.map { it.jsonPrimitive.content })
+
+        val withSystem = build(options = NetworkOptions(serviceDns = service.copy(system = true))).getValue("dns").jsonObject
+        assertEquals(listOf("system://") + expected, withSystem.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(expected, withSystem.getValue("default-nameserver").jsonArray.map { it.jsonPrimitive.content })
+
+        val privateDns = build(
+            platform = MihomoPlatform.Android(SystemDns.Tls("dns.google")),
+            options = NetworkOptions(serviceDns = service.copy(system = true))
+        ).getValue("dns").jsonObject
+        assertEquals("tls://dns.google", privateDns.getValue("proxy-server-nameserver").jsonArray.first().jsonPrimitive.content)
+    }
+
+    @Test
+    fun desktopWithoutAKnownSystemResolverFallsBackToTheServiceDns() {
+        val service = ServiceDns(listOf("1.1.1.1", "8.8.8.8"), system = true)
+        val dns = build(
+            platform = MihomoPlatform.Desktop(DesktopOs.LINUX, emptyList(), SystemDns.Unknown),
+            options = NetworkOptions(serviceDns = service)
+        ).getValue("dns").jsonObject
+        assertEquals(listOf("1.1.1.1", "8.8.8.8"), dns.getValue("direct-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("1.1.1.1", "8.8.8.8"), dns.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test
@@ -451,7 +491,7 @@ class MihomoConfigBuilderTest {
     fun desktopUsesTheSystemResolverWhenItIsSafe() {
         val config = build(platform = MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList(), SystemDns.Local))
         assertEquals("system://", config.getValue("dns").jsonObject.getValue("direct-nameserver").jsonArray.single().jsonPrimitive.content)
-        assertEquals("system://", config.getValue("dns").jsonObject.getValue("nameserver-policy").jsonObject.values.single().jsonPrimitive.content)
+        assertEquals("system://", config.getValue("dns").jsonObject.getValue("nameserver-policy").jsonObject.values.single().jsonArray.single().jsonPrimitive.content)
     }
 
     @Test

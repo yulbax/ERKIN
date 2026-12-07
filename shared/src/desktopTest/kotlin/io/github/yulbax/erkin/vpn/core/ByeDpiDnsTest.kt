@@ -6,10 +6,13 @@ import org.junit.Test
 
 class ByeDpiDnsTest {
     @Test
-    fun nameserverCarriesTheTransport() {
-        assertEquals("tls://1.1.1.1", ByeDpiDns.DEFAULT.nameserver())
-        assertEquals("udp://9.9.9.9", ByeDpiDns("9.9.9.9", DnsTransport.UDP).nameserver())
-        assertEquals("tls://[2606:4700:4700::1111]", ByeDpiDns("2606:4700:4700::1111", DnsTransport.TLS).nameserver())
+    fun everyResolverCarriesTheTransport() {
+        assertEquals("tls://1.1.1.1", ByeDpiDns.DEFAULT.resolvers())
+        assertEquals("udp://9.9.9.9", ByeDpiDns(listOf("9.9.9.9"), DnsTransport.UDP).resolvers())
+        assertEquals(
+            "tls://1.1.1.1 tls://[2606:4700:4700::1111]",
+            ByeDpiDns(listOf("1.1.1.1", "2606:4700:4700::1111"), DnsTransport.TLS).resolvers()
+        )
     }
 
     @Test

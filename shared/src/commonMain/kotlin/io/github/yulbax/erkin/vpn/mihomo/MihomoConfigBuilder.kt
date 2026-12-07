@@ -127,12 +127,16 @@ object MihomoConfigBuilder {
             is MihomoPlatform.Android -> platform.systemDns
             is MihomoPlatform.Desktop -> platform.systemDns
         }
-        val directNameserver = when (systemDns) {
+        val systemNameserver = when (systemDns) {
             SystemDns.Local -> SYSTEM_NAMESERVER
             is SystemDns.Server -> systemDns.address
             is SystemDns.Tls -> "tls://${systemDns.host}"
-            SystemDns.Unknown -> options.dnsDirect
+            SystemDns.Unknown -> null
         }
+        val serviceNameservers = options.serviceDns.nameservers()
+        val directNameservers = systemNameserver?.let(::listOf) ?: serviceNameservers
+        val proxyServerNameservers = listOfNotNull(systemNameserver.takeIf { options.serviceDns.system }) + serviceNameservers
+        val remoteNameservers = options.dnsRemote.mapNotNull(RemoteDns::nameserver).ifEmpty { RemoteDns.DEFAULT.mapNotNull(RemoteDns::nameserver) }
 
         val config = buildJsonObject {
             put("mode", "rule")
@@ -160,15 +164,13 @@ object MihomoConfigBuilder {
                 put("enhanced-mode", "fake-ip")
                 put("fake-ip-range", FAKE_IP_RANGE)
                 putJsonArray("fake-ip-filter") { LOCAL_DOMAINS.forEach { add(it) } }
-                putJsonArray("default-nameserver") { add(options.dnsDirect) }
-                putJsonArray("proxy-server-nameserver") { add(options.dnsDirect) }
-                putJsonArray("nameserver") {
-                    val remote = RemoteDns.nameserver(options.dnsRemote)
-                        ?: requireNotNull(RemoteDns.nameserver(NetworkOptions.DEFAULT.dnsRemote))
-                    add(mainTag?.let { "$remote#$it" } ?: remote)
+                putJsonArray("default-nameserver") { serviceNameservers.forEach { add(it) } }
+                putJsonArray("proxy-server-nameserver") { proxyServerNameservers.forEach { add(it) } }
+                putJsonArray("nameserver") { remoteNameservers.forEach { remote -> add(mainTag?.let { "$remote#$it" } ?: remote) } }
+                putJsonArray("direct-nameserver") { directNameservers.forEach { add(it) } }
+                putJsonObject("nameserver-policy") {
+                    putJsonArray(LOCAL_DOMAINS.joinToString(",")) { directNameservers.forEach { add(it) } }
                 }
-                putJsonArray("direct-nameserver") { add(directNameserver) }
-                putJsonObject("nameserver-policy") { put(LOCAL_DOMAINS.joinToString(","), directNameserver) }
             }
             if (options.sniff) {
                 putJsonObject("sniffer") {

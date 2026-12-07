@@ -46,6 +46,13 @@
     <string name="byedpi_dns">ByeDPI DNS</string>
     <string name="byedpi_dns_encrypted">Encrypt ByeDPI DNS (DNS over TLS)</string>
     <string name="direct_dns">Service DNS</string>
+    <string name="dns_add">Add DNS</string>
+    <string name="dns_invalid">Invalid address</string>
+    <string name="dns_system">System DNS</string>
+    <string name="dns_summary_more">%1$s · %2$d more</string>
+    <string name="dns_remote_hint">Resolves sites for apps that go through the VPN. Queries go through the server. All are asked at once, the first answer wins.</string>
+    <string name="dns_byedpi_hint">Resolves sites for traffic that goes through ByeDPI, with the same bypass. IP addresses only. All are asked at once, the first answer wins.</string>
+    <string name="dns_service_hint">Finds the addresses of VPN servers, bypassing the tunnel. System DNS is your network\'s DNS, usually the router. All are asked at once, the first answer wins.</string>
     <string name="sniff_destination">Sniff destination</string>
     <string name="bypass_lan">Bypass LAN (private IPs direct)</string>
     <string name="local_network_denied">Allow local network access in system settings, otherwise LAN bypass will not work</string>
@@ -301,8 +308,6 @@
     <string name="delete_rules_title">Delete rules?</string>
     <string name="delete_rule_message">Delete the rule for &quot;%1$s&quot;?</string>
     <string name="delete_rules_message">Delete %1$d selected rules?</string>
-    <string name="invalid_remote_dns">Invalid DNS address. Use an IP or a tls://, https://, quic://, udp:// or tcp:// address</string>
-    <string name="invalid_byedpi_dns">Invalid ByeDPI DNS address. Use an IP address</string>
     <string name="block_quic">Block QUIC (UDP 443)</string>
     <string name="rule_country">Country</string>
     <string name="rule_country_search">Start typing a country</string>

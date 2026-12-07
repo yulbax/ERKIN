@@ -4,9 +4,12 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.data.profile.ServerSort
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
+import io.github.yulbax.erkin.vpn.core.DnsList
 import io.github.yulbax.erkin.vpn.core.DnsTransport
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
+import io.github.yulbax.erkin.vpn.core.RemoteDns
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -20,9 +23,9 @@ data class SettingsEntity(
     @Transient val tunStack: String = "gvisor",
     val mtu: Int = NetworkOptions.DEFAULT.mtu,
     val ipv6Mode: String = NetworkOptions.DEFAULT.ipv6Mode.wire,
-    val dnsRemote: String = NetworkOptions.DEFAULT.dnsRemote,
-    val dnsDirect: String = NetworkOptions.DEFAULT.dnsDirect,
-    val byeDpiDnsAddress: String = NetworkOptions.DEFAULT.byeDpiDns.address,
+    val dnsRemote: String = DnsList.encode(NetworkOptions.DEFAULT.dnsRemote),
+    val dnsDirect: String = NetworkOptions.DEFAULT.serviceDns.stored(),
+    val byeDpiDnsAddress: String = DnsList.encode(NetworkOptions.DEFAULT.byeDpiDns.addresses),
     val byeDpiDnsTransport: String = NetworkOptions.DEFAULT.byeDpiDns.transport.wire,
     val sniff: Boolean = NetworkOptions.DEFAULT.sniff,
     val bypassLan: Boolean = NetworkOptions.DEFAULT.bypassLan,
@@ -51,9 +54,12 @@ data class SettingsEntity(
     fun networkOptions(): NetworkOptions = NetworkOptions(
         mtu = mtu,
         ipv6Mode = Ipv6Mode.fromWire(ipv6Mode),
-        dnsRemote = dnsRemote,
-        dnsDirect = dnsDirect,
-        byeDpiDns = ByeDpiDns(byeDpiDnsAddress, DnsTransport.fromWire(byeDpiDnsTransport)),
+        dnsRemote = DnsList.restore(DnsList.decode(dnsRemote), RemoteDns.DEFAULT, RemoteDns::normalize),
+        serviceDns = ServiceDns.fromStored(dnsDirect),
+        byeDpiDns = ByeDpiDns(
+            DnsList.restore(DnsList.decode(byeDpiDnsAddress), ByeDpiDns.DEFAULT.addresses, ByeDpiDns::normalizeAddress),
+            DnsTransport.fromWire(byeDpiDnsTransport)
+        ),
         sniff = sniff,
         bypassLan = bypassLan,
         blockQuic = blockQuic,
@@ -63,9 +69,9 @@ data class SettingsEntity(
     fun withNetworkOptions(options: NetworkOptions): SettingsEntity = copy(
         mtu = options.mtu,
         ipv6Mode = options.ipv6Mode.wire,
-        dnsRemote = options.dnsRemote,
-        dnsDirect = options.dnsDirect,
-        byeDpiDnsAddress = options.byeDpiDns.address,
+        dnsRemote = DnsList.encode(options.dnsRemote),
+        dnsDirect = options.serviceDns.stored(),
+        byeDpiDnsAddress = DnsList.encode(options.byeDpiDns.addresses),
         byeDpiDnsTransport = options.byeDpiDns.transport.wire,
         sniff = options.sniff,
         bypassLan = options.bypassLan,

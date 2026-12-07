@@ -17,7 +17,11 @@ object RemoteDns {
         return url
     }
 
+    val DEFAULT = listOf("1.1.1.1")
+
     fun isValid(value: String): Boolean = nameserver(value) != null
+
+    fun normalize(value: String): String? = value.trim().takeIf(::isValid)
 
     private fun defaultScheme(host: String): String =
         if (PrivateNetworks.contains(host)) PRIVATE_SCHEME else DEFAULT_SCHEME

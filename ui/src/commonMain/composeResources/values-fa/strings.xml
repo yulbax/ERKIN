@@ -44,6 +44,13 @@
     <string name="byedpi_dns">DNS برای ByeDPI</string>
     <string name="byedpi_dns_encrypted">رمزگذاری DNS برای ByeDPI (DoT)</string>
     <string name="direct_dns">DNS سرویس</string>
+    <string name="dns_add">افزودن DNS</string>
+    <string name="dns_invalid">آدرس نامعتبر</string>
+    <string name="dns_system">DNS سیستم</string>
+    <string name="dns_summary_more">%1$s · %2$d مورد دیگر</string>
+    <string name="dns_remote_hint">آدرس سایت‌ها را برای برنامه‌هایی که از طریق VPN می‌روند پیدا می‌کند. درخواست‌ها از طریق سرور ارسال می‌شوند. همه هم‌زمان پرسیده می‌شوند و اولین پاسخ استفاده می‌شود.</string>
+    <string name="dns_byedpi_hint">آدرس سایت‌ها را برای ترافیکی که از ByeDPI می‌گذرد، با همان دورزدن، پیدا می‌کند. فقط آدرس IP. همه هم‌زمان پرسیده می‌شوند و اولین پاسخ استفاده می‌شود.</string>
+    <string name="dns_service_hint">آدرس سرورهای VPN را بدون عبور از تونل پیدا می‌کند. DNS سیستم همان DNS شبکه شماست، معمولاً روتر. همه هم‌زمان پرسیده می‌شوند و اولین پاسخ استفاده می‌شود.</string>
     <string name="sniff_destination">شناسایی مقصد (sniff)</string>
     <string name="bypass_lan">دور زدن LAN (IPهای خصوصی مستقیم)</string>
     <string name="local_network_denied">دسترسی به شبکه محلی را در تنظیمات سیستم مجاز کنید، وگرنه دور زدن LAN کار نمی‌کند</string>
@@ -287,8 +294,6 @@
     <string name="delete_rules_title">قوانین حذف شوند؟</string>
     <string name="delete_rule_message">قانون «%1$s» حذف شود؟</string>
     <string name="delete_rules_message">%1$d قانون انتخاب‌شده حذف شوند؟</string>
-    <string name="invalid_remote_dns">آدرس DNS نامعتبر است. یک IP یا آدرس tls://، https://، quic://، udp:// یا tcp:// وارد کنید</string>
-    <string name="invalid_byedpi_dns">آدرس DNS برای ByeDPI نامعتبر است. یک آدرس IP وارد کنید</string>
     <string name="block_quic">مسدود کردن QUIC (UDP 443)</string>
     <string name="rule_country">کشور</string>
     <string name="rule_country_search">نام کشور را وارد کنید</string>

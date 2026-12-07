@@ -88,7 +88,7 @@ class MihomoEngine(
     private fun reload(config: EngineConfig) {
         log.i(TAG, "reloading the core on the current tun")
         balancer = config.balancer?.tag
-        Mihomocore.reload(buildConfig(config), MihomoConfigBuilder.BYEDPI_PROXY, config.network.byeDpiDns.nameserver())
+        Mihomocore.reload(buildConfig(config), MihomoConfigBuilder.BYEDPI_PROXY, config.network.byeDpiDns.resolvers())
     }
 
     private fun tunConfigOf(config: EngineConfig): TunConfig {
@@ -131,7 +131,7 @@ class MihomoEngine(
             gateway,
             DNS_HIJACK,
             MihomoConfigBuilder.BYEDPI_PROXY,
-            config.network.byeDpiDns.nameserver(),
+            config.network.byeDpiDns.resolvers(),
             platform
         )
         tunConfig = tun

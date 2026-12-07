@@ -51,6 +51,22 @@ func TestResolverNameServerRejectsHostNamesAndOtherProtocols(t *testing.T) {
 	}
 }
 
+func TestResolverNameServersReadEveryAddressSeparatedBySpaces(t *testing.T) {
+	servers, err := resolverNameServers(" tls://1.1.1.1  udp://[2606:4700:4700::1111]\n", "byedpi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(servers) != 2 || servers[0].Addr != "1.1.1.1:853" || servers[1].Addr != "[2606:4700:4700::1111]:53" {
+		t.Fatalf("got %+v", servers)
+	}
+	if servers, err := resolverNameServers("", "byedpi"); err != nil || len(servers) != 0 {
+		t.Fatalf("empty: got %+v, %v", servers, err)
+	}
+	if _, err := resolverNameServers("tls://1.1.1.1 tls://dns.google", "byedpi"); err == nil {
+		t.Fatal("expected an error for a host name")
+	}
+}
+
 func TestByeDpiTrafficResolvesThroughItsOwnResolver(t *testing.T) {
 	site := listenTCP(t)
 	go http.Serve(site, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -147,7 +163,7 @@ rules:
 	frozen := fmt.Sprintf("http://probe.test:%d/frozen", port)
 	unknown := fmt.Sprintf("http://missing.test:%d/", port)
 	sites := strings.Join([]string{full, chunked, frozen, unknown}, " ")
-	encoded, err := TestSites(int32(socksPort), fmt.Sprintf("udp://127.0.0.1:%d", resolverPort), sites, 1000, false)
+	encoded, err := TestSites(int32(socksPort), fmt.Sprintf("udp://127.0.0.1:%d udp://127.0.0.1:%d", freePort(t), resolverPort), sites, 1000, false)
 	if err != nil {
 		t.Fatal(err)
 	}

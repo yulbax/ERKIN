@@ -50,7 +50,10 @@ import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 import io.github.yulbax.erkin.ui.platform.rememberSystemVpnSettings
 import kotlinx.coroutines.launch
+import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
+import io.github.yulbax.erkin.vpn.core.RemoteDns
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.data.profile.ServerSort
 import org.jetbrains.compose.resources.StringResource
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
@@ -143,8 +146,7 @@ internal fun NetworkSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
     val fromConfigLabel = stringResource(Res.string.fingerprint_from_config)
     val showMessage = rememberShowMessage()
     val localNetworkDenied = stringResource(Res.string.local_network_denied)
-    val invalidRemoteDns = stringResource(Res.string.invalid_remote_dns)
-    val invalidByeDpiDns = stringResource(Res.string.invalid_byedpi_dns)
+    var openDns by remember { mutableStateOf<DnsDialog?>(null) }
     val requestLocalNetwork = rememberLocalNetworkRequest { granted ->
         if (granted) viewModel.setBypassLan(true) else showMessage(localNetworkDenied)
     }
@@ -179,25 +181,16 @@ internal fun NetworkSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
                 )
             },
             {
-                CommittedTextField(
-                    label = stringResource(Res.string.remote_dns),
-                    saved = network.dnsRemote,
-                    onCommit = { if (it.isNotBlank() && !viewModel.setDnsRemote(it)) showMessage(invalidRemoteDns) }
-                )
+                DnsListRow(stringResource(Res.string.remote_dns), dnsSummary(network.dnsRemote)) { openDns = DnsDialog.REMOTE }
             },
             {
-                CommittedTextField(
-                    label = stringResource(Res.string.byedpi_dns),
-                    saved = network.byeDpiDns.address,
-                    onCommit = { if (it.isNotBlank() && !viewModel.setByeDpiDnsAddress(it)) showMessage(invalidByeDpiDns) }
-                )
+                DnsListRow(stringResource(Res.string.byedpi_dns), dnsSummary(network.byeDpiDns.addresses)) { openDns = DnsDialog.BYEDPI }
             },
             {
-                CommittedTextField(
-                    label = stringResource(Res.string.direct_dns),
-                    saved = network.dnsDirect,
-                    onCommit = { if (it.isNotBlank()) viewModel.setDnsDirect(it) }
-                )
+                DnsListRow(
+                    stringResource(Res.string.direct_dns),
+                    dnsSummary(network.serviceDns.addresses, network.serviceDns.system)
+                ) { openDns = DnsDialog.SERVICE }
             },
             {
                 SwitchRow(stringResource(Res.string.byedpi_dns_encrypted), network.byeDpiDns.transport.encrypted) {
@@ -217,7 +210,40 @@ internal fun NetworkSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
             }
         )
     )
+
+    when (openDns) {
+        DnsDialog.REMOTE -> DnsListDialog(
+            title = stringResource(Res.string.remote_dns),
+            description = stringResource(Res.string.dns_remote_hint),
+            initial = network.dnsRemote,
+            isValid = { RemoteDns.normalize(it) != null },
+            system = null,
+            onDismiss = { openDns = null },
+            onSave = { list, _ -> if (viewModel.setDnsRemote(list)) openDns = null }
+        )
+        DnsDialog.BYEDPI -> DnsListDialog(
+            title = stringResource(Res.string.byedpi_dns),
+            description = stringResource(Res.string.dns_byedpi_hint),
+            initial = network.byeDpiDns.addresses,
+            isValid = { ByeDpiDns.normalizeAddress(it) != null },
+            system = null,
+            onDismiss = { openDns = null },
+            onSave = { list, _ -> if (viewModel.setByeDpiDns(list)) openDns = null }
+        )
+        DnsDialog.SERVICE -> DnsListDialog(
+            title = stringResource(Res.string.direct_dns),
+            description = stringResource(Res.string.dns_service_hint),
+            initial = network.serviceDns.addresses,
+            isValid = { ServiceDns.normalizeAddress(it) != null },
+            system = network.serviceDns.system,
+            onDismiss = { openDns = null },
+            onSave = { list, system -> if (viewModel.setServiceDns(list, system)) openDns = null }
+        )
+        null -> Unit
+    }
 }
+
+private enum class DnsDialog { REMOTE, BYEDPI, SERVICE }
 
 @Composable
 internal fun BackupSection(viewModel: SettingsViewModel) {

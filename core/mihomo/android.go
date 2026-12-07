@@ -73,7 +73,7 @@ func Setup(homeDir string, timezone string, sink LogSink) {
 	}
 }
 
-func Start(content string, tunFd int32, mtu int32, gateway string, dnsHijack string, resolvedProxy string, resolverAddress string, platform Platform) error {
+func Start(content string, tunFd int32, mtu int32, gateway string, dnsHijack string, resolvedProxy string, resolverAddresses string, platform Platform) error {
 	access.Lock()
 	defer access.Unlock()
 	stopLocked()
@@ -91,7 +91,7 @@ func Start(content string, tunFd int32, mtu int32, gateway string, dnsHijack str
 	}
 	next := &session{platform: platform, limit: semaphore.NewWeighted(callbackConcurrency)}
 	current.Store(next)
-	if err = Apply(content, false, resolvedProxy, resolverAddress); err != nil {
+	if err = Apply(content, false, resolvedProxy, resolverAddresses); err != nil {
 		syscall.Close(fd)
 		stopLocked()
 		return err
@@ -108,7 +108,7 @@ func Start(content string, tunFd int32, mtu int32, gateway string, dnsHijack str
 
 var errNotStarted = errors.New("mihomo is not started")
 
-func Reload(content string, resolvedProxy string, resolverAddress string) error {
+func Reload(content string, resolvedProxy string, resolverAddresses string) error {
 	access.Lock()
 	defer access.Unlock()
 	if current.Load() == nil {
@@ -117,7 +117,7 @@ func Reload(content string, resolvedProxy string, resolverAddress string) error 
 	if err := Validate(content, false); err != nil {
 		return err
 	}
-	if err := Apply(content, false, resolvedProxy, resolverAddress); err != nil {
+	if err := Apply(content, false, resolvedProxy, resolverAddresses); err != nil {
 		return err
 	}
 	closeConnections()
