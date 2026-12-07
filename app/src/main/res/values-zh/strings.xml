@@ -2,7 +2,10 @@
 <resources>
     <string name="app_name">ERKIN</string>
     <string name="vpn_notification_channel">VPN 状态</string>
-    <string name="vpn_notification_stop">停止</string>
+    <string name="vpn_notification_disconnect">断开连接</string>
+    <string name="vpn_notification_connect">连接</string>
+    <string name="notification_disconnected">已断开</string>
+    <string name="notification_connection_failed">连接失败</string>
     <string name="tile_connected">已连接</string>
     <string name="tile_connecting">正在连接…</string>
     <string name="tile_off">已关闭</string>

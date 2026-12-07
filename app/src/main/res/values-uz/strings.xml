@@ -2,7 +2,10 @@
 <resources>
     <string name="app_name">ERKIN</string>
     <string name="vpn_notification_channel">VPN holati</string>
-    <string name="vpn_notification_stop">Toʻxtatish</string>
+    <string name="vpn_notification_disconnect">Uzish</string>
+    <string name="vpn_notification_connect">Ulanish</string>
+    <string name="notification_disconnected">Uzilgan</string>
+    <string name="notification_connection_failed">Ulanib boʻlmadi</string>
     <string name="tile_connected">Ulangan</string>
     <string name="tile_connecting">Ulanmoqda…</string>
     <string name="tile_off">Oʻchiq</string>

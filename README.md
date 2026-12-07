@@ -111,8 +111,9 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
 
 ### Everyday use
 
-- **Quick Settings tile.** On Android, turn ERKIN on or off from the notification shade
-  without opening the app.
+- **Quick Settings tile and notification.** On Android, turn ERKIN on or off from the
+  notification shade without opening the app. After a disconnect the notification stays
+  with a Connect button.
 - **Auto-connect.** Optionally connect when ERKIN starts and, on Android, after a reboot.
 - **Backups.** Export servers, apps, rules and settings to a file and import them on another
   device.

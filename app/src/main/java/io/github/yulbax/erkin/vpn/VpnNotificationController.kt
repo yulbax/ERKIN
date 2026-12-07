@@ -26,8 +26,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class VpnNotificationController(
     private val service: Service,
-    private val stats: StateFlow<ConnectionStats>
+    private val stats: StateFlow<ConnectionStats>,
+    private val alwaysOn: () -> Boolean
 ) {
+    private val lock = Any()
+    private var connected = false
+
     fun startForeground() {
         service.createNotificationChannel(
             CHANNEL_ID,
@@ -37,10 +41,18 @@ class VpnNotificationController(
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else 0
-        ServiceCompat.startForeground(service, NOTIFICATION_ID, build(), type)
+        synchronized(lock) {
+            connected = true
+            ServiceCompat.startForeground(service, NOTIFICATION_ID, build(), type)
+        }
     }
 
-    
+    fun showDisconnected(state: VpnState) = synchronized(lock) {
+        connected = false
+        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_DETACH)
+        notify(buildDisconnected(state))
+    }
+
     @OptIn(FlowPreview::class)
     fun observe(scope: CoroutineScope): Job = scope.launch {
         stats
@@ -48,26 +60,59 @@ class VpnNotificationController(
             .distinctUntilChanged()
             .debounce(1000.milliseconds)
             .collect {
-                runCatching {
-                    service.getSystemService(NotificationManager::class.java)
-                        .notify(NOTIFICATION_ID, build())
+                synchronized(lock) {
+                    if (connected) runCatching { notify(build()) }
                 }
             }
     }
 
+    private fun notify(notification: Notification) =
+        service.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+
+    private fun buildDisconnected(state: VpnState): Notification {
+        val needsConsent = state is VpnState.Error && state.failure == VpnFailure.MissingVpnPermission
+        val connectIntent = if (needsConsent) openAppIntent() else PendingIntent.getForegroundService(
+            service, 2,
+            Intent(service, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_START),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val status = service.getString(
+            if (state is VpnState.Error) R.string.notification_connection_failed else R.string.notification_disconnected
+        )
+        return NotificationCompat.Builder(service, CHANNEL_ID)
+            .setContentTitle(status)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppIntent())
+            .addAction(0, service.getString(R.string.vpn_notification_connect), connectIntent)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+    }
+
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        service, 0,
+        Intent(service, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    private fun disconnectIntent(): PendingIntent =
+        if (alwaysOn()) {
+            PendingIntent.getActivity(
+                service, 3,
+                AlwaysOnVpn.settingsIntent(),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        } else {
+            PendingIntent.getService(
+                service, 1,
+                Intent(service, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        }
+
     private fun build(): Notification {
-        val contentIntent = PendingIntent.getActivity(
-            service, 0,
-            Intent(service, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val stopIntent = PendingIntent.getService(
-            service, 1,
-            Intent(service, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
         val current = stats.value
-        val title = current.configName.ifBlank { service.getString(R.string.app_name) }
+        val title = current.configName.ifBlank { service.getString(R.string.tile_connecting) }
         val status = statusLine(current)
         return NotificationCompat.Builder(service, CHANNEL_ID)
             .setContentTitle(title)
@@ -77,8 +122,8 @@ class VpnNotificationController(
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(contentIntent)
-            .addAction(0, service.getString(R.string.vpn_notification_stop), stopIntent)
+            .setContentIntent(openAppIntent())
+            .addAction(0, service.getString(R.string.vpn_notification_disconnect), disconnectIntent())
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
     }

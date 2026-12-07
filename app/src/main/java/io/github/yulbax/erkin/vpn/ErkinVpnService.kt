@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.yulbax.erkin.BuildConfig
 import io.github.yulbax.erkin.util.ErkinLog
@@ -33,6 +32,7 @@ class ErkinVpnService :
     private val networkMonitor: DefaultNetworkMonitor by inject()
     private val erkinLog: ErkinLog by inject()
     private val sessions: VpnSessionFactory by inject()
+    private val alwaysOnVpn: AlwaysOnVpn by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var controller: VpnController
@@ -43,7 +43,8 @@ class ErkinVpnService :
     override fun onCreate() {
         super.onCreate()
         tunSession = TunSession(this, networkMonitor, erkinLog)
-        notification = VpnNotificationController(this, vpnStateRepository.stats)
+        alwaysOnVpn.attach(::isAlwaysOn)
+        notification = VpnNotificationController(this, vpnStateRepository.stats, alwaysOn = ::isAlwaysOn)
         controller = VpnController(scope, commandBus, vpnStateRepository, host = this, log = erkinLog) { controller ->
             sessions.create(
                 controller = controller,
@@ -90,8 +91,8 @@ class ErkinVpnService :
         runCatching { tunSession.close() }
             .onFailure { erkinLog.w(TAG, "failed to close TUN", it) }
         runCatching {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        }.onFailure { erkinLog.w(TAG, "failed to remove foreground notification", it) }
+            notification.showDisconnected(vpnStateRepository.state.value)
+        }.onFailure { erkinLog.w(TAG, "failed to show the disconnected notification", it) }
         if (stopHost) {
             runCatching {
                 if (stopToken != null) stopSelfResult(stopToken) else stopSelf()
@@ -125,6 +126,7 @@ class ErkinVpnService :
 
     override fun onDestroy() {
         networkMonitor.onUnderlyingNetworkChanged = null
+        alwaysOnVpn.detach()
         controller.shutdownInBackground()
         super.onDestroy()
     }

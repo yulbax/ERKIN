@@ -20,6 +20,7 @@ import org.koin.core.component.inject
 
 class ErkinTileService : TileService(), KoinComponent {
     private val states: VpnStateRepository by inject()
+    private val alwaysOnVpn: AlwaysOnVpn by inject()
     private var scope: CoroutineScope? = null
 
     override fun onStartListening() {
@@ -38,8 +39,9 @@ class ErkinTileService : TileService(), KoinComponent {
     override fun onClick() {
         super.onClick()
         when {
+            states.state.value.isOn && alwaysOnVpn.active -> collapseInto(AlwaysOnVpn.settingsIntent())
             states.state.value.isOn -> startService(Intent(this, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_STOP))
-            VpnService.prepare(this) != null -> openApp()
+            VpnService.prepare(this) != null -> collapseInto(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             else -> ErkinVpnService.start(this)
         }
     }
@@ -52,8 +54,7 @@ class ErkinTileService : TileService(), KoinComponent {
         tile.updateTile()
     }
 
-    private fun openApp() {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun collapseInto(intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
         } else {
