@@ -34,9 +34,9 @@ class FolderSelectionTest {
 
     @Test
     fun aSubscriptionHidesVisibleServersShowsHiddenOnesAndNeverDeletes() {
-        assertEquals(listOf(BulkAction.HIDE), FolderKind.SUBSCRIPTION.actionsFor(listOf(riga.id), hidden))
-        assertEquals(listOf(BulkAction.SHOW), FolderKind.SUBSCRIPTION.actionsFor(listOf(tallinn.id), hidden))
-        assertEquals(listOf(BulkAction.HIDE, BulkAction.SHOW), FolderKind.SUBSCRIPTION.actionsFor(listOf(riga.id, tallinn.id), hidden))
+        assertEquals(listOf(BulkAction.HIDE, BulkAction.NEW_GROUP), FolderKind.SUBSCRIPTION.actionsFor(listOf(riga.id), hidden))
+        assertEquals(listOf(BulkAction.SHOW, BulkAction.NEW_GROUP), FolderKind.SUBSCRIPTION.actionsFor(listOf(tallinn.id), hidden))
+        assertEquals(listOf(BulkAction.HIDE, BulkAction.SHOW, BulkAction.NEW_GROUP), FolderKind.SUBSCRIPTION.actionsFor(listOf(riga.id, tallinn.id), hidden))
     }
 
     @Test
@@ -126,7 +126,8 @@ class FolderSelectionTest {
                 calls += "move $ids"
                 finishMove = done
             },
-            canMove = { true }
+            canMove = { true },
+            onNewGroup = { ids -> calls += "new group $ids" }
         )
 
         bulk.run(BulkAction.HIDE, listOf(riga.id), done = { cleared++ })

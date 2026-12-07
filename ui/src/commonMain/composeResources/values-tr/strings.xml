@@ -227,6 +227,7 @@
     <string name="server_group">Grup</string>
     <string name="server_group_default">Grup %1$d</string>
     <string name="move_to_group">Gruba taşı</string>
+    <string name="to_new_group">Yeni gruba</string>
     <string name="new_group">Yeni grup</string>
     <string name="remove_from_group">Gruptan çıkar</string>
     <string name="ungroup">Grubu dağıt</string>

@@ -267,6 +267,10 @@ class ProfileViewModel(
         viewModelScope.launch(Dispatchers.IO) { profileRepository.moveToGroup(ids, GroupTarget.Existing(groupId)) }
     }
 
+    fun copyToNewGroup(ids: Collection<Long>) {
+        viewModelScope.launch(Dispatchers.IO) { profileRepository.copyToNewGroup(ids) }
+    }
+
     fun removeFromGroup(ids: Collection<Long>) {
         viewModelScope.launch(Dispatchers.IO) { profileRepository.removeFromGroup(ids) }
     }

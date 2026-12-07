@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -68,7 +69,8 @@ internal enum class FolderKind {
         LOCAL -> listOf(BulkAction.MOVE, BulkAction.REMOVE_FROM_GROUP, BulkAction.DELETE)
         SUBSCRIPTION -> listOfNotNull(
             BulkAction.HIDE.takeIf { checked.any { it !in hidden } },
-            BulkAction.SHOW.takeIf { checked.any { it in hidden } }
+            BulkAction.SHOW.takeIf { checked.any { it in hidden } },
+            BulkAction.NEW_GROUP
         )
     }
 
@@ -83,11 +85,12 @@ internal enum class FolderKind {
 internal enum class BulkAction(val icon: ImageVector, val label: StringResource) {
     MOVE(Icons.AutoMirrored.Filled.DriveFileMove, Res.string.move_to_group),
     REMOVE_FROM_GROUP(Icons.Default.FolderOff, Res.string.remove_from_group),
+    NEW_GROUP(Icons.Default.LibraryAdd, Res.string.to_new_group),
     HIDE(Icons.Default.VisibilityOff, Res.string.hide_server),
     SHOW(Icons.Default.Visibility, Res.string.show_server),
     DELETE(Icons.Default.Delete, Res.string.delete);
 
-    val clearsAtOnce: Boolean get() = this == REMOVE_FROM_GROUP || this == HIDE || this == SHOW
+    val clearsAtOnce: Boolean get() = this == REMOVE_FROM_GROUP || this == NEW_GROUP || this == HIDE || this == SHOW
 
     fun keepsAServerVisible(checked: List<Long>, visible: Set<Long>): Boolean =
         this != HIDE || visible.any { it !in checked }
@@ -95,7 +98,7 @@ internal enum class BulkAction(val icon: ImageVector, val label: StringResource)
     fun targets(checked: List<Long>, hidden: Set<Long>): List<Long> = when (this) {
         HIDE -> checked.filterNot { it in hidden }
         SHOW -> checked.filter { it in hidden }
-        MOVE, REMOVE_FROM_GROUP, DELETE -> checked
+        MOVE, REMOVE_FROM_GROUP, NEW_GROUP, DELETE -> checked
     }
 }
 
@@ -104,13 +107,15 @@ internal class ServerBulkActions(
     val onDelete: (ids: List<Long>) -> Unit,
     val onRemoveFromGroup: (ids: List<Long>) -> Unit,
     val onMove: (ids: List<Long>, done: () -> Unit) -> Unit,
-    val canMove: (ids: List<Long>) -> Boolean
+    val canMove: (ids: List<Long>) -> Boolean,
+    val onNewGroup: (ids: List<Long>) -> Unit
 ) {
     fun run(action: BulkAction, ids: List<Long>, done: () -> Unit) {
         when (action) {
             BulkAction.MOVE -> onMove(ids, done)
             BulkAction.DELETE -> onDelete(ids)
             BulkAction.REMOVE_FROM_GROUP -> onRemoveFromGroup(ids)
+            BulkAction.NEW_GROUP -> onNewGroup(ids)
             BulkAction.HIDE -> onSetHidden(ids, true)
             BulkAction.SHOW -> onSetHidden(ids, false)
         }

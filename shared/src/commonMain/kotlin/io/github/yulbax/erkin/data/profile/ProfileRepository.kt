@@ -133,6 +133,23 @@ class ProfileRepository(
         }
     }
 
+    suspend fun copyToNewGroup(ids: Collection<Long>) {
+        reshape {
+            val groups = database.serverGroupDao()
+            val all = profileDao.getAll()
+            val source = all.filter { it.id in ids }.map { it.groupId }.distinct().singleOrNull()?.let { groups.get(it) }
+            val url = source?.url ?: return@reshape
+            val members = all.filter { it.groupId == source.id }
+            val copyId = groups.insert(source.copy(id = 0, name = copyName(groups.findAll(url)), currentId = null))
+            val copied = profileDao.insertAll(
+                members.map { it.copy(id = 0, groupId = copyId, selected = false, hidden = it.id !in ids) }
+            )
+            val order = all.map { it.id }
+            val after = all.indexOfLast { it.groupId == source.id } + 1
+            profileDao.reorder(order.take(after) + copied + order.drop(after))
+        }
+    }
+
     suspend fun removeFromGroup(ids: Collection<Long>) {
         reshape {
             val stored = database.serverGroupDao().getAll().associateBy { it.id }

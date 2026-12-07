@@ -280,7 +280,7 @@ class DesktopRenderTest {
         render("server-groups", width = 420, height = 860) { MainScreen() }
         render("server-group-sheet", width = 420, height = 700) {
             val choices = ServerChoices(ServerTree(group.members, mapOf(group.id to runBlocking { repository.groups.first().single { it.id == group.id } })))
-            ServerSheet(ServerFolder.Group(group.id), choices, ServerSheetMode.Manage(actions, ServerBulkActions({ _, _ -> }, {}, {}, { _, _ -> }, { false })) { node, _, _, _ ->
+            ServerSheet(ServerFolder.Group(group.id), choices, ServerSheetMode.Manage(actions, ServerBulkActions({ _, _ -> }, {}, {}, { _, _ -> }, { false }, {})) { node, _, _, _ ->
                 ServerRow(node.server, isSelected = false, ServerActions({}, {}, null, {}, null, {}), onSelect = {}, onLongClick = {})
             }, onDismiss = {})
         }

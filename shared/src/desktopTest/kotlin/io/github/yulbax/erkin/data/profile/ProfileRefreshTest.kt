@@ -271,6 +271,31 @@ class ProfileRefreshTest {
         assertEquals(listOf(hidden.id), servers.filter { it.hidden }.map { it.id })
     }
 
+    @Test
+    fun pickedSubscriptionServersGoToANewCopyWhereTheRestAreHiddenAndBothStayUpdated() = runBlocking {
+        subscription.links = GROUP_LINKS.lines()
+        repository.refreshSubscription(SUBSCRIPTION_URL)
+        val original = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
+        val riga = database.profileDao().getAll().single { it.name == "Riga" }
+
+        repository.copyToNewGroup(listOf(riga.id))
+
+        val copy = database.serverGroupDao().findAll(SUBSCRIPTION_URL).last()
+        assertEquals("sub.example 2", copy.displayName)
+        val before = database.profileDao().getAll()
+        assertEquals(listOf("Riga"), before.filter { it.groupId == copy.id && !it.hidden }.map { it.name })
+        assertEquals(setOf("Oslo", "Tallinn"), before.filter { it.groupId == copy.id && it.hidden }.map { it.name }.toSet())
+        assertEquals(emptyList<ProfileEntity>(), before.filter { it.groupId == original.id && it.hidden })
+        assertEquals(1, before.count { it.selected })
+
+        subscription.links = GROUP_LINKS.lines() + "vless://id@vilnius.example:443?security=tls#Vilnius"
+        repository.refreshSubscription(original.id)
+
+        val after = database.profileDao().getAll()
+        assertEquals(setOf("Riga", "Vilnius"), after.filter { it.groupId == copy.id && !it.hidden }.map { it.name }.toSet())
+        assertEquals(setOf("Riga", "Oslo", "Tallinn", "Vilnius"), after.filter { it.groupId == original.id }.map { it.name }.toSet())
+    }
+
     private class FakeSubscription : SubscriptionProfileSource {
         var links: List<String> = emptyList()
         var info = SubscriptionInfo()

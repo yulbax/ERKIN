@@ -176,7 +176,8 @@ fun ErkinScreen(
         canMove = { ids ->
             servers.profiles.filter { it.id in ids }
                 .let { picked -> picked.isNotEmpty() && picked.all { it.canJoinGroup(it.groupId?.let(servers.groups::get)) } }
-        }
+        },
+        onNewGroup = profileViewModel::copyToNewGroup
     )
 
     val content = ErkinScreenContent(
