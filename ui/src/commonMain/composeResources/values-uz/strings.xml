@@ -178,6 +178,9 @@
     <string name="more_options_cd">Boshqa amallar</string>
     <string name="share">Ulashish</string>
     <string name="refresh_subscription">Yangilash</string>
+    <string name="subscription_exists_title">Obuna allaqachon qoʻshilgan</string>
+    <string name="subscription_exists_text">Uni yangilash yoki oʻz yashirin serverlari va «Butun guruh» rejimi bilan nusxasini qoʻshish mumkin.</string>
+    <string name="subscription_add_copy">Nusxa qoʻshish</string>
     <plurals name="unreachable_servers">
         <item quantity="one">%1$d ta server mavjud emas</item>
         <item quantity="other">%1$d ta server mavjud emas</item>

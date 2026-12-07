@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.data.profile
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -26,18 +25,14 @@ interface ServerGroupDao {
     @Query("SELECT * FROM server_groups WHERE id = :id")
     suspend fun get(id: Long): ServerGroupEntity?
 
-    @Query("SELECT * FROM server_groups WHERE url = :url")
-    suspend fun find(url: String): ServerGroupEntity?
+    @Query("SELECT * FROM server_groups WHERE url = :url ORDER BY id")
+    suspend fun findAll(url: String): List<ServerGroupEntity>
 
     @Insert
     suspend fun insert(group: ServerGroupEntity): Long
 
     @Update
     suspend fun update(group: ServerGroupEntity)
-
-    @Transaction
-    suspend fun obtain(url: String): ServerGroupEntity =
-        find(url) ?: ServerGroupEntity(url = url).let { it.copy(id = insert(it)) }
 
     @Query("UPDATE server_groups SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String?)

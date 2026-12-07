@@ -114,7 +114,7 @@ class VpnSessionRecoveryTest {
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup() = ServerGroupEntity(id = 7, url = "https://example.com/sub")
-        override suspend fun refreshSubscription(url: String): ProfileOperationResult {
+        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult {
             refreshing.complete(Unit)
             release.await()
             return ProfileOperationResult.EmptySubscription

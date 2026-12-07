@@ -1,7 +1,6 @@
 package io.github.yulbax.erkin.data
 
 import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.GroupKind
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import kotlinx.serialization.Serializable
 
@@ -41,7 +40,7 @@ data class ProfileBackup(
             selected = profile.selected,
             subscriptionUrl = group?.url.orEmpty(),
             subscriptionName = group?.name,
-            groupId = group?.takeIf { it.kind == GroupKind.Local }?.id,
+            groupId = group?.id,
             remembered = group?.currentId == profile.id,
             wholeGroup = group?.takeIf { it.currentId == profile.id }?.wholeGroup == true,
             hidden = profile.hidden

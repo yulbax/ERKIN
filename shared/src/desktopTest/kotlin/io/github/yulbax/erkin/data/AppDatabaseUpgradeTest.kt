@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.data
 
 import androidx.room.Room
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.github.yulbax.erkin.data.profile.ProfileEntity
@@ -80,7 +81,7 @@ class AppDatabaseUpgradeTest {
         }
 
         open().useDatabase { database ->
-            val subscription = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL))
+            val subscription = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
             val profiles = database.profileDao().getAll()
             assertEquals(listOf(null, subscription.id, subscription.id), profiles.map { it.groupId })
 
@@ -89,6 +90,24 @@ class AppDatabaseUpgradeTest {
             database.profileDao().deleteMany(profiles.filter { it.groupId != null })
             database.serverGroupDao().deleteEmpty()
             assertNull(database.serverGroupDao().get(subscription.id))
+        }
+    }
+
+    @Test
+    fun aSubscriptionCanBeAddedAgainAfterTheUpgradeAndTheStoredOneStays() = runBlocking {
+        seedSchema(36) { connection ->
+            connection.execSQL("INSERT INTO `server_groups` (id, url, updatedAt, rulesEnabled, wholeGroup) VALUES (1, '$SUBSCRIPTION_URL', 0, 0, 0)")
+            connection.execSQL(
+                "INSERT INTO `profiles` (id, name, type, link, outboundJson, selected, groupId, position, hidden) " +
+                    "VALUES (1, 'A', 'vless', 'vless://id@a.example:443', '{}', 1, 1, 1, 0)"
+            )
+        }
+
+        open().useDatabase { database ->
+            val groups = database.serverGroupDao()
+            val copy = groups.insert(ServerGroupEntity(url = SUBSCRIPTION_URL))
+            assertEquals(listOf(1L, copy), groups.findAll(SUBSCRIPTION_URL).map { it.id })
+            assertEquals(listOf(1L), database.profileDao().getAll().map { it.groupId })
         }
     }
 
@@ -177,8 +196,13 @@ class AppDatabaseUpgradeTest {
         }
     }
 
-    private fun seedVersion27() {
-        val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.qualifiedName}/27.json").readText())
+    private fun seedVersion27() = seedSchema(27) { connection ->
+        connection.execSQL("INSERT INTO `pending_apps` VALUES ('org.pending', 'BYEDPI', NULL)")
+        connection.execSQL("INSERT INTO `apps` VALUES ('org.installed', 'Installed', 0, 'VPN', NULL, NULL)")
+    }
+
+    private fun seedSchema(version: Int, rows: (SQLiteConnection) -> Unit) {
+        val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.qualifiedName}/$version.json").readText())
             .jsonObject.getValue("database").jsonObject
         BundledSQLiteDriver().open(dbFile.absolutePath).use { connection ->
             for (entity in schema.getValue("entities").jsonArray.map { it.jsonObject }) {
@@ -189,9 +213,8 @@ class AppDatabaseUpgradeTest {
                 }
             }
             schema.getValue("setupQueries").jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
-            connection.execSQL("INSERT INTO `pending_apps` VALUES ('org.pending', 'BYEDPI', NULL)")
-            connection.execSQL("INSERT INTO `apps` VALUES ('org.installed', 'Installed', 0, 'VPN', NULL, NULL)")
-            connection.execSQL("PRAGMA user_version = 27")
+            rows(connection)
+            connection.execSQL("PRAGMA user_version = $version")
         }
     }
 

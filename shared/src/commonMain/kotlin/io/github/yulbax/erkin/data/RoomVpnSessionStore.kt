@@ -63,8 +63,8 @@ class RoomVpnSessionStore(
     override suspend fun selectedGroup(): ServerGroupEntity? =
         database.profileDao().getSelected()?.groupId?.let { database.serverGroupDao().get(it) }
 
-    override suspend fun refreshSubscription(url: String): ProfileOperationResult =
-        profileRepository.refreshSubscription(url)
+    override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult =
+        profileRepository.refreshSubscription(groupId)
 
     override suspend fun refreshDueSubscriptions() = dueSubscriptions.refreshDue()
 

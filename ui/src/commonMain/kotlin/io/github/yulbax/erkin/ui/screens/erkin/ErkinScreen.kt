@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
+import io.github.yulbax.erkin.ui.components.AppDialog
+import io.github.yulbax.erkin.data.profile.ExistingSubscription
 import io.github.yulbax.erkin.ui.components.Selection
 import io.github.yulbax.erkin.ui.components.LoginDialog
 import io.github.yulbax.erkin.ui.components.rememberSelection
@@ -115,6 +117,7 @@ fun ErkinScreen(
     val servers by profileViewModel.uiState.collectAsStateWithLifecycle()
     val waitingLists by profileViewModel.waitingLists.collectAsStateWithLifecycle()
     val login by profileViewModel.login.collectAsStateWithLifecycle()
+    val existingSubscription by profileViewModel.existingSubscription.collectAsStateWithLifecycle()
     val incoming = koinInject<IncomingServers>()
     val incomingServer by incoming.next.collectAsStateWithLifecycle()
     LaunchedEffect(incomingServer) {
@@ -375,6 +378,23 @@ fun ErkinScreen(
             onDismiss = profileViewModel::cancelLogin,
             onSubmit = profileViewModel::submitLogin
         )
+    }
+
+    if (existingSubscription != null) {
+        AppDialog(
+            title = stringResource(Res.string.subscription_exists_title),
+            onDismiss = profileViewModel::cancelExistingSubscription,
+            buttons = {
+                TextButton(onClick = { profileViewModel.addExistingSubscription(ExistingSubscription.COPY) }) {
+                    Text(stringResource(Res.string.subscription_add_copy))
+                }
+                TextButton(onClick = { profileViewModel.addExistingSubscription(ExistingSubscription.REFRESH) }) {
+                    Text(stringResource(Res.string.refresh_subscription))
+                }
+            }
+        ) {
+            Text(stringResource(Res.string.subscription_exists_text))
+        }
     }
 
     servers.error?.let { error ->

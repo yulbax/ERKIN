@@ -177,6 +177,9 @@
     <string name="more_options_cd">更多选项</string>
     <string name="share">分享</string>
     <string name="refresh_subscription">刷新</string>
+    <string name="subscription_exists_title">订阅已添加</string>
+    <string name="subscription_exists_text">可以刷新它，或添加一个副本，副本有自己的隐藏服务器和“整个分组”模式。</string>
+    <string name="subscription_add_copy">添加副本</string>
     <plurals name="unreachable_servers">
         <item quantity="other">%1$d 个服务器不可用</item>
     </plurals>

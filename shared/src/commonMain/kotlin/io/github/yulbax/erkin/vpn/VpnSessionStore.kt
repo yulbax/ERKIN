@@ -34,7 +34,7 @@ interface VpnSessionStore {
 
     suspend fun selectedGroup(): ServerGroupEntity?
 
-    suspend fun refreshSubscription(url: String): ProfileOperationResult
+    suspend fun refreshSubscription(groupId: Long): ProfileOperationResult
 
     suspend fun refreshDueSubscriptions()
 

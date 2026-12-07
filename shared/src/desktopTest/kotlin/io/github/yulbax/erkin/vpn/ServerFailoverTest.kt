@@ -44,7 +44,7 @@ class ServerFailoverTest {
 
         assertEquals(true, failover(store, """{"p1":0,"p2":300,"p3":40,"p9":5}""").replace(testAgain = false))
         assertEquals(3L, store.selectedNow?.id)
-        assertEquals(emptyList<String>(), store.refreshed)
+        assertEquals(emptyList<Long>(), store.refreshed)
     }
 
     @Test
@@ -96,7 +96,7 @@ class ServerFailoverTest {
         val store = FakeStore()
         failover(store, """{"p1":0,"p2":70,"p3":0}""").refreshAndReplace()
 
-        assertEquals(listOf(SUBSCRIPTION.url), store.refreshed)
+        assertEquals(listOf(SUBSCRIPTION.id), store.refreshed)
         assertEquals(2L, store.selectedNow?.id)
     }
 
@@ -105,7 +105,7 @@ class ServerFailoverTest {
         val store = FakeStore(group = ServerGroupEntity(id = SUBSCRIPTION.id, name = "Mine"))
         failover(store, """{"p1":0,"p2":70,"p3":0}""").refreshAndReplace()
 
-        assertEquals(emptyList<String>(), store.refreshed)
+        assertEquals(emptyList<Long>(), store.refreshed)
         assertEquals(2L, store.selectedNow?.id)
     }
 
@@ -134,7 +134,7 @@ class ServerFailoverTest {
         private val refresh: ProfileOperationResult = ProfileOperationResult.SubscriptionSynced(0, 0, 0, false),
         private val group: ServerGroupEntity? = SUBSCRIPTION
     ) : VpnSessionStore {
-        val refreshed = mutableListOf<String>()
+        val refreshed = mutableListOf<Long>()
         var selectedNow: ProfileEntity? = null
         private val profiles = listOf(
             ProfileEntity(id = 1, name = "dead", selected = true, groupId = SUBSCRIPTION.id),
@@ -148,7 +148,7 @@ class ServerFailoverTest {
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup() = group
-        override suspend fun refreshSubscription(url: String): ProfileOperationResult = refresh.also { refreshed += url }
+        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = refresh.also { refreshed += groupId }
         override suspend fun refreshDueSubscriptions() = Unit
         override suspend fun select(profile: ProfileEntity) {
             selectedNow = profile

@@ -170,7 +170,7 @@ class ServerLatencyProbeTest {
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(url: String): ProfileOperationResult = ProfileOperationResult.EmptySubscription
+        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = ProfileOperationResult.EmptySubscription
         override suspend fun refreshDueSubscriptions() = Unit
         override suspend fun select(profile: ProfileEntity) = Unit
     }
@@ -181,7 +181,7 @@ class ServerLatencyProbeTest {
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(url: String): ProfileOperationResult = ProfileOperationResult.EmptySubscription
+        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = ProfileOperationResult.EmptySubscription
         override suspend fun refreshDueSubscriptions() = Unit
         override suspend fun select(profile: ProfileEntity) = Unit
     }

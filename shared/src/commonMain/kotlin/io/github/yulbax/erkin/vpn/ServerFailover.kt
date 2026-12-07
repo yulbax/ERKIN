@@ -44,15 +44,15 @@ class ServerFailover(
 
     suspend fun refreshSubscription() {
         val group = store.selectedGroup()
-        (group?.kind as? GroupKind.Subscription)?.let { refresh(group.id, it.url) }
+        if (group?.kind is GroupKind.Subscription) refresh(group.id)
     }
 
-    private suspend fun refresh(id: Long, url: String) {
+    private suspend fun refresh(id: Long) {
         log.i(TAG, "refreshing subscription $id")
-        when (val result = store.refreshSubscription(url)) {
+        when (val result = store.refreshSubscription(id)) {
             is ProfileOperationResult.SubscriptionSynced ->
                 log.i(TAG, "subscription refreshed: +${result.added} ~${result.updated} -${result.removed}")
-            is ProfileOperationResult.Success -> Unit
+            is ProfileOperationResult.Success, is ProfileOperationResult.SubscriptionExists -> Unit
             ProfileOperationResult.EmptySubscription ->
                 log.i(TAG, "subscription refresh returned no servers; keeping the stored list")
             is ProfileOperationResult.FetchFailed ->

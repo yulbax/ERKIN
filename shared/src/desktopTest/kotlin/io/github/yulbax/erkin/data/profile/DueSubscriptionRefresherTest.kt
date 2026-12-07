@@ -124,7 +124,7 @@ class DueSubscriptionRefresherTest {
 
     private suspend fun store(url: String, updatedAt: Long, updateHours: Int? = null) {
         val groups = database.serverGroupDao()
-        val group = groups.obtain(url)
+        val group = groups.findAll(url).firstOrNull() ?: ServerGroupEntity(url = url).let { it.copy(id = groups.insert(it)) }
         val parsed = requireNotNull(LinkParser.parse(LINK))
         database.profileDao().append(
             ProfileEntity(name = parsed.name, type = parsed.protocol.wire, link = "${parsed.link}&u=${group.id}", outboundJson = parsed.proxyJson(), groupId = group.id)

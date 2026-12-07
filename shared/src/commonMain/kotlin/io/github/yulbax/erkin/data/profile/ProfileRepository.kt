@@ -13,6 +13,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import java.io.InputStream
 
+enum class ExistingSubscription { ASK, REFRESH, COPY }
+
 interface SubscriptionProfileSource {
     suspend fun fetch(url: String): FetchedSubscription
 }
@@ -27,14 +29,19 @@ class ProfileRepository(
     val selected: Flow<ProfileEntity?> = profileDao.observeSelected()
     val groups: Flow<List<ServerGroupEntity>> = database.serverGroupDao().observeAll()
 
-    suspend fun add(raw: String, fileName: String?, target: AddTarget): ProfileOperationResult {
+    suspend fun add(
+        raw: String,
+        fileName: String?,
+        target: AddTarget,
+        existing: ExistingSubscription = ExistingSubscription.ASK
+    ): ProfileOperationResult {
         val input = raw.trim()
         val profiles = SubscriptionParser.parseBody(input)
         val fileTitle = fileName?.let(::nameOfFile)
         return when {
             profiles.size == 1 ->
                 insert(listOf(fileTitle?.let { profiles.single().copy(name = it) } ?: profiles.single()), target)
-            profiles.isEmpty() && input.isHttpUrl() -> refreshSubscription(input)
+            profiles.isEmpty() && input.isHttpUrl() -> addSubscription(input, existing)
             else -> insert(profiles, fileTitle?.let { target.named(it) } ?: target)
         }
     }
@@ -66,20 +73,37 @@ class ProfileRepository(
         return ProfileOperationResult.Success()
     }
 
-    suspend fun refreshSubscription(url: String): ProfileOperationResult {
-        val source = url.trim()
-        if (source.isEmpty()) return ProfileOperationResult.Success(affected = 0)
-        val fetched = fetchSubscription(source)
-        if (fetched !is FetchResult.Success) return fetched.toOperationResult()
-        if (fetched.subscription.profiles.isEmpty()) return ProfileOperationResult.EmptySubscription
-        return reshape { sync(source, fetched.subscription) }
+    private suspend fun addSubscription(url: String, existing: ExistingSubscription): ProfileOperationResult {
+        val copies = database.serverGroupDao().findAll(url)
+        return when {
+            copies.isEmpty() || existing == ExistingSubscription.COPY -> fetchInto(url, addCopy = true)
+            existing == ExistingSubscription.REFRESH -> fetchInto(url, addCopy = false)
+            else -> ProfileOperationResult.SubscriptionExists(url)
+        }
     }
 
     suspend fun refreshSubscription(id: Long): ProfileOperationResult {
         val subscription = database.serverGroupDao().get(id)?.kind as? GroupKind.Subscription
             ?: return ProfileOperationResult.Success(affected = 0)
-        return refreshSubscription(subscription.url)
+        return fetchInto(subscription.url, addCopy = false)
     }
+
+    private suspend fun fetchInto(url: String, addCopy: Boolean): ProfileOperationResult {
+        val fetched = fetchSubscription(url)
+        if (fetched !is FetchResult.Success) return fetched.toOperationResult()
+        if (fetched.subscription.profiles.isEmpty()) return ProfileOperationResult.EmptySubscription
+        return reshape {
+            val groups = database.serverGroupDao()
+            val copies = groups.findAll(url)
+            val added = if (addCopy) groups.insert(ServerGroupEntity(url = url, name = copyName(copies))) else null
+            (copies.map { it.id } + listOfNotNull(added))
+                .map { sync(it, fetched.subscription) }
+                .reduce(ProfileOperationResult.SubscriptionSynced::plus)
+        }
+    }
+
+    private fun copyName(copies: List<ServerGroupEntity>): String? =
+        copies.firstOrNull()?.let { "${it.displayName} ${copies.size + 1}" }
 
     suspend fun renameGroup(id: Long, name: String) {
         val groups = database.serverGroupDao()
@@ -146,9 +170,9 @@ class ProfileRepository(
         }
     }
 
-    private suspend fun sync(url: String, subscription: FetchedSubscription): ProfileOperationResult.SubscriptionSynced {
+    private suspend fun sync(groupId: Long, subscription: FetchedSubscription): ProfileOperationResult.SubscriptionSynced {
         val subscriptions = database.serverGroupDao()
-        val stored = subscriptions.obtain(url)
+        val stored = checkNotNull(subscriptions.get(groupId))
         val all = profileDao.getAll()
         val members = all.filter { it.isLink && it.groupId == stored.id }
         val unmatched = members.toMutableList()

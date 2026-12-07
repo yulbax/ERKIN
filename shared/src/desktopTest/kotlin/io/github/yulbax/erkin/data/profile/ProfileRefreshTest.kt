@@ -241,6 +241,36 @@ class ProfileRefreshTest {
         override fun e(tag: String, message: String, t: Throwable?) = Unit
     }
 
+    private suspend fun ProfileRepository.refreshSubscription(url: String): ProfileOperationResult =
+        add(url, fileName = null, target = AddTarget.Main(""), existing = ExistingSubscription.REFRESH)
+
+    @Test
+    fun aSubscriptionAddedAgainIsAskedAboutAndACopyKeepsItsOwnHiddenServers() = runBlocking {
+        subscription.links = GROUP_LINKS.lines()
+        repository.refreshSubscription(SUBSCRIPTION_URL)
+
+        assertEquals(
+            ProfileOperationResult.SubscriptionExists(SUBSCRIPTION_URL),
+            repository.add(SUBSCRIPTION_URL, null, AddTarget.Main(""))
+        )
+        repository.add(SUBSCRIPTION_URL, null, AddTarget.Main(""), ExistingSubscription.COPY)
+        val (original, copy) = database.serverGroupDao().findAll(SUBSCRIPTION_URL)
+        assertEquals("sub.example 2", copy.displayName)
+        val hidden = database.profileDao().getAll().single { it.groupId == copy.id && it.name == "Riga" }
+        repository.setHidden(listOf(hidden.id), true)
+
+        val fetches = subscription.fetches
+        subscription.links = GROUP_LINKS.lines() + "vless://id@vilnius.example:443?security=tls#Vilnius"
+        repository.refreshSubscription(original.id)
+
+        assertEquals(fetches + 1, subscription.fetches)
+        val servers = database.profileDao().getAll()
+        val expected = setOf("Riga", "Oslo", "Tallinn", "Vilnius")
+        assertEquals(expected, servers.filter { it.groupId == original.id }.map { it.name }.toSet())
+        assertEquals(expected, servers.filter { it.groupId == copy.id }.map { it.name }.toSet())
+        assertEquals(listOf(hidden.id), servers.filter { it.hidden }.map { it.id })
+    }
+
     private class FakeSubscription : SubscriptionProfileSource {
         var links: List<String> = emptyList()
         var info = SubscriptionInfo()
@@ -259,7 +289,8 @@ class ProfileRefreshTest {
 
     private suspend fun storedSubscriptionServer(link: String, selected: Boolean = false): ProfileEntity {
         val parsed = requireNotNull(LinkParser.parse(link))
-        val groupId = database.serverGroupDao().obtain(SUBSCRIPTION_URL).id
+        val groups = database.serverGroupDao()
+        val groupId = groups.findAll(SUBSCRIPTION_URL).firstOrNull()?.id ?: groups.insert(ServerGroupEntity(url = SUBSCRIPTION_URL))
         val id = database.profileDao().append(
             ProfileEntity(
                 name = parsed.name,
@@ -424,7 +455,7 @@ class ProfileRefreshTest {
     }
 
     @Test
-    fun addingASubscriptionAgainUpdatesItInPlace() = runBlocking {
+    fun refreshingASubscriptionAddedAgainUpdatesItInPlace() = runBlocking {
         followProviderOrder()
         repository.add("vless://id@before.example:443?security=tls#Before")
         subscription.links = listOf(
@@ -438,7 +469,7 @@ class ProfileRefreshTest {
             "vless://$UUID@b.example:443?security=tls&sni=b.example#Germany"
         )
 
-        repository.add(SUBSCRIPTION_URL)
+        repository.add(SUBSCRIPTION_URL, null, AddTarget.Main(""), ExistingSubscription.REFRESH)
 
         assertEquals(listOf("Before", "France", "Germany", "After"), names())
     }
@@ -449,7 +480,7 @@ class ProfileRefreshTest {
         val notes = SubscriptionNotes("https://help.example", "tg://resolve?domain=cabinet", "Maintenance", 12)
         subscription.info = SubscriptionInfo(title = "Provider", usage = SubscriptionUsage(1, 2, 10, 1_900_000_000), notes = notes)
         repository.add(SUBSCRIPTION_URL)
-        val id = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val id = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
         repository.renameGroup(id, "  Mine ")
 
         val stored = requireNotNull(database.serverGroupDao().get(id))
@@ -468,7 +499,7 @@ class ProfileRefreshTest {
         subscription.links = listOf("vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands")
         subscription.rules = rulesOf("DOMAIN,a.example")
         repository.add(SUBSCRIPTION_URL)
-        val id = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val id = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
         assertFalse(requireNotNull(database.serverGroupDao().get(id)).rulesEnabled)
 
         repository.setSubscriptionRulesEnabled(id, true)
@@ -492,7 +523,7 @@ class ProfileRefreshTest {
         subscription.links = listOf("vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands")
         subscription.rules = ClashRulesReader.read("rules:\n  - GEOIP,RU,DIRECT\n  - GEOSITE,youtube,DIRECT")
         repository.add(SUBSCRIPTION_URL)
-        val id = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val id = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
 
         val stored = requireNotNull(requireNotNull(database.serverGroupDao().get(id)).subscriptionRules)
 
@@ -508,7 +539,7 @@ class ProfileRefreshTest {
         subscription.links = listOf("vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands")
         subscription.rules = rulesOf("DOMAIN,a.example")
         repository.add(SUBSCRIPTION_URL)
-        val id = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val id = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
 
         assertNull(store.load().subscriptionRules)
 
@@ -529,7 +560,7 @@ class ProfileRefreshTest {
         )
         repository.add(SUBSCRIPTION_URL)
         repository.add("vless://id@other.example:443?security=tls#Other")
-        val group = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL))
+        val group = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
         val (_, germany, other) = database.profileDao().getAll()
 
         repository.select(other)
@@ -555,7 +586,7 @@ class ProfileRefreshTest {
             "vless://$UUID@b.example:443?security=tls&sni=b.example#Germany"
         )
         repository.add(SUBSCRIPTION_URL)
-        val group = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL))
+        val group = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
         val (netherlands, germany) = database.profileDao().getAll()
         repository.select(netherlands)
         repository.selectWholeGroup(group.id)
@@ -582,7 +613,7 @@ class ProfileRefreshTest {
         repository.select(germany)
         repository.select(other)
 
-        assertEquals(germany.id, database.serverGroupDao().find(SUBSCRIPTION_URL)?.currentId)
+        assertEquals(germany.id, database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().currentId)
         assertEquals(other.id, database.profileDao().getSelected()?.id)
     }
 
@@ -672,7 +703,7 @@ class ProfileRefreshTest {
     fun linksAddedInsideASubscriptionStayStandalone() = runBlocking {
         subscription.links = listOf(link("a", "Netherlands"))
         repository.add(SUBSCRIPTION_URL)
-        val id = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val id = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
 
         repository.add(link("b", "Mine"), null, AddTarget.Group(id))
 
@@ -723,7 +754,7 @@ class ProfileRefreshTest {
     fun subscriptionServersNeverChangeGroup() = runBlocking {
         subscription.links = listOf(link("a", "Netherlands"), link("b", "Germany"))
         repository.add(SUBSCRIPTION_URL)
-        val subscriptionId = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val subscriptionId = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
         val members = database.profileDao().getAll().map { it.id }
 
         repository.moveToGroup(members, GroupTarget.New("Mine"))
@@ -762,7 +793,7 @@ class ProfileRefreshTest {
         val group = database.serverGroupDao().getAll().single()
         subscription.links = listOf(link("c", "C"))
         repository.add(SUBSCRIPTION_URL)
-        val subscriptionId = requireNotNull(database.serverGroupDao().find(SUBSCRIPTION_URL)).id
+        val subscriptionId = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().id
 
         repository.dissolveGroup(group.id)
         repository.dissolveGroup(subscriptionId)

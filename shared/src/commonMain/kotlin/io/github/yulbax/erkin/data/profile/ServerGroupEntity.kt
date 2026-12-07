@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.proxy.ParsedProfile
 import java.net.URI
 
-@Entity(tableName = "server_groups", indices = [Index("url", unique = true)])
+@Entity(tableName = "server_groups", indices = [Index("url")])
 data class ServerGroupEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val url: String? = null,

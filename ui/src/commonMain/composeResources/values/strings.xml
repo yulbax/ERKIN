@@ -184,6 +184,9 @@
     <string name="more_options_cd">More options</string>
     <string name="share">Share</string>
     <string name="refresh_subscription">Refresh</string>
+    <string name="subscription_exists_title">Subscription already added</string>
+    <string name="subscription_exists_text">Refresh it, or add a copy with its own hidden servers and Whole group mode.</string>
+    <string name="subscription_add_copy">Add a copy</string>
     <plurals name="unreachable_servers">
         <item quantity="one">%1$d server is unreachable</item>
         <item quantity="other">%1$d servers are unreachable</item>

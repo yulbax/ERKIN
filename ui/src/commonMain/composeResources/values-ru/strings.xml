@@ -180,6 +180,9 @@
     <string name="more_options_cd">Ещё</string>
     <string name="share">Поделиться</string>
     <string name="refresh_subscription">Обновить</string>
+    <string name="subscription_exists_title">Подписка уже добавлена</string>
+    <string name="subscription_exists_text">Её можно обновить или добавить копию со своими скрытыми серверами и режимом «Вся группа».</string>
+    <string name="subscription_add_copy">Добавить копию</string>
     <plurals name="unreachable_servers">
         <item quantity="one">%1$d сервер недоступен</item>
         <item quantity="few">%1$d сервера недоступны</item>

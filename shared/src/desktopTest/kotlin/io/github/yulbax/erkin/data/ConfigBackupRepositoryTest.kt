@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import androidx.room.Room
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.profile.ProfileRepository
@@ -195,10 +196,10 @@ class ConfigBackupRepositoryTest {
     fun appServersSubscriptionNamesAndMissingAppsSurviveARestore() = runBlocking {
         val profiles = ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog)
         profiles.add("vless://id@main.example:443?security=tls#Main")
-        val subscription = database.serverGroupDao().obtain("https://sub.example/list")
-        database.serverGroupDao().rename(subscription.id, "Home")
+        val subscriptionId = database.serverGroupDao().insert(ServerGroupEntity(url = "https://sub.example/list"))
+        database.serverGroupDao().rename(subscriptionId, "Home")
         val homeId = database.profileDao().append(
-            ProfileEntity(name = "Home", type = "vless", link = "vless://id@home.example:443?security=tls#Home", outboundJson = "{}", groupId = subscription.id)
+            ProfileEntity(name = "Home", type = "vless", link = "vless://id@home.example:443?security=tls#Home", outboundJson = "{}", groupId = subscriptionId)
         )
         database.appDao().upsertApps(
             listOf(
@@ -219,10 +220,48 @@ class ConfigBackupRepositoryTest {
             assertEquals(1, result.applied)
             assertEquals(1, result.deferred)
             assertEquals(home.id, fresh.appDao().getApp("org.bound")?.serverId)
-            assertEquals("Home", fresh.serverGroupDao().find("https://sub.example/list")?.name)
+            assertEquals(listOf("Home"), fresh.serverGroupDao().findAll("https://sub.example/list").map { it.name })
 
             fresh.appDao().addApps(listOf(App("org.later", "Later", isSystemApp = false)))
             assertEquals(ConnectionType.BYEDPI, fresh.appDao().getApp("org.later")?.connectionType)
+        } finally {
+            fresh.close()
+        }
+    }
+
+    @Test
+    fun copiesOfOneSubscriptionComeBackAsSeparateGroupsWithTheirOwnHiddenServers() = runBlocking {
+        val url = "https://sub.example/list"
+        val groups = database.serverGroupDao()
+        val original = groups.insert(ServerGroupEntity(url = url))
+        val copy = groups.insert(ServerGroupEntity(url = url, name = "Work"))
+        listOf(original, copy).forEach { groupId ->
+            listOf("Riga", "Oslo").forEach { name ->
+                database.profileDao().append(
+                    ProfileEntity(
+                        name = name, type = "vless", link = "vless://id@${name.lowercase()}.example:443?security=tls#$name",
+                        outboundJson = "{}", groupId = groupId, hidden = groupId == copy && name == "Riga"
+                    )
+                )
+            }
+        }
+        val only = BackupSelection(settings = false, apps = false, profiles = true, rules = false)
+        val exported = requireNotNull(BackupCodec.decode(repository.export(only)))
+
+        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
+        try {
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            assertEquals(4, target.apply(exported, only).profilesAdded)
+            assertEquals(0, target.apply(exported, only).profilesAdded)
+
+            val restored = fresh.serverGroupDao().findAll(url)
+            val servers = fresh.profileDao().getAll()
+            assertEquals(listOf(null, "Work"), restored.map { it.name })
+            assertEquals(
+                restored.map { group -> servers.filter { it.groupId == group.id }.filter { it.hidden }.map { it.name } },
+                listOf(emptyList(), listOf("Riga"))
+            )
+            assertEquals(listOf(2, 2), restored.map { group -> servers.count { it.groupId == group.id } })
         } finally {
             fresh.close()
         }

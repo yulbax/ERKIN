@@ -178,6 +178,9 @@
     <string name="more_options_cd">گزینه‌های بیشتر</string>
     <string name="share">اشتراک‌گذاری</string>
     <string name="refresh_subscription">بازخوانی</string>
+    <string name="subscription_exists_title">این اشتراک قبلاً اضافه شده است</string>
+    <string name="subscription_exists_text">می‌توانید آن را بازخوانی کنید یا نسخه‌ای با سرورهای پنهان و حالت «کل گروه» جداگانه اضافه کنید.</string>
+    <string name="subscription_add_copy">افزودن نسخه</string>
     <plurals name="unreachable_servers">
         <item quantity="one">%1$d سرور در دسترس نیست</item>
         <item quantity="other">%1$d سرور در دسترس نیستند</item>

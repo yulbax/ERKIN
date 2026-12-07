@@ -17,6 +17,7 @@ import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.profile.ProfileOperationResult
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.AddTarget
+import io.github.yulbax.erkin.data.profile.ExistingSubscription
 import io.github.yulbax.erkin.data.profile.GroupTarget
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import io.github.yulbax.erkin.data.profile.SubscriptionRefusal
@@ -57,6 +58,8 @@ sealed interface LoginRequest {
         val username: String get() = OpenVpn.username(profile.link).orEmpty()
     }
 }
+
+class ExistingSubscriptionRequest(val raw: String, val fileName: String?, val groupId: Long?)
 
 sealed interface ServerError {
     data object InvalidLink : ServerError
@@ -101,6 +104,8 @@ class ProfileViewModel(
     private val _error = MutableStateFlow<ServerError?>(null)
     private val _login = MutableStateFlow<LoginRequest?>(null)
     val login: StateFlow<LoginRequest?> = _login
+    private val _existingSubscription = MutableStateFlow<ExistingSubscriptionRequest?>(null)
+    val existingSubscription: StateFlow<ExistingSubscriptionRequest?> = _existingSubscription
     private val questioned = HashSet<Long>()
     private val _refreshing = MutableStateFlow<Set<Long>>(emptySet())
     private val _unreachable = MutableSharedFlow<List<Long>>(extraBufferCapacity = 1)
@@ -201,10 +206,31 @@ class ProfileViewModel(
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val target = groupId?.let(AddTarget::Group) ?: AddTarget.Main(newGroupName())
-            handleResult("add server", profileRepository.add(raw, fileName, target))
+            val result = profileRepository.add(raw, fileName, addTarget(groupId))
+            if (result is ProfileOperationResult.SubscriptionExists) {
+                _existingSubscription.value = ExistingSubscriptionRequest(raw, fileName, groupId)
+            } else {
+                handleResult("add server", result)
+            }
         }
     }
+
+    fun addExistingSubscription(existing: ExistingSubscription) {
+        val request = _existingSubscription.value ?: return
+        _existingSubscription.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            handleResult(
+                "add subscription",
+                profileRepository.add(request.raw, request.fileName, addTarget(request.groupId), existing)
+            )
+        }
+    }
+
+    fun cancelExistingSubscription() {
+        _existingSubscription.value = null
+    }
+
+    private suspend fun addTarget(groupId: Long?): AddTarget = groupId?.let(AddTarget::Group) ?: AddTarget.Main(newGroupName())
 
     fun editLogin(profile: ProfileEntity) {
         _login.value = LoginRequest.Existing(profile, rejected = false)
@@ -322,6 +348,7 @@ class ProfileViewModel(
             }
             is ProfileOperationResult.SubscriptionSynced ->
                 log.i(TAG, "$operation: +${result.added} ~${result.updated} -${result.removed}")
+            is ProfileOperationResult.SubscriptionExists -> log.i(TAG, "$operation: subscription is already added")
             ProfileOperationResult.InvalidLink -> {
                 log.w(TAG, "$operation: unsupported or invalid link")
                 _error.value = ServerError.InvalidLink
