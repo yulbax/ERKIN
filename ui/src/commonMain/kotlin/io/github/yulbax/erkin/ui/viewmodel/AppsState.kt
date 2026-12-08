@@ -34,6 +34,12 @@ sealed interface AppFilter {
     }
 }
 
+enum class AppScope {
+    ALL, SYSTEM;
+
+    operator fun contains(app: AppInfo): Boolean = app.listedUnderSystem == (this == SYSTEM)
+}
+
 internal fun ServerChoices.boundServers(apps: List<AppInfo>): List<Pair<Long, Int>> =
     apps.mapNotNull { app -> (current(app) as? CurrentServer.Bound)?.serverId }
         .groupingBy { it }
@@ -44,5 +50,5 @@ internal fun ServerChoices.boundServers(apps: List<AppInfo>): List<Pair<Long, In
 internal fun matchesAppQuery(name: String, packageName: String, query: String): Boolean =
     query.isBlank() || name.contains(query, ignoreCase = true) || packageName.contains(query, ignoreCase = true)
 
-internal fun filterApps(apps: List<AppInfo>, query: String, filter: AppFilter?): List<AppInfo> =
-    apps.filter { app -> (filter == null || filter.matches(app)) && matchesAppQuery(app.name, app.packageName, query) }
+internal fun filterApps(apps: List<AppInfo>, query: String, scope: AppScope, filter: AppFilter?): List<AppInfo> =
+    apps.filter { app -> app in scope && (filter?.matches(app) ?: true) && matchesAppQuery(app.name, app.packageName, query) }

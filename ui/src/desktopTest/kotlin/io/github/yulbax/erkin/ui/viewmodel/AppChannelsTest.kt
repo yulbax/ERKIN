@@ -55,6 +55,16 @@ class AppChannelsTest {
     }
 
     @Test
+    fun aSystemAppWithoutALauncherIsListedApartWhereThePlatformSeparatesThem() {
+        val service = InstalledApp("com.android.phone", "Phone Services", isSystemApp = true, isLaunchable = false)
+        val camera = InstalledApp("com.android.camera", "Camera", isSystemApp = true, isLaunchable = true)
+        val installed = listOf(service, camera)
+
+        assertEquals(listOf(true, false), appInfos(installed, emptyList(), ConnectionType.VPN, systemApart = true).map { it.listedUnderSystem })
+        assertEquals(listOf(false, false), appInfos(installed, emptyList(), ConnectionType.VPN).map { it.listedUnderSystem })
+    }
+
+    @Test
     fun aConnectionFindsItsAppByIdOrByPath() {
         val apps = appInfos(
             listOf(

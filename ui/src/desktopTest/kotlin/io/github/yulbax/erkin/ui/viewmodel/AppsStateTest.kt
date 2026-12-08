@@ -40,10 +40,23 @@ class AppsStateTest {
     fun filtersByChannelAndQueryTogether() {
         val apps = listOf(telegram, discord)
 
-        assertEquals(apps, filterApps(apps, query = " ", filter = null))
-        assertEquals(listOf(discord), filterApps(apps, query = "", filter = AppFilter.Channel(ConnectionType.BYEDPI)))
-        assertEquals(listOf(telegram), filterApps(apps, query = "org.tele", filter = null))
-        assertEquals(emptyList<AppInfo>(), filterApps(apps, query = "telegram", filter = AppFilter.Channel(ConnectionType.BYEDPI)))
+        assertEquals(apps, filterApps(apps, query = " ", scope = AppScope.ALL, filter = null))
+        assertEquals(listOf(discord), filterApps(apps, query = "", scope = AppScope.ALL, filter = AppFilter.Channel(ConnectionType.BYEDPI)))
+        assertEquals(listOf(telegram), filterApps(apps, query = "org.tele", scope = AppScope.ALL, filter = null))
+        assertEquals(emptyList<AppInfo>(), filterApps(apps, query = "telegram", scope = AppScope.ALL, filter = AppFilter.Channel(ConnectionType.BYEDPI)))
+    }
+
+    @Test
+    fun systemAppsLiveInTheirOwnScopeWhereChannelFiltersStillApply() {
+        val settings = AppInfo("com.android.settings.intelligence", "Settings Services", isSystemApp = true, isLaunchable = false, connectionType = ConnectionType.DIRECT, listedUnderSystem = true)
+        val phone = settings.copy(packageName = "com.android.phone", name = "Phone Services", connectionType = ConnectionType.VPN)
+        val apps = listOf(telegram, discord, settings, phone)
+
+        assertEquals(listOf(telegram, discord), filterApps(apps, query = "", scope = AppScope.ALL, filter = null))
+        assertEquals(listOf(telegram), filterApps(apps, query = "", scope = AppScope.ALL, filter = AppFilter.Channel(ConnectionType.VPN)))
+        assertEquals(listOf(settings, phone), filterApps(apps, query = "", scope = AppScope.SYSTEM, filter = null))
+        assertEquals(listOf(phone), filterApps(apps, query = "", scope = AppScope.SYSTEM, filter = AppFilter.Channel(ConnectionType.VPN)))
+        assertEquals(listOf(phone), filterApps(apps, query = "phone", scope = AppScope.SYSTEM, filter = null))
     }
 
     @Test
@@ -71,7 +84,7 @@ class AppsStateTest {
         val onChain = telegram.copy(packageName = "org.chain", serverId = chain.id)
         val apps = listOf(telegram, discord, bound, alsoBound, onChain, discord.copy(packageName = "org.dpi", serverId = helsinki.id))
 
-        assertEquals(listOf(bound, alsoBound), filterApps(apps, query = "", filter = AppFilter.Server(helsinki.id)))
+        assertEquals(listOf(bound, alsoBound), filterApps(apps, query = "", scope = AppScope.ALL, filter = AppFilter.Server(helsinki.id)))
         assertEquals(listOf(helsinki.id to 2, chain.id to 1), choices.boundServers(apps))
     }
 

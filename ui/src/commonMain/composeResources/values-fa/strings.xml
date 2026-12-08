@@ -56,7 +56,6 @@
     <string name="local_network_denied">دسترسی به شبکه محلی را در تنظیمات سیستم مجاز کنید، وگرنه دور زدن LAN کار نمی‌کند</string>
     <string name="local_network_server">سرور %1$s در شبکه محلی است. برای اجازه دسترسی ERKIN به آن ضربه بزنید</string>
     <string name="local_network_server_denied">دسترسی به شبکه محلی را در تنظیمات سیستم مجاز کنید</string>
-    <string name="show_system_apps">نمایش برنامه‌های سیستمی</string>
     <string name="apps_inherited_from">از طریق %1$s</string>
     <string name="autostart_title">اتصال خودکار</string>
     <string name="auto_connect">اتصال هنگام راه‌اندازی</string>
@@ -209,6 +208,7 @@
     <string name="undo">واگرد</string>
     <string name="search_hint">جستجوی برنامه‌ها</string>
     <string name="apps_filter_all">همه</string>
+    <string name="apps_filter_system">سیستم</string>
     <string name="apps_select_cd">انتخاب برنامه‌ها</string>
     <string name="apps_server_title">سرور</string>
     <string name="search_servers">جستجوی سرورها</string>

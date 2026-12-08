@@ -56,7 +56,6 @@
     <string name="local_network_denied">Tizim sozlamalarida lokal tarmoqqa ruxsat bering, aks holda lokal tarmoqni chetlab oʻtish ishlamaydi</string>
     <string name="local_network_server">%1$s serveri lokal tarmoqda. ERKIN unga ulana olishi uchun bosing</string>
     <string name="local_network_server_denied">Tizim sozlamalarida lokal tarmoqqa ruxsat bering</string>
-    <string name="show_system_apps">Tizim ilovalarini koʻrsatish</string>
     <string name="apps_inherited_from">%1$s orqali</string>
     <string name="autostart_title">Avtomatik ulanish</string>
     <string name="auto_connect">Ishga tushganda ulanish</string>
@@ -209,6 +208,7 @@
     <string name="undo">Bekor qilish</string>
     <string name="search_hint">Ilovalarni qidirish</string>
     <string name="apps_filter_all">Barchasi</string>
+    <string name="apps_filter_system">Tizim</string>
     <string name="apps_select_cd">Ilovalarni tanlash</string>
     <string name="apps_server_title">Server</string>
     <string name="search_servers">Serverlarni qidirish</string>

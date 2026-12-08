@@ -37,7 +37,8 @@ data class AppInfo(
     val connectionType: ConnectionType = ConnectionType.VPN,
     val path: String? = null,
     val serverId: Long? = null,
-    val inheritedFrom: String? = null
+    val inheritedFrom: String? = null,
+    val listedUnderSystem: Boolean = false
 )
 
 class AppsViewModel(
@@ -64,11 +65,14 @@ class AppsViewModel(
     val isLoading: StateFlow<Boolean> = installedAppsRepository.isLoading
     val error: StateFlow<String?> = installedAppsRepository.error
 
-    val apps: StateFlow<List<AppInfo>> = appInfosOf(installedAppsRepository, appDao, settingsRepository, hideSystemApps = true)
+    val apps: StateFlow<List<AppInfo>> = appInfosOf(installedAppsRepository, appDao, settingsRepository)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     var query by mutableStateOf("")
         private set
+
+    private val _scope = MutableStateFlow(AppScope.ALL)
+    val scope: StateFlow<AppScope> = _scope
 
     private val _filter = MutableStateFlow<AppFilter?>(null)
     val filter: StateFlow<AppFilter?> = _filter
@@ -79,6 +83,7 @@ class AppsViewModel(
     val visibleApps: StateFlow<List<AppInfo>> = combine(
         apps,
         snapshotFlow { query },
+        scope,
         filter,
         ::filterApps
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
@@ -89,6 +94,11 @@ class AppsViewModel(
 
     fun selectFilter(filter: AppFilter?) {
         _filter.value = filter
+    }
+
+    fun selectScope(scope: AppScope) {
+        _scope.value = scope
+        _filter.value = null
     }
 
     fun startSelecting(packageName: String? = null) {
@@ -159,11 +169,9 @@ class AppsViewModel(
 internal fun appInfosOf(
     installed: InstalledAppsSource,
     appDao: AppDao,
-    settings: SettingsRepository,
-    hideSystemApps: Boolean
+    settings: SettingsRepository
 ): Flow<List<AppInfo>> = combine(installed.installedApps, appDao.getAllApps(), settings.settings) { apps, saved, current ->
-    val hidden = hideSystemApps && supportsSystemAppsFilter && !current.showSystemApps
-    appInfos(apps.filter { !hidden || it.isRegular }, saved, current.newAppsConnectionType(platformNewAppsConnectionType))
+    appInfos(apps, saved, current.newAppsConnectionType(platformNewAppsConnectionType), systemApart = supportsSystemAppsFilter)
 }
 
 internal class AppLookup(apps: List<AppInfo>) {
@@ -173,7 +181,7 @@ internal class AppLookup(apps: List<AppInfo>) {
     fun find(id: String, path: String?): AppInfo? = byId[id] ?: path?.ifEmpty { null }?.let { byPath[it.lowercase()] }
 }
 
-internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: ConnectionType): List<AppInfo> {
+internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: ConnectionType, systemApart: Boolean = false): List<AppInfo> {
     val byId = saved.associateBy { it.packageName }
     val byPath = saved.associateBy { (it.path ?: it.packageName).lowercase() }
     fun channelOf(record: App?): App? = record?.takeIf { it.hasOwnChannel(newApps) }
@@ -181,12 +189,12 @@ internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: 
         when (val owner = app.owner) {
             null -> {
                 val own = channelOf(byId[app.packageName])
-                app.toAppInfo(own?.connectionType ?: newApps, own?.serverId)
+                app.toAppInfo(own?.connectionType ?: newApps, own?.serverId, systemApart = systemApart)
             }
             else -> {
                 val record = byId[owner] ?: byPath[owner.lowercase()]
                 val channel = channelOf(record)
-                app.toAppInfo(channel?.connectionType ?: newApps, channel?.serverId, inheritedFrom = record?.name ?: owner.substringAfterLast('/'))
+                app.toAppInfo(channel?.connectionType ?: newApps, channel?.serverId, systemApart, inheritedFrom = record?.name ?: owner.substringAfterLast('/'))
             }
         }
     }
@@ -195,6 +203,7 @@ internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: 
 private fun InstalledApp.toAppInfo(
     connectionType: ConnectionType,
     serverId: Long?,
+    systemApart: Boolean,
     inheritedFrom: String? = null
 ) = AppInfo(
     packageName = packageName,
@@ -204,5 +213,6 @@ private fun InstalledApp.toAppInfo(
     connectionType = connectionType,
     path = path,
     serverId = serverId,
-    inheritedFrom = inheritedFrom
+    inheritedFrom = inheritedFrom,
+    listedUnderSystem = systemApart && !isRegular
 )

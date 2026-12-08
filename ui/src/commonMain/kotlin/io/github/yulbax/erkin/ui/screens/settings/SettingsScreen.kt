@@ -1,6 +1,5 @@
 package io.github.yulbax.erkin.ui.screens.settings
 
-import io.github.yulbax.erkin.ui.platform.supportsSystemAppsFilter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +14,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.components.GroupCard
-import io.github.yulbax.erkin.ui.components.SwitchRow
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.UpdateViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -43,20 +41,9 @@ fun Settings(
 
         GroupCard(
             title = stringResource(Res.string.applications),
-            items = listOfNotNull(
-                {
-                    NewAppsChannelRow(ui.newAppsConnectionType, viewModel::setNewAppsConnectionType)
-                },
-                if (supportsSystemAppsFilter) {
-                    {
-                        SwitchRow(stringResource(Res.string.show_system_apps), ui.showSystemApps) {
-                            viewModel.toggleShowSystemApps()
-                        }
-                    }
-                } else {
-                    null
-                }
-            )
+            items = listOf {
+                NewAppsChannelRow(ui.newAppsConnectionType, viewModel::setNewAppsConnectionType)
+            }
         )
 
         AutostartSection(ui, viewModel)

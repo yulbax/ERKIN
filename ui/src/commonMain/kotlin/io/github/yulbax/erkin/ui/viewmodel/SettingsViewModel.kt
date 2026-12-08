@@ -47,7 +47,6 @@ class SettingsViewModel(
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), (stored.current.value?.settings ?: SettingsEntity()).toUiState())
 
-    fun toggleShowSystemApps() = update { it.copy(showSystemApps = !it.showSystemApps) }
     fun setAutoConnect(value: Boolean) = update { it.copy(autoConnect = value) }
     fun setMissesToSwitch(value: Int) = update { it.copy(missesToSwitch = value.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)) }
     fun setServerSort(value: ServerSort) {
@@ -128,7 +127,6 @@ class SettingsViewModel(
 }
 
 data class SettingsUiState(
-    val showSystemApps: Boolean = false,
     val autoConnect: Boolean = false,
     val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH,
     val serverSort: ServerSort = ServerSort.DEFAULT,
@@ -139,7 +137,6 @@ data class SettingsUiState(
 )
 
 private fun SettingsEntity.toUiState() = SettingsUiState(
-    showSystemApps = showSystemApps,
     autoConnect = autoConnect,
     missesToSwitch = missesBeforeSwitch(),
     serverSort = serverSort(),

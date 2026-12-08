@@ -13,9 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +57,8 @@ import io.github.yulbax.erkin.ui.viewmodel.AppInfo
 import io.github.yulbax.erkin.ui.viewmodel.boundServers
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.ui.viewmodel.AppFilter
+import io.github.yulbax.erkin.ui.viewmodel.AppScope
+import io.github.yulbax.erkin.ui.components.AppDropdownMenu
 import io.github.yulbax.erkin.ui.components.SourceIcon
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
@@ -97,6 +105,7 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val visible by viewModel.visibleApps.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val appScope by viewModel.scope.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
@@ -141,14 +150,21 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                     when (val current = mode) {
                         is AppsMode.Selecting -> BulkChannelBar(
                             enabled = selectedCount > 0,
-                            blockEnabled = current.canBlock(apps.size),
+                            blockEnabled = current.canBlock(apps.count { it in appScope }),
                             vpnEnabled = choices.vpnEnabled,
                             canChooseServer = choices.canChoose,
                             onSelect = { type -> offerUndo(type, viewModel.setConnectionTypeForSelection(type)) },
                             onChooseServer = { picking = ServerPickTarget.Selection },
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                         )
-                        AppsMode.Browsing -> ChannelFilter(apps = apps, choices = choices, selected = filter, onSelect = viewModel::selectFilter)
+                        AppsMode.Browsing -> ChannelFilter(
+                            apps = apps,
+                            scope = appScope,
+                            choices = choices,
+                            selected = filter,
+                            onSelect = viewModel::selectFilter,
+                            onSelectScope = viewModel::selectScope
+                        )
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
@@ -197,9 +213,18 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
 }
 
 @Composable
-private fun ChannelFilter(apps: List<AppInfo>, choices: ServerChoices, selected: AppFilter?, onSelect: (AppFilter?) -> Unit) {
-    val counts = apps.groupingBy { it.connectionType }.eachCount()
-    val servers = choices.boundServers(apps).let { bound ->
+private fun ChannelFilter(
+    apps: List<AppInfo>,
+    scope: AppScope,
+    choices: ServerChoices,
+    selected: AppFilter?,
+    onSelect: (AppFilter?) -> Unit,
+    onSelectScope: (AppScope) -> Unit
+) {
+    val sizes = AppScope.entries.associateWith { entry -> apps.count { it in entry } }
+    val shown = apps.filter { it in scope }
+    val counts = shown.groupingBy { it.connectionType }.eachCount()
+    val servers = choices.boundServers(shown).let { bound ->
         val chosen = (selected as? AppFilter.Server)?.serverId
         if (chosen == null || bound.any { it.first == chosen }) bound else bound + (chosen to 0)
     }
@@ -211,11 +236,15 @@ private fun ChannelFilter(apps: List<AppInfo>, choices: ServerChoices, selected:
             .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilterChip(
-            selected = selected == null,
-            onClick = { onSelect(null) },
-            label = { Text("${stringResource(Res.string.apps_filter_all)} ${apps.size}") }
-        )
+        if (sizes.getValue(AppScope.SYSTEM) > 0) {
+            ScopeChip(scope, sizes, selected = selected == null, onSelectScope)
+        } else {
+            FilterChip(
+                selected = selected == null,
+                onClick = { onSelect(null) },
+                label = { Text("${AppScope.ALL.label()} ${sizes.getValue(AppScope.ALL)}") }
+            )
+        }
         ConnectionType.entries.forEach { type ->
             val filter = AppFilter.Channel(type)
             FilterChip(
@@ -241,3 +270,48 @@ private fun ChannelFilter(apps: List<AppInfo>, choices: ServerChoices, selected:
         }
     }
 }
+
+@Composable
+private fun ScopeChip(scope: AppScope, sizes: Map<AppScope, Int>, selected: Boolean, onSelectScope: (AppScope) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = selected,
+            onClick = { expanded = true },
+            label = { Text("${scope.label()} ${sizes.getValue(scope)}") },
+            leadingIcon = { Icon(scope.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        )
+        AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            AppScope.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text("${entry.label()} ${sizes.getValue(entry)}") },
+                    leadingIcon = { Icon(entry.icon, contentDescription = null) },
+                    trailingIcon = if (entry == scope) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelectScope(entry)
+                    }
+                )
+            }
+        }
+    }
+}
+
+private val AppScope.icon: ImageVector
+    get() = when (this) {
+        AppScope.ALL -> Icons.Filled.Apps
+        AppScope.SYSTEM -> Icons.Filled.Android
+    }
+
+@Composable
+private fun AppScope.label(): String = stringResource(
+    when (this) {
+        AppScope.ALL -> Res.string.apps_filter_all
+        AppScope.SYSTEM -> Res.string.apps_filter_system
+    }
+)

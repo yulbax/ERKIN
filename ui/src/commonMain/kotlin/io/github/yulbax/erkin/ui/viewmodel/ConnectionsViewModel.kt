@@ -54,7 +54,7 @@ class ConnectionsViewModel(
 
     val apps: StateFlow<List<ConnectionApp>> = combine(
         monitor.activity,
-        appInfosOf(installedApps, appDao, settings, hideSystemApps = false)
+        appInfosOf(installedApps, appDao, settings)
     ) { activity, apps ->
         val lookup = AppLookup(apps)
         activity.map { app -> app.resolve(lookup.find(app.app, app.path)) }
