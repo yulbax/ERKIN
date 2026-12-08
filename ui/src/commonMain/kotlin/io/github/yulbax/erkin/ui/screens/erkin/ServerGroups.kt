@@ -91,6 +91,7 @@ internal class GroupActions(
     val waitingLists: Set<String>,
     val onOpen: (Long) -> Unit,
     val onTest: (servers: List<Long>) -> Deferred<List<Long>?>,
+    val onStopTest: () -> Unit,
     val onRefresh: (Long) -> Unit,
     val onAdd: (Long) -> Unit,
     val onRename: (Long) -> Unit,

@@ -103,6 +103,7 @@
     <string name="server_sort_manual">دستی</string>
     <string name="servers_empty">هنوز سروری نیست. لینک پیکربندی یا اشتراک اضافه کنید.</string>
     <string name="server_test_latency">آزمایش تأخیر</string>
+    <string name="server_test_stop">توقف آزمایش تأخیر</string>
     <string name="server_ping_timeout">مهلت تمام شد</string>
     <string name="server_ping_error">خطا</string>
     <string name="server_ping_no_address">خطای DNS</string>

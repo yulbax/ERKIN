@@ -275,7 +275,7 @@ class DesktopRenderTest {
             ServerNode.Group(stored.id, stored.kind, stored.displayName, null, members, rememberedId = null)
         }
         val actions = GroupActions(
-            refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onRefresh = {},
+            refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onStopTest = {}, onRefresh = {},
             onAdd = {}, onRename = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
         )
         render("server-groups", width = 420, height = 860) { MainScreen() }

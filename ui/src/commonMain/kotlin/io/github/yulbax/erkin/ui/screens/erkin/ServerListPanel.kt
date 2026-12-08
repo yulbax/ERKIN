@@ -131,8 +131,8 @@ private fun BoxScope.ServerToolbar(c: ErkinScreenContent, visible: Boolean, onTe
                 IconButton(onClick = { c.onQueryChange("") }, modifier = Modifier.size(TOOLBAR_BUTTON)) {
                     Icon(Icons.Default.Search, contentDescription = stringResource(Res.string.search_servers))
                 }
-                FilledRowButton(onClick = onTest, enabled = !c.servers.testing) {
-                    PingIcon(testing = c.servers.testing, contentDescription = stringResource(Res.string.server_test_latency))
+                LatencyTestButton(c.servers.test, onStop = c.onStopTest) {
+                    FilledRowButton(onClick = onTest) { PingIcon() }
                 }
                 IconButton(onClick = c.onAddServerClick, modifier = Modifier.size(TOOLBAR_BUTTON)) {
                     Icon(Icons.Default.Add, contentDescription = stringResource(Res.string.add_server))

@@ -103,6 +103,7 @@
     <string name="server_sort_manual">手动</string>
     <string name="servers_empty">暂无服务器。请添加配置链接或订阅。</string>
     <string name="server_test_latency">测试延迟</string>
+    <string name="server_test_stop">停止延迟测试</string>
     <string name="server_ping_timeout">超时</string>
     <string name="server_ping_error">错误</string>
     <string name="server_ping_no_address">DNS 错误</string>

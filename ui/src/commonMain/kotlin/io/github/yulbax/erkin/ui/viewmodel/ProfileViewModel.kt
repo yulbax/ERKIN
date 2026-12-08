@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import io.github.yulbax.erkin.data.profile.ServerSort
 import io.github.yulbax.erkin.vpn.core.BalancerMode
+import io.github.yulbax.erkin.vpn.TestProgress
 
 sealed interface LoginRequest {
     class NewServer(val raw: String, val fileName: String?, val groupId: Long?) : LoginRequest
@@ -75,7 +76,7 @@ data class ServersUiState(
     val selected: ProfileEntity? = null,
     val results: Map<Long, ProbeResult> = emptyMap(),
     val fastest: Long? = null,
-    val testingIds: Set<Long> = emptySet(),
+    val test: TestProgress = TestProgress(),
     val refreshing: Set<Long> = emptySet(),
     val error: ServerError? = null,
     val manualOrder: Boolean = true,
@@ -83,7 +84,8 @@ data class ServersUiState(
 ) {
     val profiles: List<ProfileEntity> get() = tree.profiles
     val groups: Map<Long, ServerGroupEntity> get() = tree.groups
-    val testing: Boolean get() = testingIds.isNotEmpty()
+    val testingIds: Set<Long> get() = test.remaining
+    val testing: Boolean get() = test.running
     val noServers: Boolean get() = loaded && profiles.isEmpty()
     val choices: ServerChoices by lazy { ServerChoices(tree, results = results) }
 
@@ -155,7 +157,7 @@ class ProfileViewModel(
         selected = selected,
         results = activity.results,
         fastest = ProbeResults.fastest(activity.results, activity.compared),
-        testingIds = activity.testing,
+        test = activity.testing,
         refreshing = activity.refreshing,
         error = activity.error,
         manualOrder = settings.serverSort() == ServerSort.MANUAL,
@@ -165,7 +167,7 @@ class ProfileViewModel(
     private data class ServerActivity(
         val results: Map<Long, ProbeResult>,
         val compared: Set<Long>,
-        val testing: Set<Long>,
+        val testing: TestProgress,
         val refreshing: Set<Long>,
         val error: ServerError?
     )
@@ -191,6 +193,8 @@ class ProfileViewModel(
             order
         }
     }
+
+    fun stopTest() = serverTests.stop()
 
     init {
         viewModelScope.launch {

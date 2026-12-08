@@ -103,6 +103,7 @@
     <string name="server_sort_manual">Вручную</string>
     <string name="servers_empty">Серверов пока нет. Добавьте ссылку-конфиг или подписку.</string>
     <string name="server_test_latency">Проверить задержку</string>
+    <string name="server_test_stop">Остановить проверку</string>
     <string name="server_ping_timeout">таймаут</string>
     <string name="server_ping_error">ошибка</string>
     <string name="server_ping_no_address">ошибка DNS</string>

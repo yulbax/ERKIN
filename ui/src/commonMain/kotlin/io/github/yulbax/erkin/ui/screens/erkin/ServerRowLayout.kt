@@ -61,12 +61,31 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.ripple
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.remember
+import io.github.yulbax.erkin.vpn.TestProgress
 
 internal class RowIcon(val source: IconSource, val description: StringResource)
 
@@ -263,17 +282,69 @@ private fun ResultSuffix(result: ProbeResult?, testing: Boolean) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun PingIcon(testing: Boolean, contentDescription: String?) {
-    Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-        if (testing) {
-            LoadingIndicator(color = LocalContentColor.current, modifier = Modifier.size(28.dp))
-        } else {
-            Icon(Icons.Default.Speed, contentDescription = contentDescription)
-        }
+internal fun PingIcon() {
+    Icon(Icons.Default.Speed, contentDescription = stringResource(Res.string.server_test_latency))
+}
+
+@Composable
+internal fun LatencyTestButton(test: TestProgress, onStop: () -> Unit, idle: @Composable () -> Unit) {
+    AnimatedContent(
+        targetState = test,
+        contentKey = { it.running },
+        contentAlignment = Alignment.Center,
+        transitionSpec = {
+            (fadeIn(tween(SWAP_MS)) + scaleIn(tween(SWAP_MS), initialScale = SWAP_SCALE)) togetherWith
+                (fadeOut(tween(SWAP_MS)) + scaleOut(tween(SWAP_MS), targetScale = SWAP_SCALE))
+        },
+        label = "latencyTest"
+    ) { shown ->
+        if (shown.running) StopTestButton(done = shown.done, onClick = onStop) else idle()
     }
 }
+
+@Composable
+private fun StopTestButton(done: Float, onClick: () -> Unit) {
+    val shown by animateFloatAsState(done, ProgressIndicatorDefaults.ProgressAnimationSpec)
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    val color = MaterialTheme.colorScheme.secondary
+    Box(
+        modifier = Modifier
+            .size(rowButtonSize())
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .clickable(interactionSource = press, indication = ripple(), role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            progress = { shown },
+            color = color,
+            trackColor = color.copy(alpha = STOP_TRACK_ALPHA),
+            strokeWidth = STOP_RING_WIDTH,
+            strokeCap = StrokeCap.Round,
+            modifier = Modifier.size(STOP_RING_SIZE)
+        )
+        Icon(
+            Icons.Rounded.Stop,
+            contentDescription = stringResource(Res.string.server_test_stop),
+            tint = color,
+            modifier = Modifier.size(STOP_ICON_SIZE)
+        )
+    }
+}
+
+private val STOP_RING_SIZE = 38.dp
+private val STOP_RING_WIDTH = 4.dp
+private val STOP_ICON_SIZE = 26.dp
+private const val STOP_TRACK_ALPHA = 0.2f
+private const val PRESSED_SCALE = 0.88f
+private const val SWAP_SCALE = 0.6f
+private const val SWAP_MS = 200
 
 @Composable
 internal fun WaveDots(color: Color, modifier: Modifier = Modifier) {

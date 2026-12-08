@@ -76,8 +76,8 @@ private fun PickSheet(folder: ServerFolder, choices: ServerChoices, mode: Server
         )
     }
     val tests = koinInject<ServerChecks>()
-    val testing by tests.testing.collectAsState()
-    val page = serverPickerPage(choices, query, browsed, mode.current, mode.lead, testing)
+    val test by tests.testing.collectAsState()
+    val page = serverPickerPage(choices, query, browsed, mode.current, mode.lead, test.remaining)
 
     PickerSheet(
         title = page.group ?: stringResource(Res.string.apps_server_title),
@@ -90,7 +90,7 @@ private fun PickSheet(folder: ServerFolder, choices: ServerChoices, mode: Server
         pageKey = { it.folder },
         onBack = if (page.group != null && page.folder != folder) ({ browsed = folder }) else null,
         action = page.testQueue.takeIf { it.isNotEmpty() }?.let { queue ->
-            { TestButton(testing = testing.isNotEmpty()) { tests.run(queue) } }
+            { LatencyTestButton(test, onStop = tests::stop) { IconButton(onClick = { tests.run(queue) }) { PingIcon() } } }
         }
     ) { shown, close ->
         PickerList(state = rememberLazyListState(initialFirstVisibleItemIndex = shown.firstShownRow)) {
@@ -130,7 +130,7 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
     val nodes = if (query.isBlank()) tree.children(folder) else tree.search(folder, query)
     val hidden = tree.hidden(folder).matching(query)
     val queue = tree.testQueue(nodes.flatMap { it.profileIds })
-    val testing by koinInject<ServerChecks>().testing.collectAsState()
+    val test by koinInject<ServerChecks>().testing.collectAsState()
     val listState = rememberLazyListState()
     val scrollAfterSort = rememberScrollToTopAfterSort(listState, nodes.flatMap { it.profileIds })
 
@@ -147,7 +147,11 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 group?.let { GroupAddOrRefresh(it, mode.actions) }
-                if (queue.isNotEmpty()) TestButton(testing = testing.isNotEmpty()) { scrollAfterSort(mode.actions.onTest(queue)) }
+                if (queue.isNotEmpty()) {
+                    LatencyTestButton(test, onStop = mode.actions.onStopTest) {
+                        IconButton(onClick = { scrollAfterSort(mode.actions.onTest(queue)) }) { PingIcon() }
+                    }
+                }
                 group?.let { GroupMenuButton(it, mode.actions) }
             }
         },
@@ -183,13 +187,6 @@ private fun GroupAddOrRefresh(group: ServerNode.Group, actions: GroupActions) {
         GroupKind.Local -> IconButton(onClick = { actions.onAdd(group.id) }) {
             Icon(Icons.Default.Add, contentDescription = stringResource(Res.string.add_server))
         }
-    }
-}
-
-@Composable
-private fun TestButton(testing: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = !testing) {
-        PingIcon(testing = testing, contentDescription = stringResource(Res.string.server_test_latency))
     }
 }
 

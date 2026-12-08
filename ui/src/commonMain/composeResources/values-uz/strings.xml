@@ -103,6 +103,7 @@
     <string name="server_sort_manual">Qoʻlda</string>
     <string name="servers_empty">Hozircha serverlar yoʻq. Konfiguratsiya havolasi yoki obuna qoʻshing.</string>
     <string name="server_test_latency">Kechikishni tekshirish</string>
+    <string name="server_test_stop">Tekshiruvni toʻxtatish</string>
     <string name="server_ping_timeout">vaqt tugadi</string>
     <string name="server_ping_error">xato</string>
     <string name="server_ping_no_address">DNS xatosi</string>

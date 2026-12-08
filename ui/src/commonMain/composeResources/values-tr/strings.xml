@@ -103,6 +103,7 @@
     <string name="server_sort_manual">Elle</string>
     <string name="servers_empty">Henüz sunucu yok. Bir yapılandırma bağlantısı veya abonelik ekleyin.</string>
     <string name="server_test_latency">Gecikmeyi test et</string>
+    <string name="server_test_stop">Gecikme testini durdur</string>
     <string name="server_ping_timeout">zaman aşımı</string>
     <string name="server_ping_error">hata</string>
     <string name="server_ping_no_address">DNS hatası</string>
