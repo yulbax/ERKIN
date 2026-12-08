@@ -32,6 +32,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 private const val FALLBACK = "erkin-proxy-server-fallback"
 
@@ -660,6 +661,26 @@ class MihomoConfigBuilderTest {
             config.rules()
         )
         assertTrue(config.getValue("dns").jsonObject.getValue("nameserver").jsonArray.single().jsonPrimitive.content.endsWith("#g9"))
+    }
+
+    @Test
+    fun eachWholeGroupModeBecomesItsOwnKindOfProxyGroup() {
+        val expected = mapOf(
+            BalancerMode.BY_SITE to ("load-balance" to "consistent-hashing"),
+            BalancerMode.ROUND_ROBIN to ("load-balance" to "round-robin"),
+            BalancerMode.FASTEST to ("url-test" to null),
+            BalancerMode.IN_ORDER to ("fallback" to null)
+        )
+        expected.forEach { (mode, kind) ->
+            val engine = engine(listOf(vless, vless.copy(tag = "p2")), "g9", emptyList(), listOf("org.vpn"))
+                .copy(balancer = EngineBalancer("g9", listOf("p1", "p2"), mode))
+            val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject
+            val group = config.getValue("proxy-groups").jsonArray.single().jsonObject
+
+            assertEquals(kind.first, group.getValue("type").jsonPrimitive.content)
+            assertEquals(kind.second, group["strategy"]?.jsonPrimitive?.content)
+            assertEquals(listOf("p1", "p2"), group.getValue("proxies").jsonArray.map { it.jsonPrimitive.content })
+        }
     }
 
     @Test

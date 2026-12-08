@@ -82,6 +82,13 @@ class BackupCodecTest {
     }
 
     @Test
+    fun aBackupWithAnUnknownWholeGroupModeIsRejected() {
+        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity())
+        assertTrue(BackupCodec.isValid(backup))
+        assertFalse(BackupCodec.isValid(backup.copy(settings = SettingsEntity(balancerMode = "fastst"))))
+    }
+
+    @Test
     fun byeDpiDnsDefaultsWhenMissingAndMustBeAnAddressWithAKnownTransport() {
         val backup = requireNotNull(BackupCodec.decode("""{"version":4,"settings":{"mtu":1400}}"""))
 

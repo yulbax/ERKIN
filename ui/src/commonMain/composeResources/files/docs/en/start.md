@@ -1,7 +1,7 @@
 # Getting started
 
 1. **Add a server.** On the home screen, tap Add server. It takes `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `tuic://`, `anytls://`, `socks5://`, `https://`, AmneziaWG `vpn://` and `amneziawg://` links, a subscription link, or a WireGuard, AmneziaWG or OpenVPN config file.
-2. **Pick the main server** by tapping it in the list. Test latency measures every server and chain; with Sort by ping the list follows the result. In a group with several servers, Whole group at the top of its sheet runs them all at once: sites are spread across the servers that answer, each site always through the same one, and the VPN status under the card shows how many answer.
+2. **Pick the main server** by tapping it in the list. Test latency measures every server and chain; with Sort by ping the list follows the result. In a group with several servers, Whole group at the top of its sheet runs them all at once: sites are spread across the servers that answer, each site always through the same one, and the VPN status under the card shows how many answer. Other modes are described in the Balancer (whole group) article.
 3. **Give apps a channel** in Apps: Bypass, Direct, ByeDPI, VPN or Block. See Channels.
 4. **Connect** with the button on the home screen or with the ERKIN tile in Quick Settings. After a disconnect the ERKIN notification stays in the shade with a **Connect** button.
 

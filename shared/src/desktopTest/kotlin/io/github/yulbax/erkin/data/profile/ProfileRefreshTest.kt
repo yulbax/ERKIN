@@ -24,6 +24,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.BalancerMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
 
 class ProfileRefreshTest {
     private lateinit var database: AppDatabase
@@ -574,6 +580,20 @@ class ProfileRefreshTest {
         repository.add("vless://id@other.example:443?security=tls#Other")
         repository.select(database.profileDao().getAll().first { it.name == "Other" })
         assertNull(store.load().subscriptionRules)
+    }
+
+    @Test
+    fun changingTheWholeGroupModeAsksTheSessionToRebuild() = runBlocking {
+        val store = RoomVpnSessionStore(database, repository, DueSubscriptionRefresher(repository, log), ConnectionType.BYPASS)
+        database.settingsDao().upsertSettings(SettingsEntity())
+        val changes = Channel<Unit>(Channel.UNLIMITED)
+        val watching = launch(Dispatchers.IO) { store.routingChanges().collect { changes.send(it) } }
+        withTimeout(5.seconds) { changes.receive() }
+
+        database.settingsDao().upsertSettings(SettingsEntity(balancerMode = BalancerMode.FASTEST.wire))
+
+        withTimeout(5.seconds) { changes.receive() }
+        watching.cancel()
     }
 
     @Test

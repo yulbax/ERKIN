@@ -415,8 +415,15 @@
     <string name="subscription_of_total">of %1$s</string>
     <string name="subscription_percent">%1$d%</string>
     <string name="server_group_whole">Whole group</string>
-    <string name="server_group_whole_on">Sites are spread across the working servers</string>
-    <string name="server_group_whole_off">Spread sites across the servers</string>
+    <string name="balancer_mode">Balancer (whole group)</string>
+    <string name="balancer_by_site">By site</string>
+    <string name="balancer_round_robin">Round robin</string>
+    <string name="balancer_fastest">Fastest</string>
+    <string name="balancer_in_order">In order</string>
+    <string name="balancer_by_site_summary">Each site goes through its own working server</string>
+    <string name="balancer_round_robin_summary">Connections take turns across the working servers</string>
+    <string name="balancer_fastest_summary">The fastest working server</string>
+    <string name="balancer_in_order_summary">The first working server in the list</string>
     <string name="server_skipped">skipped</string>
     <string name="subscription_rules_section">From the subscription</string>
     <string name="subscription_rules_title">Rules · %1$d</string>

@@ -50,6 +50,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 sealed interface LoginRequest {
     class NewServer(val raw: String, val fileName: String?, val groupId: Long?) : LoginRequest
@@ -77,7 +78,8 @@ data class ServersUiState(
     val testingIds: Set<Long> = emptySet(),
     val refreshing: Set<Long> = emptySet(),
     val error: ServerError? = null,
-    val manualOrder: Boolean = true
+    val manualOrder: Boolean = true,
+    val balancerMode: BalancerMode = BalancerMode.DEFAULT
 ) {
     val profiles: List<ProfileEntity> get() = tree.profiles
     val groups: Map<Long, ServerGroupEntity> get() = tree.groups
@@ -156,7 +158,8 @@ class ProfileViewModel(
         testingIds = activity.testing,
         refreshing = activity.refreshing,
         error = activity.error,
-        manualOrder = settings.serverSort() == ServerSort.MANUAL
+        manualOrder = settings.serverSort() == ServerSort.MANUAL,
+        balancerMode = settings.balancerMode()
     )
 
     private data class ServerActivity(

@@ -34,6 +34,7 @@ import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.HomeCardPosition
 import io.github.yulbax.erkin.data.ThemeMode
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
@@ -49,6 +50,7 @@ class SettingsViewModel(
 
     fun setAutoConnect(value: Boolean) = update { it.copy(autoConnect = value) }
     fun setMissesToSwitch(value: Int) = update { it.copy(missesToSwitch = value.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)) }
+    fun setBalancerMode(value: BalancerMode) = update { it.copy(balancerMode = value.wire) }
     fun setServerSort(value: ServerSort) {
         viewModelScope.launch {
             settingsRepository.update { it.copy(serverSort = value.wire) }
@@ -129,6 +131,7 @@ class SettingsViewModel(
 data class SettingsUiState(
     val autoConnect: Boolean = false,
     val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH,
+    val balancerMode: BalancerMode = BalancerMode.DEFAULT,
     val serverSort: ServerSort = ServerSort.DEFAULT,
     val homeCardPosition: HomeCardPosition = HomeCardPosition.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
@@ -139,6 +142,7 @@ data class SettingsUiState(
 private fun SettingsEntity.toUiState() = SettingsUiState(
     autoConnect = autoConnect,
     missesToSwitch = missesBeforeSwitch(),
+    balancerMode = balancerMode(),
     serverSort = serverSort(),
     homeCardPosition = homeCardPosition(),
     themeMode = themeMode(),

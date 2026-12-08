@@ -48,7 +48,7 @@ class RoomVpnSessionStore(
                 database.profileDao().observeSelected(),
                 database.appDao().getAllApps(),
                 database.routingRuleDao().observeAll(),
-                database.settingsDao().observeSettings().map { it?.newAppsConnectionType }
+                database.settingsDao().observeSettings().map { listOf(it?.newAppsConnectionType, it?.balancerMode) }
             ) { profiles, selected, apps, rules, newApps -> listOf(profiles, selected, apps, rules, newApps) },
             database.serverGroupDao().observeAll().map { groups -> groups.map { listOf(it.id, it.rulesEnabled, it.rules, it.wholeGroup) } }
         ) { routing, subscriptionRules -> listOf(routing, subscriptionRules) }

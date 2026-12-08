@@ -403,8 +403,15 @@
     <string name="subscription_of_total">из %1$s</string>
     <string name="subscription_percent">%1$d%</string>
     <string name="server_group_whole">Вся группа</string>
-    <string name="server_group_whole_on">Сайты распределяются по работающим серверам</string>
-    <string name="server_group_whole_off">Распределять сайты по серверам</string>
+    <string name="balancer_mode">Балансировщик (вся группа)</string>
+    <string name="balancer_by_site">По сайтам</string>
+    <string name="balancer_round_robin">По кругу</string>
+    <string name="balancer_fastest">Самый быстрый</string>
+    <string name="balancer_in_order">По порядку</string>
+    <string name="balancer_by_site_summary">Каждый сайт через свой работающий сервер</string>
+    <string name="balancer_round_robin_summary">Соединения по очереди через работающие серверы</string>
+    <string name="balancer_fastest_summary">Самый быстрый работающий сервер</string>
+    <string name="balancer_in_order_summary">Первый работающий сервер по списку</string>
     <string name="server_skipped">пропускается</string>
     <string name="subscription_rules_section">Из подписки</string>
     <string name="subscription_rules_title">Правила · %1$d</string>

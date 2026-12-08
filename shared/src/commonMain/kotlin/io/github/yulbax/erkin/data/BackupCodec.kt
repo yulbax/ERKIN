@@ -27,6 +27,7 @@ import java.io.InputStream
 import java.net.URI
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 object BackupCodec {
     private const val MAX_PACKAGE_NAME_LENGTH = 255
@@ -122,6 +123,7 @@ object BackupCodec {
             ServerSort.fromWire(settings.serverSort) != null &&
             HomeCardPosition.fromWire(settings.homeCardPosition) != null &&
             ThemeMode.fromWire(settings.themeMode) != null &&
+            BalancerMode.fromWire(settings.balancerMode) != null &&
             settings.byeDpiSearchSni.length <= MAX_DNS_LENGTH &&
             (settings.preferredFingerprint.isBlank() ||
                 TlsFingerprint.fromWire(settings.preferredFingerprint) != null)

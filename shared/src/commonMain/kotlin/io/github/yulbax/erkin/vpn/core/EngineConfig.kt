@@ -32,7 +32,20 @@ data class EngineConfig(
             proxies.any { it.dialerProxy == BYEDPI_PROXY_TAG }
 }
 
-data class EngineBalancer(val tag: String, val members: List<String>)
+data class EngineBalancer(val tag: String, val members: List<String>, val mode: BalancerMode = BalancerMode.DEFAULT)
+
+enum class BalancerMode(val wire: String) {
+    BY_SITE("site"),
+    ROUND_ROBIN("round-robin"),
+    FASTEST("fastest"),
+    IN_ORDER("order");
+
+    companion object {
+        val DEFAULT = BY_SITE
+
+        fun fromWire(wire: String): BalancerMode? = entries.firstOrNull { it.wire == wire }
+    }
+}
 
 data class EngineProxy(
     val tag: String,

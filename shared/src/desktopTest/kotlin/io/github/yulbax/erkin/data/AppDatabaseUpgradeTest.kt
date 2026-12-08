@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 class AppDatabaseUpgradeTest {
     private val dir = File(System.getProperty("java.io.tmpdir"), "erkin-db-${System.nanoTime()}").apply { mkdirs() }
@@ -170,6 +171,15 @@ class AppDatabaseUpgradeTest {
         open().useDatabase { database ->
             val settings = requireNotNull(database.settingsDao().getSettings())
             assertEquals(ServiceDns(listOf("8.8.8.8", "1.1.1.1"), system = true), settings.networkOptions().serviceDns)
+        }
+    }
+
+    @Test
+    fun anExistingInstallKeepsSpreadingSitesAcrossTheWholeGroup() = runBlocking {
+        seedSchema(39) { connection -> insertSettings(connection, 39, dnsDirect = "system\n1.1.1.1") }
+
+        open().useDatabase { database ->
+            assertEquals(BalancerMode.BY_SITE, requireNotNull(database.settingsDao().getSettings()).balancerMode())
         }
     }
 

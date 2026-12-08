@@ -8,6 +8,7 @@ import io.github.yulbax.erkin.data.profile.SubscriptionTarget
 import io.github.yulbax.erkin.vpn.ProbeUrls
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.BYEDPI_PROXY_TAG
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.BuiltInOutbound
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
@@ -83,6 +84,7 @@ object MihomoConfigBuilder {
     private const val PROXY_SERVER_FALLBACK = "erkin-proxy-server-fallback"
     private const val RULE_LIST_FORMAT = "mrs"
     private const val BALANCER_CHECK_INTERVAL_S = 60
+    private const val FASTEST_TOLERANCE_MS = 50
     private val BLOCK_QUIC_RULE = "AND,((NETWORK,UDP),(DST-PORT,443)),$REJECT"
     private val LOCAL_DOMAINS = listOf("+.lan", "+.local", "+.localdomain", "+.home.arpa", "+.internal", "localhost")
 
@@ -145,7 +147,6 @@ object MihomoConfigBuilder {
             put("ipv6", ipv6)
             put("find-process-mode", "always")
             proxyServerFallback?.let { putJsonArray(PROXY_SERVER_FALLBACK) { add(it) } }
-            put("unified-delay", true)
             if (desktop != null) {
                 putJsonObject("tun") {
                     put("enable", true)
@@ -218,8 +219,7 @@ object MihomoConfigBuilder {
                 putJsonArray("proxy-groups") {
                     add(buildJsonObject {
                         put("name", group.tag)
-                        put("type", "load-balance")
-                        put("strategy", "consistent-hashing")
+                        putBalancerMode(group.mode)
                         putJsonArray("proxies") { group.members.forEach { add(it) } }
                         put("url", ProbeUrls.VPN)
                         put("interval", BALANCER_CHECK_INTERVAL_S)
@@ -361,6 +361,24 @@ object MihomoConfigBuilder {
         apps.forEach { app ->
             val kind = if (WILDCARD in app && type == PROCESS_PATH) PROCESS_PATH_WILDCARD else type
             platform.processIds(app).forEach { add("$kind,$it,${target(app)}") }
+        }
+    }
+
+    private fun JsonObjectBuilder.putBalancerMode(mode: BalancerMode) {
+        when (mode) {
+            BalancerMode.BY_SITE -> {
+                put("type", "load-balance")
+                put("strategy", "consistent-hashing")
+            }
+            BalancerMode.ROUND_ROBIN -> {
+                put("type", "load-balance")
+                put("strategy", "round-robin")
+            }
+            BalancerMode.FASTEST -> {
+                put("type", "url-test")
+                put("tolerance", FASTEST_TOLERANCE_MS)
+            }
+            BalancerMode.IN_ORDER -> put("type", "fallback")
         }
     }
 }

@@ -250,6 +250,7 @@ class DesktopRenderTest {
         render("doc-byedpi", width = 420, height = 2000) { DocPage(DocArticle.BYEDPI) }
         render("doc-channels", width = 420, height = 1400) { DocPage(DocArticle.CHANNELS) }
         render("doc-rules", width = 420, height = 1400) { DocPage(DocArticle.RULES) }
+        render("doc-balancer", width = 420, height = 1400) { DocPage(DocArticle.BALANCER) }
     }
 
     @Test

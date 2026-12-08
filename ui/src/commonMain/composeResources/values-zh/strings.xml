@@ -385,8 +385,15 @@
     <string name="subscription_of_total">/ %1$s</string>
     <string name="subscription_percent">%1$d%</string>
     <string name="server_group_whole">整个分组</string>
-    <string name="server_group_whole_on">网站分配到可用的服务器</string>
-    <string name="server_group_whole_off">将网站分配到各服务器</string>
+    <string name="balancer_mode">负载均衡（整个分组）</string>
+    <string name="balancer_by_site">按网站</string>
+    <string name="balancer_round_robin">轮询</string>
+    <string name="balancer_fastest">最快</string>
+    <string name="balancer_in_order">按顺序</string>
+    <string name="balancer_by_site_summary">每个网站固定走一台可用服务器</string>
+    <string name="balancer_round_robin_summary">连接轮流使用可用服务器</string>
+    <string name="balancer_fastest_summary">最快的可用服务器</string>
+    <string name="balancer_in_order_summary">列表中第一台可用服务器</string>
     <string name="server_skipped">已跳过</string>
     <string name="subscription_rules_section">来自订阅</string>
     <string name="subscription_rules_title">规则 · %1$d</string>

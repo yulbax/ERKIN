@@ -1,7 +1,7 @@
 # Hızlı başlangıç
 
 1. **Sunucu ekleyin.** Ana ekranda Sunucu ekle’ye dokunun. `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `tuic://`, `anytls://`, `socks5://`, `https://` ve AmneziaWG `vpn://`, `amneziawg://` bağlantıları, abonelik bağlantısı ya da WireGuard, AmneziaWG veya OpenVPN yapılandırma dosyası kabul edilir.
-2. **Ana sunucuyu seçin:** listede üzerine dokunun. Gecikmeyi test et tüm sunucuların ve zincirlerin yanıtını ölçer; Ping’e göre sırala açıksa liste sonuca göre sıralanır. Birden çok sunucusu olan bir grupta, sayfasının üstündeki Tüm grup hepsini birden çalıştırır: siteler yanıt veren sunuculara dağıtılır, her site hep aynı sunucudan geçer ve kartın altında kaç sunucunun yanıt verdiği görünür.
+2. **Ana sunucuyu seçin:** listede üzerine dokunun. Gecikmeyi test et tüm sunucuların ve zincirlerin yanıtını ölçer; Ping’e göre sırala açıksa liste sonuca göre sıralanır. Birden çok sunucusu olan bir grupta, sayfasının üstündeki Tüm grup hepsini birden çalıştırır: siteler yanıt veren sunuculara dağıtılır, her site hep aynı sunucudan geçer ve kartın altında kaç sunucunun yanıt verdiği görünür. Diğer modlar Yük dengeleyici (tüm grup) makalesinde.
 3. **Uygulamalara kanal atayın:** Uygulamalar bölümünde Bypass, Direct, ByeDPI, VPN veya Block. Ayrıntılar Kanallar makalesinde.
 4. **Bağlanın:** ana ekrandaki düğmeyle ya da Hızlı Ayarlar’daki ERKIN kutucuğuyla. Bağlantı kesildikten sonra ERKIN bildirimi **Bağlan** düğmesiyle bildirim panelinde kalır.
 

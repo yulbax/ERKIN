@@ -391,8 +391,15 @@
     <string name="subscription_of_total">/ %1$s</string>
     <string name="subscription_percent">%1$d%</string>
     <string name="server_group_whole">Butun guruh</string>
-    <string name="server_group_whole_on">Saytlar ishlayotgan serverlarga taqsimlanadi</string>
-    <string name="server_group_whole_off">Saytlarni serverlarga taqsimlash</string>
+    <string name="balancer_mode">Balanslovchi (butun guruh)</string>
+    <string name="balancer_by_site">Saytlar boʻyicha</string>
+    <string name="balancer_round_robin">Navbat bilan</string>
+    <string name="balancer_fastest">Eng tez</string>
+    <string name="balancer_in_order">Tartib boʻyicha</string>
+    <string name="balancer_by_site_summary">Har bir sayt oʻz ishlayotgan serveri orqali</string>
+    <string name="balancer_round_robin_summary">Ulanishlar ishlayotgan serverlar orqali navbat bilan</string>
+    <string name="balancer_fastest_summary">Eng tez ishlayotgan server</string>
+    <string name="balancer_in_order_summary">Roʻyxatdagi birinchi ishlayotgan server</string>
     <string name="server_skipped">oʻtkazib yuboriladi</string>
     <string name="subscription_rules_section">Obunadan</string>
     <string name="subscription_rules_title">Qoidalar · %1$d</string>

@@ -94,7 +94,9 @@ object EngineConfigComposer {
         val applied = subscription?.available { it in managed }
         val whole = inputs.wholeGroup?.takeIf { hasServers }
         val members = whole?.let { inputs.profiles.runnableIn(it.id) }
-        val balancer = members?.let { EngineBalancer(ProxyTag.group(whole.id), it.map { member -> ProxyTag.of(member.id) }) }
+        val balancer = members?.let {
+            EngineBalancer(ProxyTag.group(whole.id), it.map { member -> ProxyTag.of(member.id) }, inputs.settings.balancerMode())
+        }
         val mains = members?.map { proxiesFor(it, inputs.profiles) }
             ?: listOfNotNull(selected?.let { proxiesFor(it, inputs.profiles) })
         val active = mains.flatten()
@@ -132,7 +134,8 @@ object EngineConfigComposer {
                 everyApp.hasBlocked -> "(Block only)"
                 else -> "(Direct only)"
             },
-            membershipKey = proxies.joinToString("|") { "${it.tag}:${it.descriptor}:${it.dialerProxy.orEmpty()}" },
+            membershipKey = proxies.joinToString("|") { "${it.tag}:${it.descriptor}:${it.dialerProxy.orEmpty()}" } +
+                balancer?.let { "#${it.mode.wire}" }.orEmpty(),
             sessionRequirements = (mains + bound.values).flatMapTo(mutableSetOf()) {
                 it.lastOrNull()?.sessionRequirements.orEmpty()
             },

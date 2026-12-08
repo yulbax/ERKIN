@@ -87,7 +87,6 @@ func Init(homeDir string, logPath string, timezone string) {
 		}
 	}
 	C.SetHomeDir(homeDir)
-	adapter.UnifiedDelay.Store(true)
 	logOnce.Do(func() { go writeLog(logPath) })
 }
 

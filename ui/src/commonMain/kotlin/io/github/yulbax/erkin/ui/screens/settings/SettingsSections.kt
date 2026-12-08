@@ -60,6 +60,7 @@ import org.jetbrains.compose.resources.StringResource
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import io.github.yulbax.erkin.data.HomeCardPosition
 import io.github.yulbax.erkin.data.ThemeMode
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 @Composable
 internal fun InterfaceSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
@@ -113,6 +114,14 @@ private val HomeCardPosition.label: StringResource
         HomeCardPosition.BOTTOM -> Res.string.home_card_bottom
     }
 
+private val BalancerMode.label: StringResource
+    get() = when (this) {
+        BalancerMode.BY_SITE -> Res.string.balancer_by_site
+        BalancerMode.ROUND_ROBIN -> Res.string.balancer_round_robin
+        BalancerMode.FASTEST -> Res.string.balancer_fastest
+        BalancerMode.IN_ORDER -> Res.string.balancer_in_order
+    }
+
 private val ServerSort.label: StringResource
     get() = when (this) {
         ServerSort.PING -> Res.string.server_sort_ping
@@ -155,6 +164,7 @@ internal fun AutostartSection(ui: SettingsUiState, viewModel: SettingsViewModel)
 internal fun NetworkSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
     val network = ui.network
     val fromConfigLabel = stringResource(Res.string.fingerprint_from_config)
+    val balancerModes = BalancerMode.entries.associateWith { stringResource(it.label) }
     val showMessage = rememberShowMessage()
     val localNetworkDenied = stringResource(Res.string.local_network_denied)
     var openDns by remember { mutableStateOf<DnsDialog?>(null) }
@@ -165,6 +175,15 @@ internal fun NetworkSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
     GroupCard(
         title = stringResource(Res.string.network_title),
         items = listOfNotNull(
+            {
+                DropdownSetting(
+                    label = stringResource(Res.string.balancer_mode),
+                    options = BalancerMode.entries,
+                    selected = ui.balancerMode,
+                    optionLabel = { balancerModes.getValue(it) },
+                    onSelect = viewModel::setBalancerMode
+                )
+            },
             {
                 DropdownSetting(
                     label = stringResource(Res.string.tls_fingerprint),

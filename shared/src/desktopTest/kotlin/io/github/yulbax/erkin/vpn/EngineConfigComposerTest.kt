@@ -27,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 class EngineConfigComposerTest {
 
@@ -407,7 +408,18 @@ class EngineConfigComposerTest {
         assertEquals("g9", whole.selectedTag)
     }
 
-    private fun groupInputs(apps: List<App>, whole: Boolean): SessionInputs {
+    @Test
+    fun theWholeGroupModeComesFromSettingsAndChangingItRebuildsTheSession() {
+        val web = listOf(App("org.example.web", "Web", isSystemApp = false, connectionType = ConnectionType.VPN))
+        val bySite = EngineConfigComposer.compose(groupInputs(web, whole = true), OWN, BYEDPI_PORT)
+        val fastest = EngineConfigComposer.compose(groupInputs(web, whole = true, mode = BalancerMode.FASTEST), OWN, BYEDPI_PORT)
+
+        assertEquals(BalancerMode.BY_SITE, bySite.engineConfig.balancer?.mode)
+        assertEquals(BalancerMode.FASTEST, fastest.engineConfig.balancer?.mode)
+        assertTrue(fastest.isStructuralChangeFrom(bySite))
+    }
+
+    private fun groupInputs(apps: List<App>, whole: Boolean, mode: BalancerMode = BalancerMode.DEFAULT): SessionInputs {
         val parsed = requireNotNull(LinkParser.parse(VLESS))
         fun member(id: Long, hidden: Boolean = false) = ProfileEntity(
             id = id, name = "s$id", type = parsed.protocol.wire, link = VLESS, outboundJson = parsed.proxyJson(), groupId = 9, hidden = hidden
@@ -416,7 +428,7 @@ class EngineConfigComposerTest {
         return SessionInputs(
             selected = profiles.first(),
             profiles = profiles,
-            settings = SettingsEntity(),
+            settings = SettingsEntity(balancerMode = mode.wire),
             apps = apps,
             wholeGroup = WholeGroup(9, "Timeweb").takeIf { whole }
         )

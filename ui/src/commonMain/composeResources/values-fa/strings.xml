@@ -391,8 +391,15 @@
     <string name="subscription_of_total">از %1$s</string>
     <string name="subscription_percent">%1$d%</string>
     <string name="server_group_whole">کل گروه</string>
-    <string name="server_group_whole_on">سایت‌ها بین سرورهای فعال پخش می‌شوند</string>
-    <string name="server_group_whole_off">پخش سایت‌ها بین سرورها</string>
+    <string name="balancer_mode">متعادل‌کننده (کل گروه)</string>
+    <string name="balancer_by_site">بر اساس سایت</string>
+    <string name="balancer_round_robin">نوبتی</string>
+    <string name="balancer_fastest">سریع‌ترین</string>
+    <string name="balancer_in_order">به ترتیب</string>
+    <string name="balancer_by_site_summary">هر سایت از سرور فعال خودش می‌رود</string>
+    <string name="balancer_round_robin_summary">اتصال‌ها به نوبت بین سرورهای فعال پخش می‌شوند</string>
+    <string name="balancer_fastest_summary">سریع‌ترین سرور فعال</string>
+    <string name="balancer_in_order_summary">نخستین سرور فعال فهرست</string>
     <string name="server_skipped">رد می‌شود</string>
     <string name="subscription_rules_section">از اشتراک</string>
     <string name="subscription_rules_title">قوانین · %1$d</string>

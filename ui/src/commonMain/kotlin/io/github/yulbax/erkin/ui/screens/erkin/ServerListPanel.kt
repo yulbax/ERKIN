@@ -44,6 +44,8 @@ import io.github.yulbax.erkin.ui.components.LabeledFrame
 import androidx.compose.material.icons.filled.Hub
 import io.github.yulbax.erkin.ui.components.IconSource
 import io.github.yulbax.erkin.vpn.core.ProbeResult
+import io.github.yulbax.erkin.vpn.core.BalancerMode
+import org.jetbrains.compose.resources.StringResource
 
 @Composable
 internal fun ServerListPanel(c: ErkinScreenContent, modifier: Modifier) {
@@ -264,7 +266,7 @@ internal fun WholeGroupRow(c: ErkinScreenContent, group: ServerNode.Group, onSel
     val on = c.runsWhole(group)
     ServerRowLayout(
         title = stringResource(Res.string.server_group_whole),
-        subtitle = stringResource(if (on) Res.string.server_group_whole_on else Res.string.server_group_whole_off),
+        subtitle = stringResource(c.servers.balancerMode.summary),
         isSelected = on,
         mode = RowMode.Normal,
         result = null,
@@ -279,6 +281,14 @@ internal fun WholeGroupRow(c: ErkinScreenContent, group: ServerNode.Group, onSel
         menu = {}
     )
 }
+
+private val BalancerMode.summary: StringResource
+    get() = when (this) {
+        BalancerMode.BY_SITE -> Res.string.balancer_by_site_summary
+        BalancerMode.ROUND_ROBIN -> Res.string.balancer_round_robin_summary
+        BalancerMode.FASTEST -> Res.string.balancer_fastest_summary
+        BalancerMode.IN_ORDER -> Res.string.balancer_in_order_summary
+    }
 
 internal val WHOLE_GROUP_ICON = RowIcon(IconSource.Vector(Icons.Default.Hub), Res.string.server_group_whole)
 

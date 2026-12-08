@@ -391,8 +391,15 @@
     <string name="subscription_of_total">/ %1$s</string>
     <string name="subscription_percent">%1$d%</string>
     <string name="server_group_whole">Tüm grup</string>
-    <string name="server_group_whole_on">Siteler çalışan sunuculara dağıtılır</string>
-    <string name="server_group_whole_off">Siteleri sunuculara dağıt</string>
+    <string name="balancer_mode">Yük dengeleyici (tüm grup)</string>
+    <string name="balancer_by_site">Siteye göre</string>
+    <string name="balancer_round_robin">Sırayla dönüşümlü</string>
+    <string name="balancer_fastest">En hızlı</string>
+    <string name="balancer_in_order">Liste sırasıyla</string>
+    <string name="balancer_by_site_summary">Her site kendi çalışan sunucusundan geçer</string>
+    <string name="balancer_round_robin_summary">Bağlantılar çalışan sunucular arasında sırayla dağıtılır</string>
+    <string name="balancer_fastest_summary">En hızlı çalışan sunucu</string>
+    <string name="balancer_in_order_summary">Listedeki ilk çalışan sunucu</string>
     <string name="server_skipped">atlanıyor</string>
     <string name="subscription_rules_section">Abonelikten</string>
     <string name="subscription_rules_title">Kurallar · %1$d</string>
