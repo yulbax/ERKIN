@@ -66,11 +66,13 @@ class ErkinVpnService :
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            controller.stop(startId, force = false)
-        } else {
-            notification.startForeground()
-            controller.start(startId, systemInitiated = intent?.action != ACTION_START)
+        when (intent?.action) {
+            ACTION_STOP -> controller.stop(startId, force = false)
+            ACTION_QUIT -> controller.stop(startId, force = false, end = SessionEnd.QUIT)
+            else -> {
+                notification.startForeground()
+                controller.start(startId, systemInitiated = intent?.action != ACTION_START)
+            }
         }
         return START_NOT_STICKY
     }
@@ -85,14 +87,17 @@ class ErkinVpnService :
 
     override fun allowsUserStop(): Boolean = !isAlwaysOn
 
-    override fun onSessionStopped(stopToken: Int?, stopHost: Boolean) {
+    override fun onSessionStopped(stopToken: Int?, stopHost: Boolean, end: SessionEnd) {
         runCatching { notificationJob?.cancel() }
         notificationJob = null
         runCatching { tunSession.close() }
             .onFailure { erkinLog.w(TAG, "failed to close TUN", it) }
         runCatching {
-            notification.showDisconnected(vpnStateRepository.state.value)
-        }.onFailure { erkinLog.w(TAG, "failed to show the disconnected notification", it) }
+            when (end) {
+                SessionEnd.QUIT -> notification.dismiss()
+                SessionEnd.PAUSE -> notification.showDisconnected(vpnStateRepository.state.value)
+            }
+        }.onFailure { erkinLog.w(TAG, "failed to update the notification after a stop", it) }
         if (stopHost) {
             runCatching {
                 if (stopToken != null) stopSelfResult(stopToken) else stopSelf()
@@ -134,6 +139,7 @@ class ErkinVpnService :
     companion object {
         const val ACTION_START = "io.github.yulbax.erkin.action.START"
         const val ACTION_STOP = "io.github.yulbax.erkin.action.STOP"
+        const val ACTION_QUIT = "io.github.yulbax.erkin.action.QUIT"
 
         private const val TAG = "ErkinVpnService"
 

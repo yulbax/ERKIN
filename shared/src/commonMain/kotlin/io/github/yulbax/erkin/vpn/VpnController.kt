@@ -27,12 +27,14 @@ interface VpnHost {
 
     fun allowsUserStop(): Boolean
 
-    fun onSessionStopped(stopToken: Int?, stopHost: Boolean)
+    fun onSessionStopped(stopToken: Int?, stopHost: Boolean, end: SessionEnd)
 }
+
+enum class SessionEnd { PAUSE, QUIT }
 
 private sealed interface ActorCommand {
     data class Start(val token: Int?, val systemInitiated: Boolean) : ActorCommand
-    data class Stop(val token: Int?, val force: Boolean) : ActorCommand
+    data class Stop(val token: Int?, val force: Boolean, val end: SessionEnd) : ActorCommand
     data class ByeDpiExited(val run: Long, val code: Int) : ActorCommand
     data class Work(val command: Command, val generation: Long) : ActorCommand
 }
@@ -70,7 +72,8 @@ class VpnController(
 
     fun start(token: Int?, systemInitiated: Boolean) = enqueueControl(ActorCommand.Start(token, systemInitiated))
 
-    fun stop(token: Int?, force: Boolean) = enqueueControl(ActorCommand.Stop(token, force))
+    fun stop(token: Int?, force: Boolean, end: SessionEnd = SessionEnd.PAUSE) =
+        enqueueControl(ActorCommand.Stop(token, force, end))
 
     fun requestWork(command: Command) {
         val work = ActorCommand.Work(command, session.generation)
@@ -187,7 +190,7 @@ class VpnController(
             log.i(TAG, "ignoring app stop while the platform keeps the VPN on")
             return
         }
-        stopSession(VpnState.Disconnected, command.token ?: latestToken, stopHost = true)
+        stopSession(VpnState.Disconnected, command.token ?: latestToken, stopHost = true, end = command.end)
     }
 
     private fun handleFailure(command: ActorCommand, error: Throwable) {
@@ -212,10 +215,10 @@ class VpnController(
         }.onFailure { log.e(TAG, "cleanup after $operation failed", it) }
     }
 
-    private fun stopSession(finalState: VpnState, stopToken: Int?, stopHost: Boolean) {
+    private fun stopSession(finalState: VpnState, stopToken: Int?, stopHost: Boolean, end: SessionEnd = SessionEnd.PAUSE) {
         while (workCommands.tryReceive().isSuccess) continue
         session.stop(finalState)
-        host.onSessionStopped(stopToken, stopHost)
+        host.onSessionStopped(stopToken, stopHost, end)
     }
 
     private companion object {

@@ -2,7 +2,8 @@
 <resources>
     <string name="app_name">ERKIN</string>
     <string name="vpn_notification_channel">Стан VPN</string>
-    <string name="vpn_notification_disconnect">Відключити</string>
+    <string name="vpn_notification_pause">Пауза</string>
+    <string name="vpn_notification_stop">Стоп</string>
     <string name="vpn_notification_connect">Підключити</string>
     <string name="notification_disconnected">Відключено</string>
     <string name="notification_connection_failed">Помилка підключення</string>

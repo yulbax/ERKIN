@@ -9,6 +9,7 @@ import io.github.yulbax.erkin.util.FileAppLog
 import io.github.yulbax.erkin.util.VersionInfo
 import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.VpnController
+import io.github.yulbax.erkin.vpn.SessionEnd
 import io.github.yulbax.erkin.vpn.VpnHost
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,7 @@ object DesktopHost : VpnHost {
 
     override fun allowsUserStop(): Boolean = true
 
-    override fun onSessionStopped(stopToken: Int?, stopHost: Boolean) = Unit
+    override fun onSessionStopped(stopToken: Int?, stopHost: Boolean, end: SessionEnd) = Unit
 }
 
 class DesktopVpnLauncher(private val controller: VpnController) : VpnLauncher {

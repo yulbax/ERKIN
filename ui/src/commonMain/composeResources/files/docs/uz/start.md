@@ -3,7 +3,7 @@
 1. **Server qoʻshing.** Bosh ekranda — «Server qoʻshish». `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `tuic://`, `anytls://`, `socks5://`, `https://` va AmneziaWG `vpn://`, `amneziawg://` havolalari, obuna havolasi yoki WireGuard, AmneziaWG yoxud OpenVPN konfiguratsiya fayli mos keladi.
 2. **Asosiy serverni tanlang** — roʻyxatda ustiga bosing. «Kechikishni tekshirish» barcha server va zanjirlarning javobini oʻlchaydi; «Ping boʻyicha saralash» yoqilgan boʻlsa, roʻyxat natija boʻyicha tartiblanadi. Bir nechta serverli guruhda oynasi tepasidagi «Butun guruh» bandi ularning hammasini birdaniga ishga tushiradi: saytlar javob berayotgan serverlarga taqsimlanadi, har bir sayt doim bitta server orqali oʻtadi, kartaning ostida esa nechta server javob berayotgani koʻrinadi. Boshqa rejimlar «Balanslovchi (butun guruh)» maqolasida.
 3. **Ilovalarga kanal belgilang** — «Ilovalar» boʻlimida: Bypass, Direct, ByeDPI, VPN yoki Block. Batafsil — «Kanallar» maqolasida.
-4. **Ulaning** — bosh ekrandagi tugma yoki tezkor sozlamalar pardasidagi ERKIN plitkasi bilan. Uzilgandan keyin ERKIN bildirishnomasi «Ulanish» tugmasi bilan pardada qoladi.
+4. **Ulaning** — bosh ekrandagi tugma yoki tezkor sozlamalar pardasidagi ERKIN plitkasi bilan. ERKIN bildirishnomasida «Pauza» VPN’ni uzadi va bildirishnomani «Ulanish» tugmasi bilan pardada qoldiradi, «Toʻxtatish» esa ERKIN’ni oʻchiradi va bildirishnomani olib tashlaydi.
 
 ![Bosh ekran](../img/uz/main.webp)
 

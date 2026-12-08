@@ -53,6 +53,12 @@ class VpnNotificationController(
         ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_DETACH)
     }
 
+    fun dismiss() = synchronized(lock) {
+        connected = false
+        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        service.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    }
+
     @OptIn(FlowPreview::class)
     fun observe(scope: CoroutineScope): Job = scope.launch {
         stats
@@ -95,7 +101,7 @@ class VpnNotificationController(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    private fun disconnectIntent(): PendingIntent =
+    private fun stopIntent(action: String, requestCode: Int): PendingIntent =
         if (alwaysOn()) {
             PendingIntent.getActivity(
                 service, 3,
@@ -104,8 +110,8 @@ class VpnNotificationController(
             )
         } else {
             PendingIntent.getService(
-                service, 1,
-                Intent(service, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_STOP),
+                service, requestCode,
+                Intent(service, ErkinVpnService::class.java).setAction(action),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
         }
@@ -123,7 +129,8 @@ class VpnNotificationController(
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openAppIntent())
-            .addAction(0, service.getString(R.string.vpn_notification_disconnect), disconnectIntent())
+            .addAction(0, service.getString(R.string.vpn_notification_pause), stopIntent(ErkinVpnService.ACTION_STOP, 1))
+            .addAction(0, service.getString(R.string.vpn_notification_stop), stopIntent(ErkinVpnService.ACTION_QUIT, 4))
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
     }
