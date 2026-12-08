@@ -264,7 +264,7 @@ private fun UpdateButton(version: String, onClick: () -> Unit) {
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 12.dp),
         modifier = Modifier
-            .padding(end = 8.dp)
+            .padding(end = 12.dp)
             .height(36.dp)
     ) {
         Icon(
