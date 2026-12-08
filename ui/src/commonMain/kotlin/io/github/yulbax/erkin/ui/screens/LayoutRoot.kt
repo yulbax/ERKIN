@@ -33,7 +33,6 @@ import androidx.compose.material3.SnackbarDuration
 import io.github.yulbax.erkin.ui.components.SwipeableSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -77,6 +76,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -260,12 +267,16 @@ fun MainScreen(
 
 @Composable
 private fun UpdateButton(version: String, onClick: () -> Unit) {
-    FilledTonalButton(
+    val colors = MaterialTheme.colorScheme
+    Button(
         onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onPrimary),
         contentPadding = PaddingValues(horizontal = 12.dp),
         modifier = Modifier
             .padding(end = 12.dp)
             .height(36.dp)
+            .shadow(UPDATE_GLOW, CircleShape, ambientColor = colors.primary, spotColor = colors.primary)
+            .background(Brush.horizontalGradient(listOf(colors.primary, colors.tertiary)), CircleShape)
     ) {
         Icon(
             imageVector = Icons.Filled.Download,
@@ -276,6 +287,8 @@ private fun UpdateButton(version: String, onClick: () -> Unit) {
         Text(version)
     }
 }
+
+private val UPDATE_GLOW = 6.dp
 
 @Composable
 private fun DrawerItem(screen: Screen, selected: Boolean, onClick: () -> Unit) {
