@@ -49,8 +49,8 @@ class VpnNotificationController(
 
     fun showDisconnected(state: VpnState) = synchronized(lock) {
         connected = false
-        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_DETACH)
         notify(buildDisconnected(state))
+        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_DETACH)
     }
 
     @OptIn(FlowPreview::class)
