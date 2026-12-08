@@ -5,10 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 class BoundServersTest {
 
-    private val missed = mapOf(2L to ProbeResult.NoAnswer)
+    private val missed = mapOf(2L to ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT))
     private val answered = mapOf(2L to ProbeResult.Answered(40))
 
     @Test

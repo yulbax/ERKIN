@@ -3,18 +3,25 @@ package mihomocore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/metacubex/mihomo/adapter"
+	"github.com/metacubex/mihomo/adapter/outbound"
+	"github.com/metacubex/mihomo/component/resolver"
+	C "github.com/metacubex/mihomo/constant"
 	D "github.com/miekg/dns"
 )
 
@@ -204,7 +211,7 @@ rules:
 		return results["p1"]
 	}
 
-	if delay := delayOf(); delay != delayFailed {
+	if delay := delayOf(); delay != delayRefused {
 		t.Fatalf("a server outside the tunnel must be measured as described, got %d", delay)
 	}
 	if err := Apply(config, false, "", ""); err != nil {
@@ -214,7 +221,7 @@ rules:
 		t.Fatalf("a loaded server must be measured through the tunnel, got %d", delay)
 	}
 	Shutdown()
-	if delay := delayOf(); delay != delayFailed {
+	if delay := delayOf(); delay != delayRefused {
 		t.Fatalf("after shutdown the server must be measured as described again, got %d", delay)
 	}
 }
@@ -291,10 +298,184 @@ func TestADialTheSystemRefusesIsToldApartFromASilentServer(t *testing.T) {
 	if got := delayOf(0, fmt.Errorf("dial p1: %w", refused)); got != delayAccessDenied {
 		t.Fatalf("refused dial: got %d, want %d", got, delayAccessDenied)
 	}
-	if got := delayOf(0, context.DeadlineExceeded); got != delayFailed {
-		t.Fatalf("timeout: got %d, want %d", got, delayFailed)
+	if got := delayOf(0, context.DeadlineExceeded); got != delayTimedOut {
+		t.Fatalf("timeout: got %d, want %d", got, delayTimedOut)
 	}
 	if got := delayOf(42, nil); got != 42 {
 		t.Fatalf("answer: got %d, want 42", got)
+	}
+}
+
+type failingProxy struct {
+	kind     C.AdapterType
+	failure  error
+	failures int
+	calls    int
+}
+
+func (p *failingProxy) probe(context.Context) (uint16, error) {
+	p.calls++
+	if p.calls <= p.failures {
+		return 0, p.failure
+	}
+	return 42, nil
+}
+
+func TestAWireGuardServerIsAskedAgainWhileItsTunnelWarmsUp(t *testing.T) {
+	proxy := &failingProxy{kind: C.WireGuard, failure: io.EOF, failures: 3}
+	if delay, _ := measure(proxy.kind, 5000, proxy.probe); delay != 42 {
+		t.Fatalf("got %d after %d calls, want 42", delay, proxy.calls)
+	}
+}
+
+func TestAWireGuardServerThatNeverAnswersFailsWhenTheTimeRunsOut(t *testing.T) {
+	proxy := &failingProxy{kind: C.WireGuard, failure: io.EOF, failures: 1 << 30}
+	started := time.Now()
+	if delay, _ := measure(proxy.kind, 600, proxy.probe); delay != delayDropped {
+		t.Fatalf("got %d, want %d", delay, delayDropped)
+	}
+	if spent := time.Since(started); spent > 600*time.Millisecond+retryPause {
+		t.Fatalf("took %v", spent)
+	}
+}
+
+func TestOtherServersAreAskedOnceMoreAfterAFailure(t *testing.T) {
+	proxy := &failingProxy{kind: C.Vless, failure: io.EOF, failures: 1}
+	if delay, _ := measure(proxy.kind, 5000, proxy.probe); delay != 42 || proxy.calls != 2 {
+		t.Fatalf("got %d after %d calls, want 42 after 2", delay, proxy.calls)
+	}
+}
+
+func TestOtherServersGiveUpAfterTheSecondFailure(t *testing.T) {
+	proxy := &failingProxy{kind: C.Vless, failure: io.EOF, failures: 1 << 30}
+	delay, err := measure(proxy.kind, 5000, proxy.probe)
+	if delay != delayDropped || proxy.calls != 2 || !errors.Is(err, io.EOF) {
+		t.Fatalf("got %d (%v) after %d calls, want %d after 2", delay, err, proxy.calls, delayDropped)
+	}
+}
+
+type answeringProxy struct {
+	failures []error
+	calls    int
+}
+
+func (p *answeringProxy) probe(context.Context) (uint16, error) {
+	p.calls++
+	return 0, p.failures[p.calls-1]
+}
+
+func TestARetryThatRunsOutOfTimeKeepsTheReasonOfTheFirstFailure(t *testing.T) {
+	proxy := &answeringProxy{failures: []error{errors.New("unexpected status: 503 Service Unavailable"), context.DeadlineExceeded}}
+	delay, err := measure(C.Vless, 5000, proxy.probe)
+	if delay != delayServerError || !mentions(err, "503") {
+		t.Fatalf("got %d (%v), want %d", delay, err, delayServerError)
+	}
+}
+
+func TestARetryThatFailsOtherwiseTellsItsOwnReason(t *testing.T) {
+	proxy := &answeringProxy{failures: []error{context.DeadlineExceeded, io.EOF}}
+	if delay, _ := measure(C.Vless, 5000, proxy.probe); delay != delayDropped {
+		t.Fatalf("got %d, want %d", delay, delayDropped)
+	}
+}
+
+func TestAWireGuardServerWhoseNameDoesNotResolveIsNotAskedAgain(t *testing.T) {
+	failure := &net.DNSError{Err: "no such host", Name: "wg.example", IsNotFound: true}
+	proxy := &failingProxy{kind: C.WireGuard, failure: fmt.Errorf("dns resolve failed: %w", failure), failures: 1 << 30}
+	if delay, _ := measure(proxy.kind, 5000, proxy.probe); delay != delayNoAddress || proxy.calls != 1 {
+		t.Fatalf("got %d after %d calls, want %d after 1", delay, proxy.calls, delayNoAddress)
+	}
+}
+
+func TestAWireGuardServerWhoseLookupTimesOutIsAskedAgain(t *testing.T) {
+	proxy := &failingProxy{kind: C.WireGuard, failure: errors.New("dns resolve failed: all DNS requests failed, first error: i/o timeout"), failures: 2}
+	if delay, _ := measure(proxy.kind, 5000, proxy.probe); delay != 42 {
+		t.Fatalf("got %d after %d calls, want 42", delay, proxy.calls)
+	}
+}
+
+func TestARejectedLoginIsNotAskedAgain(t *testing.T) {
+	proxy := &failingProxy{kind: C.OpenVPN, failure: errors.New(openVpnLoginRejected), failures: 1 << 30}
+	if delay, _ := measure(proxy.kind, 5000, proxy.probe); delay != delayLoginRejected || proxy.calls != 1 {
+		t.Fatalf("got %d after %d calls, want %d after 1", delay, proxy.calls, delayLoginRejected)
+	}
+}
+
+func TestAFailedTestTellsWhereItFailed(t *testing.T) {
+	request := func(err error) error { return &url.Error{Op: "Head", URL: "https://example.com", Err: err} }
+	dial := func(err error) error {
+		return &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", err)}
+	}
+	cases := map[string]struct {
+		err  error
+		want int32
+	}{
+		"no address":      {fmt.Errorf("%w: example.com", resolver.ErrIPNotFound), delayNoAddress},
+		"lookup":          {&net.DNSError{Err: "no such host", Name: "example.com"}, delayNoAddress},
+		"dns servers":     {errors.New("all DNS requests failed, first error: i/o timeout"), delayNoAddress},
+		"deadline":        {request(context.DeadlineExceeded), delayTimedOut},
+		"refused":         {dial(syscall.ECONNREFUSED), delayRefused},
+		"no route":        {dial(syscall.EHOSTUNREACH), delayUnreachable},
+		"network down":    {dial(syscall.ENETUNREACH), delayUnreachable},
+		"closed":          {request(io.EOF), delayDropped},
+		"reset":           {request(dial(syscall.ECONNRESET)), delayDropped},
+		"canceled":        {fmt.Errorf("p1 connect error: %w", context.Canceled), delayTimedOut},
+		"deadline text":   {errors.New("1.2.3.4:443 connect error: context deadline exceeded"), delayTimedOut},
+		"canceled text":   {errors.New("1.2.3.4:443 connect error: context canceled"), delayTimedOut},
+		"eof text":        {errors.New("1.2.3.4:443 connect error: EOF"), delayDropped},
+		"refused text":    {errors.New("dial tcp 1.2.3.4:443: connect: connection refused"), delayRefused},
+		"no route text":   {errors.New("dial tcp 1.2.3.4:443: connect: no route to host"), delayUnreachable},
+		"ws closed":       {errors.New("ws closed: 1000"), delayDropped},
+		"bad status":      {errors.New("xhttp packet-up download bad status: 503 Service Unavailable"), delayServerError},
+		"status":          {errors.New("p1 connect error: unexpected status: 503 Service Unavailable"), delayServerError},
+		"tls":             {errors.New("tls: handshake failure"), delayHandshakeFailed},
+		"reality":         {errors.New("REALITY authentication failed"), delayHandshakeFailed},
+		"something else":  {errors.New("socks5 auth failed"), delayFailed},
+		"no delay at all": {nil, delayFailed},
+	}
+	for name, c := range cases {
+		if got := delayOf(0, c.err); got != c.want {
+			t.Errorf("%s: got %d, want %d", name, got, c.want)
+		}
+	}
+}
+
+func serverAnsweringOnly(answered int32, firstPause time.Duration) *httptest.Server {
+	var requests atomic.Int32
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch n := requests.Add(1); {
+		case n == 1:
+			time.Sleep(firstPause)
+		case n > answered:
+			<-r.Context().Done()
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+}
+
+func TestTheDelayIsTheRepeatedRequestOverTheOpenConnection(t *testing.T) {
+	server := serverAnsweringOnly(2, 300*time.Millisecond)
+	defer server.Close()
+
+	delay, err := delayThrough(context.Background(), adapter.NewProxy(outbound.NewDirect()), server.URL)
+	if err != nil || delay == 0 || delay >= 300 {
+		t.Fatalf("got %d (%v), want the quick second answer", delay, err)
+	}
+}
+
+func TestAServerThatIgnoresTheRepeatedRequestGetsTheTimeOfItsFirstAnswer(t *testing.T) {
+	server := serverAnsweringOnly(1, 300*time.Millisecond)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	started := time.Now()
+	delay, err := delayThrough(ctx, adapter.NewProxy(outbound.NewDirect()), server.URL)
+	if err != nil || delay < 300 || delay > 1000 {
+		t.Fatalf("got %d (%v), want the first answer's time", delay, err)
+	}
+	if spent := time.Since(started); spent > repeatLimit+time.Second {
+		t.Fatalf("took %v, the repeated request must give up after %v", spent, repeatLimit)
 	}
 }

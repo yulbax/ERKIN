@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data.profile
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 class ServerDelayOrderTest {
 
@@ -14,7 +15,7 @@ class ServerDelayOrderTest {
     )
     private val results = mapOf(
         1L to ProbeResult.Answered(300),
-        2L to ProbeResult.NoAnswer,
+        2L to ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT),
         3L to ProbeResult.Answered(40),
         4L to ProbeResult.Answered(90)
     )

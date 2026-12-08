@@ -104,6 +104,13 @@
     <string name="servers_empty">Серверів поки немає. Додайте посилання-конфіг або підписку.</string>
     <string name="server_test_latency">Перевірити затримку</string>
     <string name="server_ping_timeout">тайм-аут</string>
+    <string name="server_ping_error">помилка</string>
+    <string name="server_ping_no_address">помилка DNS</string>
+    <string name="server_ping_refused">відмова</string>
+    <string name="server_ping_unreachable">недоступний</string>
+    <string name="server_ping_dropped">обрив</string>
+    <string name="server_ping_handshake">помилка TLS</string>
+    <string name="server_ping_server_error">помилка сервера</string>
     <string name="server_ping_needs_connection">потрібне підключення</string>
     <string name="ok">ОК</string>
     <string name="dismiss">Закрити</string>

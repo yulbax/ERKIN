@@ -106,6 +106,13 @@
     <string name="servers_empty">No servers yet. Add a config link or a subscription.</string>
     <string name="server_test_latency">Test latency</string>
     <string name="server_ping_timeout">timeout</string>
+    <string name="server_ping_error">error</string>
+    <string name="server_ping_no_address">DNS error</string>
+    <string name="server_ping_refused">refused</string>
+    <string name="server_ping_unreachable">unreachable</string>
+    <string name="server_ping_dropped">dropped</string>
+    <string name="server_ping_handshake">TLS error</string>
+    <string name="server_ping_server_error">server error</string>
     <string name="server_ping_needs_connection">needs connection</string>
     <string name="ok">OK</string>
     <string name="dismiss">Dismiss</string>

@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 fun interface ProxyLatencyTester {
     suspend fun measure(proxies: List<EngineProxy>, options: NetworkOptions, url: String, timeout: Duration, byeDpiPort: Int?, runningOnly: Boolean): String
@@ -68,11 +69,11 @@ class ServerLatencyProbe(
         val throughByeDpi = proxies.any { it.dialerProxy == BYEDPI_PROXY_TAG }
         val tested = proxies.map { proxy -> if (port == null && proxy.dialerProxy == BYEDPI_PROXY_TAG) proxy.copy(dialerProxy = null) else proxy }
         val result = measured(ProxyTag.of(id), tested, options, port, runningOnly)
-        return if (result == ProbeResult.NoAnswer && port == null && throughByeDpi) ProbeResult.NeedsConnection else result
+        return if (result is ProbeResult.NoAnswer && port == null && throughByeDpi) ProbeResult.NeedsConnection else result
     }
 
     private suspend fun measured(tag: String, proxies: List<EngineProxy>, options: NetworkOptions, port: Int?, runningOnly: Boolean): ProbeResult =
-        byTag(tester.measure(proxies, options, ProbeUrls.VPN, ServerProbePolicy.TIMEOUT, port, runningOnly))[tag] ?: ProbeResult.NoAnswer
+        byTag(tester.measure(proxies, options, ProbeUrls.VPN, ServerProbePolicy.TIMEOUT, port, runningOnly))[tag] ?: ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT)
 
     companion object {
         private const val CONCURRENCY = 10

@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlin.time.Duration
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 internal enum class LivenessAction { VPN_UP, VPN_MISSED, VPN_DOWN, LOGIN_REJECTED }
 
@@ -49,7 +50,7 @@ internal class VpnLiveness(
     suspend fun run() {
         val active = params.activeServer
         while (true) {
-            val result = params.activeTag.takeIf { it.isNotEmpty() }?.let { checks.checkRunning(it) } ?: ProbeResult.NoAnswer
+            val result = params.activeTag.takeIf { it.isNotEmpty() }?.let { checks.checkRunning(it) } ?: ProbeResult.NoAnswer(ProbeFailure.UNKNOWN)
             active?.let { id -> stateRepository.updateStats { it.afterProbes(mapOf(id to result)) } }
             if (apply(result) == LivenessAction.LOGIN_REJECTED) return
             delay(if (result is ProbeResult.Answered) checkInterval else retryDelay)

@@ -10,6 +10,7 @@ import io.github.yulbax.erkin.vpn.VpnState
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
@@ -313,7 +314,7 @@ class DesktopEngineIntegrationTest {
         val proxies = """[{"name":"p1","type":"direct"},{"name":"p2","type":"socks5","server":"127.0.0.1","port":${freeLoopbackPort()}}]"""
         val results = ServerLatencyProbe.parse(client.urlTest(proxies, ProbeUrls.VPN, 10_000.milliseconds, ipv6 = true, runningOnly = false))
         assertTrue("a working server must be measured: $results", results[1L] is ProbeResult.Answered)
-        assertEquals(ProbeResult.NoAnswer, results[2L])
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.REFUSED), results[2L])
     }
 
     private fun waitForPort(port: Int): Boolean {

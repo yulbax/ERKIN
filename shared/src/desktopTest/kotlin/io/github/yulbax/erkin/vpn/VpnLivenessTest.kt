@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.vpn
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 class VpnLivenessTest {
 
@@ -17,7 +18,7 @@ class VpnLivenessTest {
 
     @Test
     fun everySecondFailureRecoversTheVpn() {
-        val actions = actionsOf(*Array(4) { ProbeResult.NoAnswer })
+        val actions = actionsOf(*Array(4) { ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT) })
 
         assertEquals(
             listOf(LivenessAction.VPN_MISSED, LivenessAction.VPN_DOWN, LivenessAction.VPN_MISSED, LivenessAction.VPN_DOWN),
@@ -27,7 +28,7 @@ class VpnLivenessTest {
 
     @Test
     fun aRejectedLoginStopsTheVpnAtOnce() {
-        val actions = actionsOf(ProbeResult.NoAnswer, ProbeResult.LoginRejected)
+        val actions = actionsOf(ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT), ProbeResult.LoginRejected)
 
         assertEquals(listOf(LivenessAction.VPN_MISSED, LivenessAction.LOGIN_REJECTED), actions)
     }
@@ -35,9 +36,9 @@ class VpnLivenessTest {
     @Test
     fun anAnswerResetsTheFailures() {
         val failures = actionsOf(
-            ProbeResult.NoAnswer, ProbeResult.NoAnswer, ProbeResult.NoAnswer,
+            ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT), ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT), ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT),
             ProbeResult.Answered(40),
-            ProbeResult.NoAnswer, ProbeResult.NoAnswer, ProbeResult.NoAnswer
+            ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT), ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT), ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT)
         )
 
         assertEquals(LivenessAction.VPN_UP, failures[3])

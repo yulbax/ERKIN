@@ -19,13 +19,14 @@ import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 class ServerLatencyProbeTest {
 
     @Test
     fun mapsServerTagsToProfilesAndFailuresToFailed() {
         val results = ServerLatencyProbe.parse("""{"p1":85,"p2":-1,"p3":0,"health":40}""")
-        assertEquals(mapOf(1L to ProbeResult.Answered(85), 2L to ProbeResult.NoAnswer, 3L to ProbeResult.NoAnswer), results)
+        assertEquals(mapOf(1L to ProbeResult.Answered(85), 2L to ProbeResult.NoAnswer(ProbeFailure.UNKNOWN), 3L to ProbeResult.NoAnswer(ProbeFailure.UNKNOWN)), results)
     }
 
     @Test
@@ -54,7 +55,7 @@ class ServerLatencyProbeTest {
 
         assertNull(port)
         assertNull(tested.single { it.tag == "p9h1" }.dialerProxy)
-        assertEquals(ProbeResult.NoAnswer, results[1])
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.UNKNOWN), results[1])
         assertEquals(ProbeResult.NeedsConnection, results[9])
     }
 
@@ -64,7 +65,7 @@ class ServerLatencyProbeTest {
         val results = probe(byeDpiPort = 1080, tested) { """{"p9h1":0,"p9":0}""" }.measure(setOf(9))
 
         assertEquals(BYEDPI_PROXY_TAG, tested.single { it.tag == "p9h1" }.dialerProxy)
-        assertEquals(mapOf(9L to ProbeResult.NoAnswer), results)
+        assertEquals(mapOf(9L to ProbeResult.NoAnswer(ProbeFailure.UNKNOWN)), results)
     }
 
     @Test
@@ -160,7 +161,7 @@ class ServerLatencyProbeTest {
 
         val results = probe.measureEach(listOf(1L, 2L), runningOnly = true).toList().toMap()
 
-        assertEquals(mapOf(1L to ProbeResult.Answered(30), 2L to ProbeResult.NoAnswer), results)
+        assertEquals(mapOf(1L to ProbeResult.Answered(30), 2L to ProbeResult.NoAnswer(ProbeFailure.UNKNOWN)), results)
         assertEquals(setOf("p1", "p2"), tested.map { it.tag }.toSet())
     }
 

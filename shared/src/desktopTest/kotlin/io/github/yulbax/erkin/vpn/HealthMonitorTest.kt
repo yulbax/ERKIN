@@ -6,6 +6,7 @@ import io.github.yulbax.erkin.data.profile.ProfileOperationResult
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.EngineConfig
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import io.github.yulbax.erkin.vpn.core.VpnEngine
 import kotlinx.coroutines.CoroutineScope
@@ -46,10 +47,22 @@ class HealthMonitorTest {
     @Test
     fun theCoreSaysWhetherALoginWasRejected() {
         assertEquals(ProbeResult.Answered(80), ProbeResult.fromWire(80))
-        assertEquals(ProbeResult.NoAnswer, ProbeResult.fromWire(-1))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.UNKNOWN), ProbeResult.fromWire(-1))
         assertEquals(ProbeResult.LoginRejected, ProbeResult.fromWire(-2))
         assertEquals(ProbeResult.AccessDenied, ProbeResult.fromWire(-3))
-        assertEquals(ProbeResult.NoAnswer, ProbeResult.fromWire(0))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.UNKNOWN), ProbeResult.fromWire(0))
+    }
+
+    @Test
+    fun theCoreSaysWhereATestFailed() {
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT), ProbeResult.fromWire(-4))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.NO_ADDRESS), ProbeResult.fromWire(-5))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.REFUSED), ProbeResult.fromWire(-6))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.UNREACHABLE), ProbeResult.fromWire(-7))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.DROPPED), ProbeResult.fromWire(-8))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.HANDSHAKE), ProbeResult.fromWire(-9))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.SERVER_ERROR), ProbeResult.fromWire(-10))
+        assertEquals(ProbeResult.NoAnswer(ProbeFailure.UNKNOWN), ProbeResult.fromWire(-42))
     }
 
     @Test

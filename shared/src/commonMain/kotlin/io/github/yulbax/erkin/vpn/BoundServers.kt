@@ -4,6 +4,7 @@ import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 internal class BoundMisses {
     private val misses = HashMap<Long, Int>()
@@ -33,7 +34,7 @@ internal class BoundServers(
 
     suspend fun run() {
         while (true) {
-            val round = checks.check(bound, runningOnly = true) ?: bound.associateWith { ProbeResult.NoAnswer }
+            val round = checks.check(bound, runningOnly = true) ?: bound.associateWith { ProbeResult.NoAnswer(ProbeFailure.UNKNOWN) }
             val before = misses.unreachable
             misses.record(round)
             val down = misses.unreachable

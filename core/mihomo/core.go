@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -18,7 +19,9 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	mhttp "github.com/metacubex/http"
 	"github.com/metacubex/mihomo/adapter"
+	"github.com/metacubex/mihomo/component/ca"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
@@ -40,9 +43,19 @@ const (
 	delayFailed          = -1
 	delayLoginRejected   = -2
 	delayAccessDenied    = -3
+	delayTimedOut        = -4
+	delayNoAddress       = -5
+	delayRefused         = -6
+	delayUnreachable     = -7
+	delayDropped         = -8
+	delayHandshakeFailed = -9
+	delayServerError     = -10
+	plainAttempts        = 2
 	openVpnLoginRejected = "openvpn authentication failed"
 	invalidInterface     = "<invalid>"
 	logFileMode          = 0o644
+	retryPause           = 250 * time.Millisecond
+	repeatLimit          = 2 * time.Second
 )
 
 type Traffic struct {
@@ -172,7 +185,12 @@ func TestProxies(proxies string, url string, timeoutMs int32, ipv6 bool, running
 			defer group.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			delay := measure(proxy, url, timeoutMs)
+			delay, err := measure(proxy.Type(), timeoutMs, func(ctx context.Context) (uint16, error) {
+				return delayThrough(ctx, proxy, url)
+			})
+			if err != nil {
+				log.Warnln("[Test] %s: %v", name, err)
+			}
 			resultsAccess.Lock()
 			results[name] = delay
 			resultsAccess.Unlock()
@@ -472,23 +490,196 @@ func (c *idleConn) Read(b []byte) (int, error) {
 	return c.Conn.Read(b)
 }
 
-func measure(proxy C.Proxy, url string, timeoutMs int32) int32 {
+func measure(kind C.AdapterType, timeoutMs int32, probe func(context.Context) (uint16, error)) (int32, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
 	defer cancel()
-	delay, err := proxy.URLTest(ctx, url, nil)
-	return delayOf(delay, err)
+	var reported int32
+	var reportedErr error
+	for attempt := 1; ; attempt++ {
+		delay, err := probe(ctx)
+		result := delayOf(delay, err)
+		if result != delayTimedOut || reportedErr == nil {
+			reported, reportedErr = result, err
+		}
+		if !worthRetrying(kind, result, attempt) || nameMissing(err) {
+			return reported, reportedErr
+		}
+		select {
+		case <-ctx.Done():
+			return reported, reportedErr
+		case <-time.After(retryPause):
+		}
+	}
+}
+
+func worthRetrying(kind C.AdapterType, result int32, attempt int) bool {
+	switch {
+	case result > 0, result == delayLoginRejected, result == delayAccessDenied:
+		return false
+	case kind == C.WireGuard:
+		return true
+	}
+	return attempt < plainAttempts
+}
+
+func delayThrough(ctx context.Context, proxy C.Proxy, target string) (uint16, error) {
+	metadata, err := testMetadata(target)
+	if err != nil {
+		return 0, err
+	}
+	tlsConfig, err := ca.GetTLSConfig(ca.Option{})
+	if err != nil {
+		return 0, err
+	}
+	started := time.Now()
+	conn, err := proxy.DialContext(ctx, metadata)
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	client := mhttp.Client{
+		Transport: &mhttp.Transport{
+			DialContext:     func(context.Context, string, string) (net.Conn, error) { return conn, nil },
+			TLSClientConfig: tlsConfig,
+		},
+		CheckRedirect: func(*mhttp.Request, []*mhttp.Request) error { return mhttp.ErrUseLastResponse },
+	}
+	defer client.CloseIdleConnections()
+	if err := askHead(ctx, &client, target); err != nil {
+		return 0, err
+	}
+	first := time.Since(started)
+	againCtx, cancel := context.WithTimeout(ctx, repeatLimit)
+	defer cancel()
+	again := time.Now()
+	if askHead(againCtx, &client, target) == nil {
+		return millis(time.Since(again)), nil
+	}
+	return millis(first), nil
+}
+
+func testMetadata(target string) (*C.Metadata, error) {
+	parsed, err := url.Parse(target)
+	if err != nil {
+		return nil, err
+	}
+	port := parsed.Port()
+	if port == "" {
+		switch parsed.Scheme {
+		case "https":
+			port = "443"
+		case "http":
+			port = "80"
+		default:
+			return nil, fmt.Errorf("unsupported test url %s", target)
+		}
+	}
+	metadata := &C.Metadata{NetWork: C.TCP}
+	return metadata, metadata.SetRemoteAddress(net.JoinHostPort(parsed.Hostname(), port))
+}
+
+func askHead(ctx context.Context, client *mhttp.Client, target string) error {
+	request, err := mhttp.NewRequestWithContext(ctx, mhttp.MethodHead, target, nil)
+	if err != nil {
+		return err
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	return response.Body.Close()
+}
+
+func millis(spent time.Duration) uint16 {
+	return uint16(max(1, min(spent.Milliseconds(), math.MaxUint16)))
 }
 
 func delayOf(delay uint16, err error) int32 {
 	switch {
-	case err != nil && strings.Contains(err.Error(), openVpnLoginRejected):
+	case err == nil && delay > 0:
+		return int32(delay)
+	case err == nil:
+		return delayFailed
+	case strings.Contains(err.Error(), openVpnLoginRejected):
 		return delayLoginRejected
 	case errors.Is(err, syscall.EPERM):
 		return delayAccessDenied
-	case err != nil || delay == 0:
-		return delayFailed
+	case lookupFailed(err):
+		return delayNoAddress
+	case timedOut(err):
+		return delayTimedOut
+	case refused(err):
+		return delayRefused
+	case unreachable(err):
+		return delayUnreachable
+	case dropped(err):
+		return delayDropped
+	case handshakeFailed(err):
+		return delayHandshakeFailed
+	case serverFailed(err):
+		return delayServerError
 	}
-	return int32(delay)
+	return delayFailed
+}
+
+func nameMissing(err error) bool {
+	var dnsError *net.DNSError
+	return (errors.As(err, &dnsError) && dnsError.IsNotFound) || errors.Is(err, resolver.ErrIPNotFound)
+}
+
+func lookupFailed(err error) bool {
+	var dnsError *net.DNSError
+	return errors.As(err, &dnsError) ||
+		errors.Is(err, resolver.ErrIPNotFound) ||
+		errors.Is(err, resolver.ErrIPVersion) ||
+		errors.Is(err, resolver.ErrIPv6Disabled) ||
+		mentions(err, "all DNS requests failed", resolver.ErrIPNotFound.Error())
+}
+
+func timedOut(err error) bool {
+	var netError net.Error
+	return errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, os.ErrDeadlineExceeded) ||
+		(errors.As(err, &netError) && netError.Timeout()) ||
+		mentions(err, context.DeadlineExceeded.Error(), context.Canceled.Error(), "i/o timeout")
+}
+
+func refused(err error) bool {
+	return errors.Is(err, syscall.ECONNREFUSED) || mentions(err, syscall.ECONNREFUSED.Error())
+}
+
+func unreachable(err error) bool {
+	return errors.Is(err, syscall.ENETUNREACH) ||
+		errors.Is(err, syscall.EHOSTUNREACH) ||
+		mentions(err, syscall.ENETUNREACH.Error(), syscall.EHOSTUNREACH.Error())
+}
+
+func dropped(err error) bool {
+	return errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.EPIPE) ||
+		strings.HasSuffix(err.Error(), io.EOF.Error()) ||
+		mentions(err, syscall.ECONNRESET.Error(), syscall.EPIPE.Error(), "ws closed")
+}
+
+func serverFailed(err error) bool {
+	return mentions(err, "bad status", "unexpected status")
+}
+
+func handshakeFailed(err error) bool {
+	return mentions(err, "tls:", "x509:", "REALITY")
+}
+
+func mentions(err error, parts ...string) bool {
+	message := err.Error()
+	for _, part := range parts {
+		if strings.Contains(message, part) {
+			return true
+		}
+	}
+	return false
 }
 
 func writeLog(path string) {

@@ -104,6 +104,13 @@
     <string name="servers_empty">暂无服务器。请添加配置链接或订阅。</string>
     <string name="server_test_latency">测试延迟</string>
     <string name="server_ping_timeout">超时</string>
+    <string name="server_ping_error">错误</string>
+    <string name="server_ping_no_address">DNS 错误</string>
+    <string name="server_ping_refused">被拒绝</string>
+    <string name="server_ping_unreachable">不可达</string>
+    <string name="server_ping_dropped">连接中断</string>
+    <string name="server_ping_handshake">TLS 错误</string>
+    <string name="server_ping_server_error">服务器错误</string>
     <string name="server_ping_needs_connection">需要连接</string>
     <string name="ok">确定</string>
     <string name="dismiss">关闭</string>

@@ -184,7 +184,7 @@ class ProfileViewModel(
             } else {
                 null
             }
-            ids.filter { results[it] == ProbeResult.NoAnswer }.takeIf { it.isNotEmpty() }?.let(_unreachable::tryEmit)
+            ids.filter { results[it] is ProbeResult.NoAnswer }.takeIf { it.isNotEmpty() }?.let(_unreachable::tryEmit)
             order
         }
     }

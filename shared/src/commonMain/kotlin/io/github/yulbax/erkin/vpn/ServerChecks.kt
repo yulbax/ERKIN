@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
 
 class ServerChecks(
     private val probe: ServerLatencyProbe,
@@ -61,7 +62,7 @@ class ServerChecks(
             throw cancelled
         } catch (t: Throwable) {
             log.w(TAG, "latency test failed", t)
-            ProbeResult.NoAnswer
+            ProbeResult.NoAnswer(ProbeFailure.UNKNOWN)
         }
         id?.let { server -> results.update { it + (server to result) } }
         return result
@@ -104,7 +105,7 @@ class ServerChecks(
             log.w(TAG, "latency test failed", t)
             return null
         }
-        queue.filter { it !in measured }.forEach { record(it, ProbeResult.NoAnswer) }
+        queue.filter { it !in measured }.forEach { record(it, ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT)) }
         return measured
     }
 

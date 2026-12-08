@@ -5,6 +5,8 @@ import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.profile.ProfileOperationResult
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
+import io.github.yulbax.erkin.vpn.core.ProbeResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -21,6 +23,14 @@ class ServerChecksTest {
 
         assertNull(checks.check(listOf(1L, 2L)))
         assertEquals(emptyMap<Long, Any>(), results.results.value)
+    }
+
+    @Test
+    fun aServerTheCoreLeftOutOfItsAnswerShowsAsTimedOut() = runBlocking {
+        val results = ProbeResults()
+        val checks = ServerChecks(ServerLatencyProbe(Store) { _, _, _, _, _, _ -> "{}" }, results, SilentLog)
+
+        assertEquals(mapOf(1L to ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT)), checks.check(listOf(1L)))
     }
 
     @Test

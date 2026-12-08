@@ -104,6 +104,13 @@
     <string name="servers_empty">Hozircha serverlar yoʻq. Konfiguratsiya havolasi yoki obuna qoʻshing.</string>
     <string name="server_test_latency">Kechikishni tekshirish</string>
     <string name="server_ping_timeout">vaqt tugadi</string>
+    <string name="server_ping_error">xato</string>
+    <string name="server_ping_no_address">DNS xatosi</string>
+    <string name="server_ping_refused">rad etildi</string>
+    <string name="server_ping_unreachable">yetib boʻlmaydi</string>
+    <string name="server_ping_dropped">uzildi</string>
+    <string name="server_ping_handshake">TLS xatosi</string>
+    <string name="server_ping_server_error">server xatosi</string>
     <string name="server_ping_needs_connection">ulanish kerak</string>
     <string name="ok">OK</string>
     <string name="dismiss">Yopish</string>
