@@ -46,6 +46,7 @@ import io.github.yulbax.erkin.util.formatRate
 import io.github.yulbax.erkin.vpn.ConnectionStats
 import io.github.yulbax.erkin.vpn.HealthChannel
 import io.github.yulbax.erkin.vpn.VpnState
+import androidx.compose.ui.input.pointer.pointerInput
 
 @Composable
 internal fun ConnectionCard(
@@ -96,6 +97,7 @@ internal fun ConnectionCard(
             .shadow(CARD_SHADOW, shape)
             .clip(shape)
             .background(container)
+            .opaqueToTouch()
             .padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -211,3 +213,5 @@ private enum class CardTone {
         return ToneColors(channelTint(accent).compositeOver(scheme.surface), scheme.onSurface, accent, onAccent)
     }
 }
+
+private fun Modifier.opaqueToTouch(): Modifier = pointerInput(Unit) {}

@@ -86,9 +86,9 @@ internal fun ChannelStatusCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(top = topInset, bottom = bottomInset)
                 .heightIn(min = MIN_VISIBLE_HEIGHT)
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
