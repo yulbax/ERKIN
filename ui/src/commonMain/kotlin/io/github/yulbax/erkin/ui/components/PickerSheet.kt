@@ -41,6 +41,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Velocity
+import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.zIndex
 
 @Composable
 fun PickerSheet(
@@ -100,53 +118,111 @@ fun <P> PickerSheet(
         }
     }
     val nested = onBack != null
+    val header = remember(pageKey(page)) { CollapsingHeader() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        NavigationBackHandler(
-            state = rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled = nested,
-            onBackCompleted = { onBack?.invoke() }
-        )
-        Row(
-            modifier = Modifier.padding(start = if (nested) 12.dp else 24.dp, end = if (action != null) 12.dp else 24.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+        Column(Modifier.zIndex(-1f).nestedScroll(header)) {
+            NavigationBackHandler(
+                state = rememberNavigationEventState(NavigationEventInfo.None),
+                isBackEnabled = nested,
+                onBackCompleted = { onBack?.invoke() }
+            )
+            Row(
+                modifier = Modifier
+                    .zIndex(1f)
+                    .padding(start = if (nested) 12.dp else 24.dp, end = if (action != null) 12.dp else 24.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                    }
                 }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+                action?.invoke()
             }
-            action?.invoke()
+            extra?.let { CollapsingBox(header, it) }
+            AppSearchBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = searchPlaceholder,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            AnimatedContent(
+                targetState = page,
+                contentKey = pageKey,
+                transitionSpec = {
+                    val towards = if (nested) 1 else -1
+                    (slideInHorizontally { width -> towards * width } togetherWith slideOutHorizontally { width -> -towards * width })
+                        .using(SizeTransform(clip = true))
+                }
+            ) { shown -> content(shown, close) }
         }
-        extra?.invoke()
-        AppSearchBar(
-            query = query,
-            onQueryChange = onQueryChange,
-            placeholder = searchPlaceholder,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp)
-        )
-        Spacer(Modifier.height(8.dp))
-        AnimatedContent(
-            targetState = page,
-            contentKey = pageKey,
-            transitionSpec = {
-                val towards = if (nested) 1 else -1
-                (slideInHorizontally { width -> towards * width } togetherWith slideOutHorizontally { width -> -towards * width })
-                    .using(SizeTransform(clip = true))
+    }
+}
+
+@Composable
+private fun CollapsingBox(header: CollapsingHeader, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                header.height = placeable.height
+                val hidden = header.hidden.roundToInt()
+                layout(placeable.width, (placeable.height - hidden).coerceAtLeast(0)) { placeable.place(0, -hidden) }
             }
-        ) { shown -> content(shown, close) }
+    ) {
+        Box(
+            Modifier.graphicsLayer {
+                alpha = 1f - header.fraction
+                val radius = header.fraction * COLLAPSE_BLUR.toPx()
+                renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
+            }
+        ) { content() }
+    }
+}
+
+private val COLLAPSE_BLUR = 8.dp
+
+private class CollapsingHeader : NestedScrollConnection {
+    var height by mutableIntStateOf(0)
+    var hidden by mutableFloatStateOf(0f)
+    val fraction: Float get() = if (height == 0) 0f else hidden / height
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (available.y >= 0) return Offset.Zero
+        val next = (hidden - available.y).coerceAtMost(height.toFloat())
+        return Offset(0f, -(next - hidden)).also { hidden = next }
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (available.y <= 0) return Offset.Zero
+        val next = (hidden - available.y).coerceAtLeast(0f)
+        return Offset(0f, hidden - next).also { hidden = next }
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        if (hidden > 0f && hidden < height) {
+            val target = if (fraction > HALF) height.toFloat() else 0f
+            animate(hidden, target) { value, _ -> hidden = value }
+        }
+        return Velocity.Zero
+    }
+
+    private companion object {
+        const val HALF = 0.5f
     }
 }
 
