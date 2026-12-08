@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +21,6 @@ class BackupFormatHistoryTest {
         val settings = requireNotNull(read(2).settings)
         assertEquals(1500, settings.mtu)
         assertEquals("8.8.8.8", settings.dnsRemote)
-        assertTrue(settings.showSystemApps)
         assertEquals(Ipv6Mode.ENABLE, settings.networkOptions().ipv6Mode)
         assertEquals(SettingsEntity().tunStack, settings.tunStack)
     }
@@ -73,6 +73,15 @@ class BackupFormatHistoryTest {
         val backup = read(7)
         assertEquals(mapOf("org.telegram.messenger" to 4L), backup.appServers)
         assertEquals("My home", requireNotNull(backup.profiles).single { it.id == 4L }.subscriptionName)
+    }
+
+    @Test
+    fun anOlderBackupGetsTheSystemResolverForServerAddresses() {
+        val older = AppConfigBackup(version = 9, settings = SettingsEntity(dnsDirect = "8.8.8.8"))
+        val current = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity(dnsDirect = "8.8.8.8"))
+
+        assertEquals(ServiceDns(listOf("8.8.8.8"), system = true), older.adaptedTo(appsCanBypass = true).settings?.networkOptions()?.serviceDns)
+        assertEquals(ServiceDns(listOf("8.8.8.8"), system = false), current.adaptedTo(appsCanBypass = true).settings?.networkOptions()?.serviceDns)
     }
 
     private fun read(version: Int): AppConfigBackup {

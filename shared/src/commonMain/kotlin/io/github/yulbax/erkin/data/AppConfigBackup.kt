@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.data
 
 import io.github.yulbax.erkin.data.byedpi.SiteListBackup
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -27,14 +28,20 @@ data class AppConfigBackup(
         }
         return copy(
             apps = apps?.mapValues { (app, wire) -> channel(app, wire) },
-            settings = settings?.let { it.copy(newAppsConnectionType = channel(null, it.newAppsConnectionType)) }
+            settings = settings?.let {
+                it.copy(
+                    newAppsConnectionType = channel(null, it.newAppsConnectionType),
+                    dnsDirect = if (version < SYSTEM_RESOLVER_VERSION) ServiceDns.withSystem(it.dnsDirect) else it.dnsDirect
+                )
+            }
         )
     }
 
     companion object {
         const val MIN_SUPPORTED_VERSION = 1
-        const val CURRENT_VERSION = 9
+        const val CURRENT_VERSION = 10
         private const val BYPASS_VERSION = 9
+        private const val SYSTEM_RESOLVER_VERSION = 10
         const val MAX_IMPORT_BYTES = 5L * 1024 * 1024
         const val MAX_ENTRIES_PER_SECTION = 10_000
     }

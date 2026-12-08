@@ -33,6 +33,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val FALLBACK = "erkin-proxy-server-fallback"
+
 class MihomoConfigBuilderTest {
     private val vless = ProxyProtocol.VLESS.engineProxy(
         "p1",
@@ -436,33 +438,36 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
-    fun serverAddressesResolveThroughEveryServiceDnsAndTheSystemOneWhenAsked() {
+    fun serverAddressesResolveThroughTheServiceDnsAndFallBackToTheSystemOneWhenAsked() {
         val service = ServiceDns(listOf("1.1.1.1", "2606:4700:4700::1111", "tls://9.9.9.9"), system = false)
-        val plain = build(options = NetworkOptions(serviceDns = service)).getValue("dns").jsonObject
+        val plain = build(options = NetworkOptions(serviceDns = service))
         val expected = listOf("1.1.1.1", "[2606:4700:4700::1111]", "tls://9.9.9.9")
-        assertEquals(expected, plain.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(expected, plain.getValue("default-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(expected, plain.getValue("dns").jsonObject.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(expected, plain.getValue("dns").jsonObject.getValue("default-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertFalse(plain.containsKey(FALLBACK))
 
-        val withSystem = build(options = NetworkOptions(serviceDns = service.copy(system = true))).getValue("dns").jsonObject
-        assertEquals(listOf("system://") + expected, withSystem.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(expected, withSystem.getValue("default-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        val withSystem = build(options = NetworkOptions(serviceDns = service.copy(system = true)))
+        assertEquals(expected, withSystem.getValue("dns").jsonObject.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("system://"), withSystem.getValue(FALLBACK).jsonArray.map { it.jsonPrimitive.content })
 
         val privateDns = build(
             platform = MihomoPlatform.Android(SystemDns.Tls("dns.google")),
             options = NetworkOptions(serviceDns = service.copy(system = true))
-        ).getValue("dns").jsonObject
-        assertEquals("tls://dns.google", privateDns.getValue("proxy-server-nameserver").jsonArray.first().jsonPrimitive.content)
+        )
+        assertEquals(listOf("tls://dns.google"), privateDns.getValue(FALLBACK).jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test
     fun desktopWithoutAKnownSystemResolverFallsBackToTheServiceDns() {
         val service = ServiceDns(listOf("1.1.1.1", "8.8.8.8"), system = true)
-        val dns = build(
+        val config = build(
             platform = MihomoPlatform.Desktop(DesktopOs.LINUX, emptyList(), SystemDns.Unknown),
             options = NetworkOptions(serviceDns = service)
-        ).getValue("dns").jsonObject
+        )
+        val dns = config.getValue("dns").jsonObject
         assertEquals(listOf("1.1.1.1", "8.8.8.8"), dns.getValue("direct-nameserver").jsonArray.map { it.jsonPrimitive.content })
         assertEquals(listOf("1.1.1.1", "8.8.8.8"), dns.getValue("proxy-server-nameserver").jsonArray.map { it.jsonPrimitive.content })
+        assertFalse(config.containsKey(FALLBACK))
     }
 
     @Test

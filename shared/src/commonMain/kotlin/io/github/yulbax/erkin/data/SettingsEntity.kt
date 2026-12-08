@@ -19,7 +19,6 @@ import kotlinx.serialization.Transient
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @Transient @PrimaryKey val id: Int = 1,
-    val showSystemApps: Boolean = false,
     val byeDpiArgs: String = "",
     @Transient val tunStack: String = "gvisor",
     val mtu: Int = NetworkOptions.DEFAULT.mtu,

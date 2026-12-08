@@ -29,6 +29,7 @@ import io.github.yulbax.erkin.vpn.SiteListPreset
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -55,7 +56,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 38
+        const val VERSION = 39
 
         fun isNewerThanThisBuild(database: File): Boolean {
             if (!database.isFile) return false
@@ -343,11 +344,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val SYSTEM_RESOLVER_MIGRATION = object : Migration(38, 39) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE settings DROP COLUMN showSystemApps")
+                val stored = connection.prepare("SELECT id, dnsDirect FROM settings").use { row ->
+                    buildList { while (row.step()) add(row.getLong(0) to row.getText(1)) }
+                }
+                connection.prepare("UPDATE settings SET dnsDirect = ? WHERE id = ?").use { update ->
+                    stored.forEach { (id, dns) ->
+                        update.bindText(1, ServiceDns.withSystem(dns))
+                        update.bindLong(2, id)
+                        update.step()
+                        update.reset()
+                    }
+                }
+            }
+        }
+
         fun migrations(appsCanBypass: Boolean): Array<Migration> =
             MIGRATIONS + bypassMigration(appsCanBypass) + SERVER_GROUPS_MIGRATION + PENDING_APPS_MIGRATION +
                 HIDDEN_SERVERS_MIGRATION + SERVER_SORT_MIGRATION + HOME_CARD_MIGRATION + SEARCH_SNI_MIGRATION +
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
-                WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION
+                WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {

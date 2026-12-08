@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import io.github.yulbax.erkin.vpn.core.ServiceDns
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,6 +161,33 @@ class AppDatabaseUpgradeTest {
                 remembered
             )
         }
+    }
+
+    @Test
+    fun theUpgradeAddsTheSystemResolverToTheServiceDnsOfAnExistingInstall() = runBlocking {
+        seedSchema(38) { connection -> insertSettings(connection, 38, dnsDirect = "8.8.8.8\n1.1.1.1") }
+
+        open().useDatabase { database ->
+            val settings = requireNotNull(database.settingsDao().getSettings())
+            assertEquals(ServiceDns(listOf("8.8.8.8", "1.1.1.1"), system = true), settings.networkOptions().serviceDns)
+        }
+    }
+
+    private fun insertSettings(connection: SQLiteConnection, version: Int, dnsDirect: String) {
+        val settings = Json.parseToJsonElement(File("schemas/${AppDatabase::class.qualifiedName}/$version.json").readText())
+            .jsonObject.getValue("database").jsonObject.getValue("entities").jsonArray.map { it.jsonObject }
+            .first { it.getValue("tableName").jsonPrimitive.content == "settings" }
+        val fields = settings.getValue("fields").jsonArray.map { it.jsonObject }
+        val columns = fields.joinToString { "`${it.getValue("columnName").jsonPrimitive.content}`" }
+        val values = fields.joinToString { field ->
+            when {
+                field.getValue("columnName").jsonPrimitive.content == "id" -> "1"
+                field.getValue("columnName").jsonPrimitive.content == "dnsDirect" -> "'${dnsDirect.replace("\n", "' || char(10) || '")}'"
+                field.getValue("affinity").jsonPrimitive.content == "TEXT" -> "''"
+                else -> "0"
+            }
+        }
+        connection.execSQL("INSERT INTO `settings` ($columns) VALUES ($values)")
     }
 
     private fun open(): AppDatabase = AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = dbFile.absolutePath), appsCanBypass = true)

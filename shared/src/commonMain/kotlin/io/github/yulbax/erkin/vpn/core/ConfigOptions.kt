@@ -85,7 +85,7 @@ data class ServiceDns(val addresses: List<String>, val system: Boolean) {
     fun stored(): String = DnsList.encode(listOfNotNull(SYSTEM.takeIf { system }) + addresses)
 
     companion object {
-        val DEFAULT = ServiceDns(listOf("1.1.1.1"), system = false)
+        val DEFAULT = ServiceDns(listOf("1.1.1.1"), system = true)
         private const val SYSTEM = "system"
         private val SCHEMES = setOf("udp", "tcp", "tls", "https", "quic")
 
@@ -101,8 +101,11 @@ data class ServiceDns(val addresses: List<String>, val system: Boolean) {
 
         fun fromStored(stored: String): ServiceDns {
             val entries = DnsList.decode(stored)
+            if (entries.isEmpty()) return DEFAULT
             return ServiceDns(DnsList.restore(entries - SYSTEM, DEFAULT.addresses, ::normalizeAddress), SYSTEM in entries)
         }
+
+        fun withSystem(stored: String): String = fromStored(stored).copy(system = true).stored()
 
         fun isValidStored(stored: String): Boolean {
             val entries = DnsList.decode(stored)

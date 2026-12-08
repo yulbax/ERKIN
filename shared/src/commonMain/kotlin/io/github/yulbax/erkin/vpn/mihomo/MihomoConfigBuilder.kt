@@ -80,6 +80,7 @@ object MihomoConfigBuilder {
     private const val DESKTOP_TUN_INET4 = "172.19.0.1/30"
     private const val DESKTOP_TUN_INET6 = "fdfe:dcba:9876::1/126"
     private const val SYSTEM_NAMESERVER = "system://"
+    private const val PROXY_SERVER_FALLBACK = "erkin-proxy-server-fallback"
     private const val RULE_LIST_FORMAT = "mrs"
     private const val BALANCER_CHECK_INTERVAL_S = 60
     private val BLOCK_QUIC_RULE = "AND,((NETWORK,UDP),(DST-PORT,443)),$REJECT"
@@ -135,7 +136,7 @@ object MihomoConfigBuilder {
         }
         val serviceNameservers = options.serviceDns.nameservers()
         val directNameservers = systemNameserver?.let(::listOf) ?: serviceNameservers
-        val proxyServerNameservers = listOfNotNull(systemNameserver.takeIf { options.serviceDns.system }) + serviceNameservers
+        val proxyServerFallback = systemNameserver.takeIf { options.serviceDns.system }
         val remoteNameservers = options.dnsRemote.mapNotNull(RemoteDns::nameserver).ifEmpty { RemoteDns.DEFAULT.mapNotNull(RemoteDns::nameserver) }
 
         val config = buildJsonObject {
@@ -143,6 +144,7 @@ object MihomoConfigBuilder {
             put("log-level", "warning")
             put("ipv6", ipv6)
             put("find-process-mode", "always")
+            proxyServerFallback?.let { putJsonArray(PROXY_SERVER_FALLBACK) { add(it) } }
             put("unified-delay", true)
             if (desktop != null) {
                 putJsonObject("tun") {
@@ -165,7 +167,7 @@ object MihomoConfigBuilder {
                 put("fake-ip-range", FAKE_IP_RANGE)
                 putJsonArray("fake-ip-filter") { LOCAL_DOMAINS.forEach { add(it) } }
                 putJsonArray("default-nameserver") { serviceNameservers.forEach { add(it) } }
-                putJsonArray("proxy-server-nameserver") { proxyServerNameservers.forEach { add(it) } }
+                putJsonArray("proxy-server-nameserver") { serviceNameservers.forEach { add(it) } }
                 putJsonArray("nameserver") { remoteNameservers.forEach { remote -> add(mainTag?.let { "$remote#$it" } ?: remote) } }
                 putJsonArray("direct-nameserver") { directNameservers.forEach { add(it) } }
                 putJsonObject("nameserver-policy") {

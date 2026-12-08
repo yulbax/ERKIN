@@ -25,6 +25,14 @@ class DnsListTest {
     }
 
     @Test
+    fun turningOnTheSystemResolverKeepsTheStoredServers() {
+        assertEquals("system\n8.8.8.8\n1.1.1.1", ServiceDns.withSystem("8.8.8.8\n1.1.1.1"))
+        assertEquals("system\n9.9.9.9", ServiceDns.withSystem("system\n9.9.9.9"))
+        assertEquals(ServiceDns.DEFAULT.stored(), ServiceDns.withSystem("dns.google"))
+        assertTrue(ServiceDns.DEFAULT.system)
+    }
+
+    @Test
     fun listsSurviveStorageAndBrokenValuesFallBackToTheDefault() {
         val options = NetworkOptions(
             dnsRemote = listOf("1.1.1.1", "https://dns.google/dns-query"),
@@ -34,7 +42,8 @@ class DnsListTest {
         assertEquals(options, SettingsEntity().withNetworkOptions(options).networkOptions())
         val broken = SettingsEntity(dnsRemote = "", dnsDirect = "dns.google", byeDpiDnsAddress = "x").networkOptions()
         assertEquals(RemoteDns.DEFAULT, broken.dnsRemote)
-        assertEquals(ServiceDns.DEFAULT, broken.serviceDns)
+        assertEquals(ServiceDns(ServiceDns.DEFAULT.addresses, system = false), broken.serviceDns)
+        assertEquals(ServiceDns.DEFAULT, SettingsEntity(dnsDirect = "").networkOptions().serviceDns)
         assertEquals(ByeDpiDns.DEFAULT.addresses, broken.byeDpiDns.addresses)
     }
 

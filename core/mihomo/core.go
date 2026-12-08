@@ -92,7 +92,12 @@ func Apply(content string, keepTun bool, resolvedProxy string, resolverAddresses
 	if err != nil {
 		return err
 	}
+	fallbacks, err := serverNameFallbacks(content)
+	if err != nil {
+		return err
+	}
 	executor.ApplyConfig(parsed, true)
+	useServerNameFallback(fallbacks, parsed)
 	applied.Store(true)
 	if len(servers) > 0 {
 		resolveBeforeDial(resolvedProxy, servers, parsed.DNS, parsed.General.IPv6)
