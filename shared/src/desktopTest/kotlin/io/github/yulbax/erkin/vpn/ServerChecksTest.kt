@@ -73,9 +73,14 @@ class ServerChecksTest {
     fun stoppingATestKeepsWhatItMeasuredAndEndsItAtOnce() = runBlocking {
         val results = ProbeResults()
         val stuck = CompletableDeferred<Unit>()
+        val nextHeld = CompletableDeferred<Unit>()
+        val firstRunAsked = CompletableDeferred<Unit>()
         val checks = ServerChecks(ServerLatencyProbe(Store) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
-            if (tag == "p2") withContext(NonCancellable) { stuck.await() }
+            when {
+                tag == "p2" -> withContext(NonCancellable) { stuck.await() }
+                !firstRunAsked.complete(Unit) -> nextHeld.await()
+            }
             """{"$tag":40}"""
         }, results, SilentLog)
         val run = checks.run(listOf(1L, 2L))
@@ -89,6 +94,7 @@ class ServerChecksTest {
         assertEquals(TestProgress(setOf(1L), 1), checks.testing.value)
         stuck.complete(Unit)
         assertTrue(runCatching { run.await() }.exceptionOrNull() is CancellationException)
+        nextHeld.complete(Unit)
         assertEquals(mapOf(1L to ProbeResult.Answered(40)), next.await())
         assertEquals(TestProgress(), checks.testing.value)
         assertEquals(mapOf(1L to ProbeResult.Answered(40)), results.results.value)
