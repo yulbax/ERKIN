@@ -62,7 +62,7 @@ class VpnController(
             commandBus.commands.collect { command ->
                 when (command) {
                     Command.Start -> start(token = null, systemInitiated = false)
-                    Command.Stop -> stop(token = null, force = false)
+                    Command.Stop -> stop(token = null, force = false, end = SessionEnd.QUIT)
                     else -> requestWork(command)
                 }
             }

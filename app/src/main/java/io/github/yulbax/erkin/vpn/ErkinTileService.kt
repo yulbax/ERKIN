@@ -40,7 +40,7 @@ class ErkinTileService : TileService(), KoinComponent {
         super.onClick()
         when {
             states.state.value.isOn && alwaysOnVpn.active -> collapseInto(AlwaysOnVpn.settingsIntent())
-            states.state.value.isOn -> startService(Intent(this, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_STOP))
+            states.state.value.isOn -> startService(Intent(this, ErkinVpnService::class.java).setAction(ErkinVpnService.ACTION_QUIT))
             VpnService.prepare(this) != null -> collapseInto(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             else -> ErkinVpnService.start(this)
         }
