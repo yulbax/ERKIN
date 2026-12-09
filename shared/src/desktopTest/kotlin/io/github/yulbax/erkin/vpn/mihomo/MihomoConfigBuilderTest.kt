@@ -494,6 +494,20 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
+    fun aChainedServerNameIsResolvedThroughTheHopBeforeIt() {
+        val entry = vless.copy(tag = "p2")
+        val named = ProxyProtocol.OPENVPN.engineProxy("p9", """{"type":"openvpn","server":"Exit.Example","port":1194,"proto":"udp"}""").copy(dialerProxy = "p2")
+        val numbered = vless.copy(tag = "p7", descriptor = vless.descriptor.replace("a.example\",\"port", "203.0.113.7\",\"port"), dialerProxy = "p2")
+        val config = Json.parseToJsonElement(
+            MihomoConfigBuilder.build(engine(listOf(entry, named, numbered), "p9", listOf("org.dpi"), listOf("org.vpn")), PROBE)
+        ).jsonObject
+        val policy = config.getValue("dns").jsonObject.getValue("nameserver-policy").jsonObject
+        val remote = config.getValue("dns").jsonObject.getValue("nameserver").jsonArray.map { it.jsonPrimitive.content.substringBefore('#') }
+        assertEquals(remote.map { "$it#p2" }, policy.getValue("exit.example").jsonArray.map { it.jsonPrimitive.content })
+        assertFalse(policy.keys.any { "203.0.113.7" in it || "a.example" in it })
+    }
+
+    @Test
     fun desktopUsesTheSystemResolverWhenItIsSafe() {
         val config = build(platform = MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList(), SystemDns.Local))
         assertEquals("system://", config.getValue("dns").jsonObject.getValue("direct-nameserver").jsonArray.single().jsonPrimitive.content)

@@ -20,13 +20,16 @@ import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.vpn.core.RuleValues
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -140,6 +143,9 @@ object MihomoConfigBuilder {
         val directNameservers = systemNameserver?.let(::listOf) ?: serviceNameservers
         val proxyServerFallback = systemNameserver.takeIf { options.serviceDns.system }
         val remoteNameservers = options.dnsRemote.mapNotNull(RemoteDns::nameserver).ifEmpty { RemoteDns.DEFAULT.mapNotNull(RemoteDns::nameserver) }
+        val chainedServerNames = proxies.mapNotNull { proxy ->
+            proxy.dialerProxy?.let { via -> proxy.serverName()?.let { it to via } }
+        }.toMap()
 
         val config = buildJsonObject {
             put("mode", "rule")
@@ -173,6 +179,9 @@ object MihomoConfigBuilder {
                 putJsonArray("direct-nameserver") { directNameservers.forEach { add(it) } }
                 putJsonObject("nameserver-policy") {
                     putJsonArray(LOCAL_DOMAINS.joinToString(",")) { directNameservers.forEach { add(it) } }
+                    chainedServerNames.forEach { (name, via) ->
+                        putJsonArray(name) { remoteNameservers.forEach { add("$it#$via") } }
+                    }
                 }
             }
             if (options.sniff) {
@@ -324,6 +333,12 @@ object MihomoConfigBuilder {
             JsonArray.serializer(),
             JsonArray(proxies.mapNotNull { MihomoProxy.of(it, options.preferredFingerprint) } + listOfNotNull(byeDpiPort?.let(::byeDpiProxy)))
         )
+
+    private fun EngineProxy.serverName(): String? {
+        val descriptor = runCatching { Json.parseToJsonElement(descriptor) as? JsonObject }.getOrNull() ?: return null
+        val server = (descriptor["server"] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase()
+        return server?.takeIf { it.isNotEmpty() && !RuleValues.isIpAddress(it) }
+    }
 
     private fun byeDpiProxy(port: Int) = buildJsonObject {
         put("name", BYEDPI_PROXY)
