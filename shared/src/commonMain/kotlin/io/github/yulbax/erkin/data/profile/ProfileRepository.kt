@@ -271,6 +271,10 @@ class ProfileRepository(
         profileDao.reorder(ids)
     }
 
+    suspend fun reorderChains(ids: List<Long>) {
+        profileDao.reorderChains(ids)
+    }
+
     private suspend fun serverSort(): ServerSort = (database.settingsDao().getSettings() ?: SettingsEntity()).serverSort()
 
     private suspend fun keepsOwnOrder(): Boolean = serverSort() != ServerSort.MANUAL
@@ -313,7 +317,7 @@ class ProfileRepository(
         val title = name.trim().ifBlank { (hopNames + servers.getValue(chain.exitId).name).joinToString(" → ") }
         reshape {
             if (existing == null) {
-                val id = profileDao.append(
+                val id = profileDao.appendChain(
                     ProfileEntity(name = title, type = ProxyChain.TYPE, link = "", outboundJson = chain.encode())
                 )
                 pickSelection(preferredId = id)

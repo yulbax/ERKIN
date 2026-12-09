@@ -6,6 +6,8 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.profile.ProxyChain
+import io.github.yulbax.erkin.data.profile.chainsInOrder
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import java.io.File
@@ -180,6 +182,28 @@ class AppDatabaseUpgradeTest {
 
         open().useDatabase { database ->
             assertEquals(BalancerMode.BY_SITE, requireNotNull(database.settingsDao().getSettings()).balancerMode())
+        }
+    }
+
+    @Test
+    fun chainsKeepTheirOrderAfterTheUpgradeAndThenMoveOnTheirOwn() = runBlocking {
+        seedSchema(40) { connection ->
+            connection.execSQL(
+                "INSERT INTO `profiles` (id, name, type, link, outboundJson, selected, groupId, position, hidden) VALUES " +
+                    "(1, 'A', 'vless', 'vless://id@a.example:443', '{}', 1, NULL, 1, 0), " +
+                    "(2, 'Late', '${ProxyChain.TYPE}', '', '{}', 0, NULL, 4, 0), " +
+                    "(3, 'Early', '${ProxyChain.TYPE}', '', '{}', 0, NULL, 2, 0), " +
+                    "(4, 'B', 'vless', 'vless://id@b.example:443', '{}', 0, NULL, 3, 0)"
+            )
+        }
+
+        open().useDatabase { database ->
+            val profiles = database.profileDao()
+            assertEquals(listOf(3L, 2L), profiles.getAll().chainsInOrder().map { it.id })
+            val added = profiles.appendChain(ProfileEntity(name = "New", type = ProxyChain.TYPE))
+            profiles.reorderChains(listOf(added, 3L, 2L))
+            assertEquals(listOf(added, 3L, 2L), profiles.getAll().chainsInOrder().map { it.id })
+            assertEquals(listOf(1L, 3L, 4L, 2L, added), profiles.getAll().map { it.id })
         }
     }
 

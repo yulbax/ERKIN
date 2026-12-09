@@ -233,7 +233,7 @@ class ConfigBackupRepository(
                 skipped++
                 continue
             }
-            val id = profileDao.append(profile.copy(id = 0, outboundJson = remapped.encode(), selected = false))
+            val id = profileDao.appendChain(profile.copy(id = 0, outboundJson = remapped.encode(), selected = false))
             existingChains[remapped] = id
             newIds[profile.id] = id
             if (profile.selected) importedSelectedId = id

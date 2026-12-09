@@ -27,7 +27,8 @@ data class ProfileEntity(
     val selected: Boolean = false,
     val groupId: Long? = null,
     val position: Int = 0,
-    val hidden: Boolean = false
+    val hidden: Boolean = false,
+    val chainPosition: Int = 0
 ) {
     val protocol: ProxyProtocol? get() = ProxyProtocol.fromWire(type)
 }

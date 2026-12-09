@@ -49,6 +49,10 @@ class ChainsViewModel(
         }
     }
 
+    fun reorder(chains: List<Long>) {
+        viewModelScope.launch(Dispatchers.IO) { profileRepository.reorderChains(chains) }
+    }
+
     fun delete(chains: List<ProfileEntity>) {
         val targets = chains.filter { it.kind is ServerKind.Chain }
         if (targets.isEmpty()) return

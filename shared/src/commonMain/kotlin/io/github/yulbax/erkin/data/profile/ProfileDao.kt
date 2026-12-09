@@ -41,6 +41,21 @@ interface ProfileDao {
         return insertAll(profiles.mapIndexed { index, profile -> profile.copy(position = last + 1 + index) })
     }
 
+    @Query("SELECT COALESCE(MAX(chainPosition), 0) FROM profiles")
+    suspend fun lastChainPosition(): Int
+
+    @Transaction
+    suspend fun appendChain(profile: ProfileEntity): Long =
+        insert(profile.copy(position = lastPosition() + 1, chainPosition = lastChainPosition() + 1))
+
+    @Query("UPDATE profiles SET chainPosition = :position WHERE id = :id")
+    suspend fun updateChainPosition(id: Long, position: Int)
+
+    @Transaction
+    suspend fun reorderChains(ids: List<Long>) {
+        ids.forEachIndexed { index, id -> updateChainPosition(id, index + 1) }
+    }
+
     @Query("UPDATE profiles SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)
 

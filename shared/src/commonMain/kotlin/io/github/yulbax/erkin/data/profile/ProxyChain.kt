@@ -68,3 +68,6 @@ data class ProxyChain(val hops: List<ChainEntry>, val exitId: Long) {
         }
     }
 }
+
+fun List<ProfileEntity>.chainsInOrder(): List<ProfileEntity> =
+    filter { it.kind is ServerKind.Chain }.sortedWith(compareBy<ProfileEntity> { it.chainPosition }.thenBy { it.id })

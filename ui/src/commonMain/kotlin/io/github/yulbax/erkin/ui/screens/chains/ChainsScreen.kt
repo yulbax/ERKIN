@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerKind
 import io.github.yulbax.erkin.data.profile.kind
 import io.github.yulbax.erkin.ui.components.ChainIcon
 import io.github.yulbax.erkin.ui.components.SourceIcon
@@ -47,13 +46,23 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import io.github.yulbax.erkin.data.profile.chainsInOrder
 
 @Composable
 fun Chains(viewModel: ChainsViewModel = koinViewModel()) {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val choices by viewModel.serverChoices.collectAsStateWithLifecycle()
     val hintSeen by viewModel.hintSeen.collectAsStateWithLifecycle()
-    val chains = profiles.filter { it.kind is ServerKind.Chain }
+    val chains = profiles.chainsInOrder()
     var editing by remember { mutableStateOf<ProfileEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<List<ProfileEntity>?>(null) }
@@ -64,8 +73,19 @@ fun Chains(viewModel: ChainsViewModel = koinViewModel()) {
     val showMessage = rememberShowMessage()
     val invalid = stringResource(Res.string.chain_invalid)
 
+    var order by remember { mutableStateOf(chains) }
+    LaunchedEffect(chains) { order = chains }
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromIndex = order.indexOfFirst { it.id == from.key }
+        val toIndex = order.indexOfFirst { it.id == to.key }
+        if (fromIndex >= 0 && toIndex >= 0) {
+            order = order.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp), modifier = Modifier.fillMaxSize()) {
             if (!hintSeen) {
                 item(key = HINT_KEY) {
                     HintBanner(
@@ -75,17 +95,43 @@ fun Chains(viewModel: ChainsViewModel = koinViewModel()) {
                     )
                 }
             }
-            itemsIndexed(chains, key = { _, chain -> chain.id }) { index, chain ->
-                val isChecked = chain.id in checked
-                GroupListItem(index = index, count = chains.size, checked = isChecked) {
-                    ChainRow(
-                        chain = chain,
-                        label = chainLabel(chain, profiles).orEmpty(),
-                        selecting = selecting,
+            itemsIndexed(order, key = { _, chain -> chain.id }) { index, chain ->
+                ReorderableItem(reorderState, key = chain.id) { dragging ->
+                    val elevation by animateDpAsState(if (dragging) 6.dp else 0.dp)
+                    val isChecked = chain.id in checked
+                    GroupListItem(
+                        index = if (dragging) 0 else index,
+                        count = if (dragging) 1 else order.size,
                         checked = isChecked,
-                        onClick = { if (selecting) toggle(chain) else editing = chain },
-                        onLongClick = { toggle(chain) }
-                    )
+                        shadowElevation = elevation
+                    ) {
+                        ChainRow(
+                            chain = chain,
+                            label = chainLabel(chain, profiles).orEmpty(),
+                            selecting = selecting,
+                            checked = isChecked,
+                            onClick = { if (selecting) toggle(chain) else editing = chain },
+                            onLongClick = { toggle(chain) },
+                            handle = if (selecting && order.size > 1) {
+                                {
+                                    IconButton(
+                                        onClick = {},
+                                        modifier = Modifier.draggableHandle(
+                                            onDragStopped = { viewModel.reorder(order.map { it.id }) }
+                                        )
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DragHandle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -157,17 +203,23 @@ private fun ChainRow(
     selecting: Boolean,
     checked: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    handle: (@Composable () -> Unit)?
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = if (handle != null) 4.dp else 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SourceIcon(ChainIcon, contentDescription = null, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
+        if (handle != null) {
+            handle()
+            Spacer(Modifier.width(4.dp))
+        } else {
+            SourceIcon(ChainIcon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = serverName(chain.name),
