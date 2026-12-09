@@ -58,6 +58,7 @@ import io.github.yulbax.erkin.ui.components.UpdatePrompt
 import io.github.yulbax.erkin.ui.platform.LocalMessages
 import io.github.yulbax.erkin.ui.platform.drawerSwipeToOpen
 import io.github.yulbax.erkin.ui.screens.apps.AppsSelectionBar
+import io.github.yulbax.erkin.ui.theme.readableOn
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
@@ -266,7 +267,7 @@ private fun UpdateButton(version: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = colors.onPrimary),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = readableOn(colors.onSurface, colors.surface, listOf(colors.primary, colors.tertiary))),
         contentPadding = PaddingValues(horizontal = 12.dp),
         modifier = Modifier
             .padding(end = 12.dp)

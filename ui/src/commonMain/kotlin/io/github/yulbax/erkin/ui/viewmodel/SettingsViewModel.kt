@@ -34,6 +34,7 @@ import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
 import io.github.yulbax.erkin.data.profile.Hwid
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.HomeCardPosition
+import io.github.yulbax.erkin.data.Palette
 import io.github.yulbax.erkin.data.ThemeMode
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.BalancerMode
@@ -68,6 +69,7 @@ class SettingsViewModel(
     fun setHomeCardPosition(value: HomeCardPosition) = update { it.copy(homeCardPosition = value.wire) }
 
     fun setThemeMode(value: ThemeMode) = update { it.copy(themeMode = value.wire) }
+    fun setPalette(value: Palette) = update { it.copy(palette = value.wire) }
     fun setNewAppsConnectionType(value: ConnectionType) {
         viewModelScope.launch {
             settingsRepository.changeNewAppsChannel(value, installedApps.installedApps.value, platformNewAppsConnectionType)
@@ -143,6 +145,7 @@ data class SettingsUiState(
     val serverSort: ServerSort = ServerSort.DEFAULT,
     val homeCardPosition: HomeCardPosition = HomeCardPosition.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
+    val palette: Palette = Palette.DEFAULT,
     val newAppsConnectionType: ConnectionType = ConnectionType.DIRECT,
     val network: NetworkOptions = NetworkOptions.DEFAULT
 )
@@ -154,6 +157,7 @@ private fun SettingsEntity.toUiState() = SettingsUiState(
     serverSort = serverSort(),
     homeCardPosition = homeCardPosition(),
     themeMode = themeMode(),
+    palette = palette(),
     newAppsConnectionType = newAppsConnectionType(platformNewAppsConnectionType),
     network = networkOptions()
 )

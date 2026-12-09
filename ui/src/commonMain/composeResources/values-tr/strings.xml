@@ -478,4 +478,7 @@
     <string name="hwid_copy">Kopyala</string>
     <string name="hwid_generate">Oluştur</string>
     <string name="hwid_copied">HWID kopyalandı</string>
+    <string name="palette">Palet</string>
+    <string name="palette_system">Sistem</string>
+    <string name="palette_neon_sunset">Neon gün batımı</string>
 </resources>

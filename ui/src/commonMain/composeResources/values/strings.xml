@@ -502,4 +502,7 @@
     <string name="hwid_copy">Copy</string>
     <string name="hwid_generate">Generate</string>
     <string name="hwid_copied">HWID copied</string>
+    <string name="palette">Palette</string>
+    <string name="palette_system">System</string>
+    <string name="palette_neon_sunset">Neon sunset</string>
 </resources>

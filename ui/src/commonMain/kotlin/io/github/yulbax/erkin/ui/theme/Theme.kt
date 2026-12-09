@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.yulbax.erkin.data.Palette
 import io.github.yulbax.erkin.ui.platform.platformColorScheme
 
 private val DarkColorScheme = darkColorScheme(
@@ -28,15 +29,15 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 @Composable
 fun ERKINTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    palette: Palette = Palette.DEFAULT,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = platformColorScheme(darkTheme)?.takeIf { dynamicColor }
-        ?: if (darkTheme) DarkColorScheme else LightColorScheme
+    val ready = palette.variant(darkTheme)
+    val scheme = ready?.scheme ?: platformColorScheme(darkTheme) ?: if (darkTheme) DarkColorScheme else LightColorScheme
 
-    CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+    CompositionLocalProvider(LocalDarkTheme provides darkTheme, LocalConnectedPaints provides ready?.connected) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = scheme,
             typography = erkinTypography(),
             content = content
         )

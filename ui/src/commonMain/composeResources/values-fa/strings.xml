@@ -478,4 +478,7 @@
     <string name="hwid_copy">کپی</string>
     <string name="hwid_generate">ساختن</string>
     <string name="hwid_copied">HWID کپی شد</string>
+    <string name="palette">پالت</string>
+    <string name="palette_system">سیستم</string>
+    <string name="palette_neon_sunset">غروب نئونی</string>
 </resources>

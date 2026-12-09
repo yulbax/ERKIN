@@ -33,6 +33,7 @@ import io.github.yulbax.erkin.ui.platform.ProvideAppLocale
 import io.github.yulbax.erkin.ui.screens.MainScreen
 import io.github.yulbax.erkin.ui.theme.ERKINTheme
 import io.github.yulbax.erkin.ui.theme.rememberDarkTheme
+import io.github.yulbax.erkin.ui.theme.rememberPalette
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.VpnController
@@ -137,7 +138,7 @@ fun main() {
             }
             val dark = rememberDarkTheme()
             if (dark != null) ProvideAppLocale {
-                ERKINTheme(darkTheme = dark) {
+                ERKINTheme(darkTheme = dark, palette = rememberPalette()) {
                     WindowFrame {
                         MainScreen(
                             topBarFrame = { bar -> WindowDraggableArea { bar() } },

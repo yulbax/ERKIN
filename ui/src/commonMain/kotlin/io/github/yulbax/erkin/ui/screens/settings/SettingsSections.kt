@@ -59,12 +59,14 @@ import io.github.yulbax.erkin.data.profile.ServerSort
 import org.jetbrains.compose.resources.StringResource
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import io.github.yulbax.erkin.data.HomeCardPosition
+import io.github.yulbax.erkin.data.Palette
 import io.github.yulbax.erkin.data.ThemeMode
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 @Composable
 internal fun InterfaceSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
     val themes = ThemeMode.entries.associateWith { stringResource(it.label) }
+    val palettes = Palette.entries.associateWith { it.label() }
     val positions = HomeCardPosition.entries.associateWith { stringResource(it.label) }
     val sorts = ServerSort.entries.associateWith { stringResource(it.label) }
     GroupCard(
@@ -77,6 +79,15 @@ internal fun InterfaceSection(ui: SettingsUiState, viewModel: SettingsViewModel)
                     selected = ui.themeMode,
                     optionLabel = themes::getValue,
                     onSelect = viewModel::setThemeMode
+                )
+            },
+            {
+                DropdownSetting(
+                    label = stringResource(Res.string.palette),
+                    options = Palette.entries,
+                    selected = ui.palette,
+                    optionLabel = palettes::getValue,
+                    onSelect = viewModel::setPalette
                 )
             },
             {
@@ -107,6 +118,18 @@ private val ThemeMode.label: StringResource
         ThemeMode.LIGHT -> Res.string.theme_light
         ThemeMode.DARK -> Res.string.theme_dark
     }
+
+@Composable
+private fun Palette.label(): String = when (this) {
+    Palette.SYSTEM -> stringResource(Res.string.palette_system)
+    Palette.CATPPUCCIN -> "Catppuccin"
+    Palette.TOKYO_NIGHT -> "Tokyo Night"
+    Palette.NORD -> "Nord"
+    Palette.GRUVBOX -> "Gruvbox"
+    Palette.ROSE_PINE -> "Rosé Pine"
+    Palette.DRACULA -> "Dracula"
+    Palette.NEON_SUNSET -> stringResource(Res.string.palette_neon_sunset)
+}
 
 private val HomeCardPosition.label: StringResource
     get() = when (this) {

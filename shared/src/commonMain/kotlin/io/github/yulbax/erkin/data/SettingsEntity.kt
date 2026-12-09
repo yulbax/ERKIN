@@ -43,8 +43,11 @@ data class SettingsEntity(
     val byeDpiSearchSni: String = "",
     val themeMode: String = ThemeMode.DEFAULT.wire,
     val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH,
-    val balancerMode: String = BalancerMode.DEFAULT.wire
+    val balancerMode: String = BalancerMode.DEFAULT.wire,
+    val palette: String = Palette.DEFAULT.wire
 ) {
+    fun palette(): Palette = Palette.fromWire(palette) ?: Palette.DEFAULT
+
     fun balancerMode(): BalancerMode = BalancerMode.fromWire(balancerMode) ?: BalancerMode.DEFAULT
 
     fun missesBeforeSwitch(): Int = missesToSwitch.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)
@@ -95,6 +98,23 @@ enum class HomeCardPosition(val wire: String) {
         val DEFAULT = TOP
 
         fun fromWire(wire: String): HomeCardPosition? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+enum class Palette(val wire: String) {
+    SYSTEM("system"),
+    CATPPUCCIN("catppuccin"),
+    TOKYO_NIGHT("tokyo-night"),
+    NORD("nord"),
+    GRUVBOX("gruvbox"),
+    ROSE_PINE("rose-pine"),
+    DRACULA("dracula"),
+    NEON_SUNSET("neon-sunset");
+
+    companion object {
+        val DEFAULT = SYSTEM
+
+        fun fromWire(wire: String): Palette? = entries.firstOrNull { it.wire == wire }
     }
 }
 

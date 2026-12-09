@@ -496,4 +496,7 @@
     <string name="hwid_copy">Копировать</string>
     <string name="hwid_generate">Сгенерировать</string>
     <string name="hwid_copied">HWID скопирован</string>
+    <string name="palette">Палитра</string>
+    <string name="palette_system">Системная</string>
+    <string name="palette_neon_sunset">Неоновый закат</string>
 </resources>

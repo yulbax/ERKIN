@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.ui
 
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
+import io.github.yulbax.erkin.data.Palette
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.rulelist.InstalledSet
@@ -263,6 +264,17 @@ class DesktopRenderTest {
     }
 
     @Test
+    fun rendersEveryPalette() {
+        get<VpnStateRepository>().update(VpnState.Connected(80))
+        val updates = foundUpdates()
+        Palette.entries.forEach { palette ->
+            render("palette-${palette.wire}-dark", width = 420, height = 860, dark = true, palette = palette) { MainScreen(updates = updates) }
+            render("palette-${palette.wire}-light", width = 420, height = 860, palette = palette) { MainScreen(updates = updates) }
+        }
+        render("palette-catppuccin-settings-dark", width = 420, height = 860, dark = true, palette = Palette.CATPPUCCIN) { Settings() }
+    }
+
+    @Test
     fun rendersConnectionsOfTheSession() {
         get<VpnStateRepository>().update(VpnState.Connected(80))
         runBlocking { get<RoutingRuleRepository>().add(RuleMatch.DOMAIN_SUFFIX, "googlevideo.com", RuleTarget.BYEDPI, app = "chrome.exe") }
@@ -421,13 +433,7 @@ class DesktopRenderTest {
 
     @Test
     fun rendersUpdatePrompt() {
-        val release = AppRelease(
-            version = AppVersion.parse("1.4.0")!!,
-            pageUrl = "https://github.com/yulbax/ERKIN/releases/tag/v1.4.0",
-            assets = listOf(ReleaseAsset("ERKIN-1.4.0-windows-x86_64.msi", "https://example.com", 1, null)),
-            notes = "## ERKIN 1.4.0\n\n### Improvements\n- Faster **server test**\n- Smaller download"
-        )
-        val updates = UpdateViewModel(UpdateChecker(FakeVersionInfo, NoUpdatePlatform) { listOf(release) }, UpdateDownloader(), NoUpdatePlatform)
+        val updates = foundUpdates()
         render("main-update", width = 420, height = 860) { MainScreen(updates = updates) }
         render("update", width = 420, height = 600) {
             LaunchedEffect(updates) {
@@ -438,11 +444,22 @@ class DesktopRenderTest {
         }
     }
 
+    private fun foundUpdates(): UpdateViewModel {
+        val release = AppRelease(
+            version = AppVersion.parse("1.4.0")!!,
+            pageUrl = "https://github.com/yulbax/ERKIN/releases/tag/v1.4.0",
+            assets = listOf(ReleaseAsset("ERKIN-1.4.0-windows-x86_64.msi", "https://example.com", 1, null)),
+            notes = "## ERKIN 1.4.0\n\n### Improvements\n- Faster **server test**\n- Smaller download"
+        )
+        return UpdateViewModel(UpdateChecker(FakeVersionInfo, NoUpdatePlatform) { listOf(release) }, UpdateDownloader(), NoUpdatePlatform)
+    }
+
     private fun render(
         name: String,
         width: Int,
         height: Int,
         dark: Boolean = false,
+        palette: Palette = Palette.DEFAULT,
         target: File = File(outputDir, "$name.png"),
         content: @Composable () -> Unit
     ) = runBlocking {
@@ -453,7 +470,7 @@ class DesktopRenderTest {
                     LocalLifecycleOwner provides owner,
                     LocalViewModelStoreOwner provides owner
                 ) {
-                    ERKINTheme(darkTheme = dark) { content() }
+                    ERKINTheme(darkTheme = dark, palette = palette) { content() }
                 }
             }
             try {

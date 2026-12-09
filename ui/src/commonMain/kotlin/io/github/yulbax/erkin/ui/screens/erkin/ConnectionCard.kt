@@ -4,12 +4,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,12 +30,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.components.text
 import io.github.yulbax.erkin.ui.res.*
+import io.github.yulbax.erkin.ui.theme.LocalConnectedPaints
 import io.github.yulbax.erkin.ui.theme.LocalDarkTheme
+import io.github.yulbax.erkin.ui.theme.Paint
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.screens.apps.channelColor
 import io.github.yulbax.erkin.ui.screens.apps.channelTint
@@ -66,10 +69,10 @@ internal fun ConnectionCard(
         else -> CardTone.OFF
     }
     val colors = tone.colors()
-    val container by animateColorAsState(colors.container, tween(500), label = "container")
-    val content by animateColorAsState(colors.content, tween(500), label = "content")
-    val button by animateColorAsState(colors.button, tween(500), label = "button")
-    val onButton by animateColorAsState(colors.onButton, tween(500), label = "onButton")
+    val card = animatePaint(colors.card, "card")
+    val content by animateColorAsState(colors.card.content, tween(500), label = "content")
+    val button = animatePaint(colors.button, "button")
+    val onButton by animateColorAsState(colors.button.content, tween(500), label = "onButton")
 
     val title = when (state) {
         VpnState.Disconnected -> stringResource(Res.string.vpn_disconnected)
@@ -96,7 +99,7 @@ internal fun ConnectionCard(
             .fillMaxWidth()
             .shadow(CARD_SHADOW, shape)
             .clip(shape)
-            .background(container)
+            .background(card)
             .opaqueToTouch()
             .padding(horizontal = 24.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center
@@ -138,7 +141,7 @@ internal fun ConnectionCard(
                 busy = busy,
                 raised = tone == CardTone.OFF,
                 enabled = enabled,
-                color = button,
+                fill = button,
                 iconColor = onButton,
                 onToggle = onToggle
             )
@@ -151,35 +154,33 @@ private fun PowerToggle(
     busy: Boolean,
     raised: Boolean,
     enabled: Boolean,
-    color: Color,
+    fill: Brush,
     iconColor: Color,
     onToggle: () -> Unit
 ) {
-    Surface(
-        onClick = onToggle,
-        enabled = enabled,
-        shape = CircleShape,
-        color = color,
-        shadowElevation = if (raised) 4.dp else 0.dp,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(64.dp)
             .alpha(if (enabled) 1f else 0.5f)
+            .shadow(if (raised) 4.dp else 0.dp, CircleShape)
+            .clip(CircleShape)
+            .background(fill)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onToggle)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            if (busy) {
-                CircularProgressIndicator(
-                    color = iconColor,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(26.dp)
-                )
-            } else {
-                Icon(
-                    Icons.Default.PowerSettingsNew,
-                    contentDescription = stringResource(Res.string.toggle_connection_cd),
-                    tint = iconColor,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
+        if (busy) {
+            CircularProgressIndicator(
+                color = iconColor,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(26.dp)
+            )
+        } else {
+            Icon(
+                Icons.Default.PowerSettingsNew,
+                contentDescription = stringResource(Res.string.toggle_connection_cd),
+                tint = iconColor,
+                modifier = Modifier.size(30.dp)
+            )
         }
     }
 }
@@ -187,7 +188,14 @@ private fun PowerToggle(
 internal val CONNECTION_CARD_CORNER = 28.dp
 private val CARD_SHADOW = 6.dp
 
-private class ToneColors(val container: Color, val content: Color, val button: Color, val onButton: Color)
+private class ToneColors(val card: Paint, val button: Paint)
+
+@Composable
+private fun animatePaint(paint: Paint, label: String): Brush {
+    val start by animateColorAsState(paint.start, tween(500), label = "${label}Start")
+    val end by animateColorAsState(paint.end, tween(500), label = "${label}End")
+    return Brush.linearGradient(listOf(start, end))
+}
 
 private enum class CardTone {
     OFF,
@@ -200,17 +208,15 @@ private enum class CardTone {
         val scheme = MaterialTheme.colorScheme
         val accent = when (this) {
             OFF -> return ToneColors(
-                if (LocalDarkTheme.current) scheme.surfaceContainerHigh else scheme.surfaceContainerHighest,
-                scheme.onSurfaceVariant,
-                Color.White,
-                Color(0xFF1C1B1F)
+                Paint.solid(if (LocalDarkTheme.current) scheme.surfaceContainerHigh else scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
+                Paint.solid(Color.White, Color(0xFF1C1B1F))
             )
             BUSY -> warningColor()
-            ON -> channelColor(ConnectionType.VPN)
+            ON -> LocalConnectedPaints.current?.let { return ToneColors(it.card, it.power) } ?: channelColor(ConnectionType.VPN)
             ERROR -> channelColor(ConnectionType.BLOCK)
         }
         val onAccent = if (LocalDarkTheme.current) Color(0xFF1C1B1F) else Color.White
-        return ToneColors(channelTint(accent).compositeOver(scheme.surface), scheme.onSurface, accent, onAccent)
+        return ToneColors(Paint.solid(channelTint(accent).compositeOver(scheme.surface), scheme.onSurface), Paint.solid(accent, onAccent))
     }
 }
 

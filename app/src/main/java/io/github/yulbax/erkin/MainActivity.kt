@@ -17,6 +17,7 @@ import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.ui.screens.MainScreen
 import io.github.yulbax.erkin.ui.theme.ERKINTheme
 import io.github.yulbax.erkin.ui.theme.rememberDarkTheme
+import io.github.yulbax.erkin.ui.theme.rememberPalette
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServer
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
@@ -42,7 +43,7 @@ class MainActivity : AppCompatActivity() {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            ERKINTheme(darkTheme = dark) {
+            ERKINTheme(darkTheme = dark, palette = rememberPalette()) {
                 MainScreen()
             }
         }

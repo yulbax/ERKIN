@@ -125,6 +125,7 @@ object BackupCodec {
             ServerSort.fromWire(settings.serverSort) != null &&
             HomeCardPosition.fromWire(settings.homeCardPosition) != null &&
             ThemeMode.fromWire(settings.themeMode) != null &&
+            Palette.fromWire(settings.palette) != null &&
             BalancerMode.fromWire(settings.balancerMode) != null &&
             settings.byeDpiSearchSni.length <= MAX_DNS_LENGTH &&
             (settings.preferredFingerprint.isBlank() ||

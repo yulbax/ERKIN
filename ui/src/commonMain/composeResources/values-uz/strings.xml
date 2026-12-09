@@ -478,4 +478,7 @@
     <string name="hwid_copy">Nusxalash</string>
     <string name="hwid_generate">Yaratish</string>
     <string name="hwid_copied">HWID nusxalandi</string>
+    <string name="palette">Palitra</string>
+    <string name="palette_system">Tizim</string>
+    <string name="palette_neon_sunset">Neon shafaq</string>
 </resources>
