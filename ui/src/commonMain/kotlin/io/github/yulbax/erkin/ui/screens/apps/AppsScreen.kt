@@ -237,7 +237,7 @@ private fun ChannelFilter(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (sizes.getValue(AppScope.SYSTEM) > 0) {
-            ScopeChip(scope, sizes, selected = selected == null, onSelectScope)
+            ScopeChip(scope, sizes, selected = selected == null, onSelectScope, onReturn = { onSelect(null) })
         } else {
             FilterChip(
                 selected = selected == null,
@@ -272,12 +272,18 @@ private fun ChannelFilter(
 }
 
 @Composable
-private fun ScopeChip(scope: AppScope, sizes: Map<AppScope, Int>, selected: Boolean, onSelectScope: (AppScope) -> Unit) {
+private fun ScopeChip(
+    scope: AppScope,
+    sizes: Map<AppScope, Int>,
+    selected: Boolean,
+    onSelectScope: (AppScope) -> Unit,
+    onReturn: () -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         FilterChip(
             selected = selected,
-            onClick = { expanded = true },
+            onClick = { if (selected) expanded = true else onReturn() },
             label = { Text("${scope.label()} ${sizes.getValue(scope)}") },
             leadingIcon = { Icon(scope.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) }
