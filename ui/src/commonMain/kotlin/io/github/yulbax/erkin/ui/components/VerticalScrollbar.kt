@@ -75,6 +75,7 @@ fun VerticalScrollbar(
         },
         scrollBy = { state.dispatchRawDelta(it) },
         modifier = modifier,
+        grabbableWhenHidden = sections.isNotEmpty(),
         label = sections.sectionAt(metrics.anchorIndex)?.label,
         onRelease = {
             val anchor = state.scrollMetrics()?.anchorIndex
@@ -115,6 +116,7 @@ private fun Scrollbar(
     scrollTo: suspend (Float) -> Unit,
     scrollBy: (Float) -> Unit,
     modifier: Modifier,
+    grabbableWhenHidden: Boolean = false,
     label: String? = null,
     onRelease: suspend () -> Unit = {}
 ) {
@@ -160,32 +162,21 @@ private fun Scrollbar(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(TOUCH_WIDTH)
-                .pointerInput(Unit) {
-                    detectTapGestures { position ->
-                        val target = ((position.y - currentThumb / 2) / currentTravel).coerceIn(0f, 1f) * currentMaxScroll
+                .then(if (visible || grabbableWhenHidden) Modifier.scrollbarInput(
+                    onTap = { y ->
+                        val target = ((y - currentThumb / 2) / currentTravel).coerceIn(0f, 1f) * currentMaxScroll
                         scope.launch {
                             currentScrollTo(target)
                             currentOnRelease()
                         }
-                    }
-                }
-                .pointerInput(Unit) {
-                    try {
-                        detectVerticalDragGestures(
-                            onDragStart = { dragging = true },
-                            onDragEnd = {
-                                dragging = false
-                                scope.launch { currentOnRelease() }
-                            },
-                            onDragCancel = { dragging = false }
-                        ) { change, dragAmount ->
-                            change.consume()
-                            currentScrollBy(dragAmount * currentMaxScroll / currentTravel)
-                        }
-                    } finally {
+                    },
+                    onDragStart = { dragging = true },
+                    onDragEnd = { released ->
                         dragging = false
-                    }
-                }
+                        if (released) scope.launch { currentOnRelease() }
+                    },
+                    onDrag = { delta -> currentScrollBy(delta * currentMaxScroll / currentTravel) }
+                ) else Modifier)
         ) {
             Box(
                 modifier = Modifier
@@ -226,3 +217,25 @@ private val MIN_THUMB = 32.dp
 private val EDGE_PADDING = 4.dp
 private val BUBBLE_SIZE = 56.dp
 private val BUBBLE_GAP = 8.dp
+
+private fun Modifier.scrollbarInput(
+    onTap: (Float) -> Unit,
+    onDragStart: () -> Unit,
+    onDragEnd: (released: Boolean) -> Unit,
+    onDrag: (Float) -> Unit
+): Modifier = pointerInput(Unit) {
+    detectTapGestures { position -> onTap(position.y) }
+}.pointerInput(Unit) {
+    try {
+        detectVerticalDragGestures(
+            onDragStart = { onDragStart() },
+            onDragEnd = { onDragEnd(true) },
+            onDragCancel = { onDragEnd(false) }
+        ) { change, dragAmount ->
+            change.consume()
+            onDrag(dragAmount)
+        }
+    } finally {
+        onDragEnd(false)
+    }
+}

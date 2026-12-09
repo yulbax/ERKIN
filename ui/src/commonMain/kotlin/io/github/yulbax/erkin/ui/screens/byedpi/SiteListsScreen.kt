@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.byedpi.SiteList
 import io.github.yulbax.erkin.data.byedpi.SiteListDraft
 import io.github.yulbax.erkin.data.byedpi.canDisable
+import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.res.*
@@ -57,11 +56,9 @@ private sealed interface SiteListDialog {
 fun SiteLists(viewModel: SiteListsViewModel = koinViewModel()) {
     val lists by viewModel.lists.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<SiteListDialog?>(null) }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+    ScrollableColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(

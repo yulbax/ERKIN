@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.ui.screens.docs
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,9 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -32,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import io.github.yulbax.erkin.ui.components.GroupCard
+import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.SourceIcon
 import io.github.yulbax.erkin.ui.res.Res
 import io.github.yulbax.erkin.ui.res.docs_language
@@ -44,7 +42,7 @@ fun Docs(onOpen: (DocArticle) -> Unit) {
     val titles by produceState(emptyMap<DocArticle, String>(), language) {
         value = DocArticle.entries.associateWith { DocLibrary.load(it, language).title }
     }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    ScrollableColumn(modifier = Modifier.fillMaxSize(), contentModifier = Modifier.padding(16.dp)) {
         GroupCard(
             items = DocArticle.entries.map { article ->
                 { ArticleRow(article, titles[article].orEmpty()) { onOpen(article) } }
@@ -72,8 +70,9 @@ fun DocPage(article: DocArticle) {
     val doc by produceState<Doc?>(null, article, language) { value = DocLibrary.load(article, language) }
     val current = doc ?: return
     val typography = MaterialTheme.typography
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+    ScrollableColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(current.title, style = typography.headlineSmall)

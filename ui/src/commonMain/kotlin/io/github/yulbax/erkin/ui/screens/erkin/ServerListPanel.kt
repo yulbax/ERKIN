@@ -41,6 +41,7 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.screens.chains.chainLabel
 import org.jetbrains.compose.resources.stringResource
 import io.github.yulbax.erkin.ui.components.LabeledFrame
+import io.github.yulbax.erkin.ui.components.LabeledFrameDefaults
 import androidx.compose.material.icons.filled.Hub
 import io.github.yulbax.erkin.ui.components.IconSource
 import io.github.yulbax.erkin.vpn.core.ProbeResult
@@ -82,7 +83,8 @@ internal fun ServerListPanel(c: ErkinScreenContent, modifier: Modifier) {
             emptyText = if (c.filtering) stringResource(Res.string.servers_search_empty) else null,
             sidePadding = 6.dp,
             topPadding = 6.dp,
-            keepBarRoom = true
+            keepBarRoom = true,
+            scrollbarInset = LabeledFrameDefaults.Corner
         ) {
             val notifying = c.snackbarHostState.currentSnackbarData != null
             ServerToolbar(

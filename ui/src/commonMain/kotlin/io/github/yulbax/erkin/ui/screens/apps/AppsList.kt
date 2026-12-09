@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -40,10 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.components.AppIcon
-import io.github.yulbax.erkin.ui.components.VerticalScrollbar
+import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import io.github.yulbax.erkin.ui.platform.HoverHint
 import io.github.yulbax.erkin.ui.platform.revealInFolder
-import io.github.yulbax.erkin.ui.platform.scrollbarAlwaysVisible
 import io.github.yulbax.erkin.ui.res.Res
 import io.github.yulbax.erkin.ui.res.apps_inherited_from
 import io.github.yulbax.erkin.ui.viewmodel.AppInfo
@@ -63,42 +60,33 @@ internal fun AppsList(
     onStartSelecting: (String) -> Unit
 ) {
     val listState = rememberLazyListState()
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(end = if (scrollbarAlwaysVisible) 8.dp else 0.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(
-                count = apps.size,
-                key = { apps[it].packageName },
-                contentType = { "app_row" }
-            ) { index ->
-                val app = apps[index]
-                AppRow(
-                    app = app,
-                    mode = mode.rowMode(app.packageName),
-                    choices = choices,
-                    onConnectionTypeChange = { type -> onConnectionTypeChange(app, type) },
-                    onChooseServer = { onChooseServer(app) },
-                    onToggle = { onToggle(app.packageName) },
-                    onStartSelecting = { onStartSelecting(app.packageName) }
+    ScrollableLazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        sections = remember(apps) { appSections(apps) }
+    ) {
+        items(
+            count = apps.size,
+            key = { apps[it].packageName },
+            contentType = { "app_row" }
+        ) { index ->
+            val app = apps[index]
+            AppRow(
+                app = app,
+                mode = mode.rowMode(app.packageName),
+                choices = choices,
+                onConnectionTypeChange = { type -> onConnectionTypeChange(app, type) },
+                onChooseServer = { onChooseServer(app) },
+                onToggle = { onToggle(app.packageName) },
+                onStartSelecting = { onStartSelecting(app.packageName) }
+            )
+            if (index < apps.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
-                if (index < apps.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
             }
         }
-        VerticalScrollbar(
-            state = listState,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(vertical = 8.dp),
-            sections = remember(apps) { appSections(apps) }
-        )
     }
 }
 

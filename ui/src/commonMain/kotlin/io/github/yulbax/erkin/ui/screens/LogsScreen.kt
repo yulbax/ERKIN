@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.ui.components.EmptyState
-import io.github.yulbax.erkin.ui.components.VerticalScrollbar
+import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.util.DiagnosticsSource
@@ -115,7 +114,7 @@ fun Logs() {
                     EmptyState(stringResource(Res.string.logs_empty), Modifier.align(Alignment.Center))
                 }
                 SelectionContainer {
-                    LazyColumn(
+                    ScrollableLazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 24.dp),
                         modifier = Modifier.fillMaxSize()
@@ -130,12 +129,6 @@ fun Logs() {
                         }
                     }
                 }
-                VerticalScrollbar(
-                    state = listState,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(vertical = 12.dp)
-                )
             }
         }
     }

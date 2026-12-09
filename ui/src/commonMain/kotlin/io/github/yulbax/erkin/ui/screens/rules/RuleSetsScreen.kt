@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -99,7 +99,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
     val library = states.entries.map { (url, state) -> Triple(url, ruleSetName(url, state), state) }
         .sortedBy { it.second.lowercase() }
 
-    LazyColumn(
+    ScrollableLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)

@@ -68,6 +68,7 @@ import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import io.github.yulbax.erkin.data.profile.canJoinGroup
 import io.github.yulbax.erkin.data.profile.SubscriptionRefusal
 import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.RenameDialog
 import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.screens.chains.ChainDialog
@@ -90,8 +91,6 @@ import io.github.yulbax.erkin.vpn.VpnState
 import org.koin.compose.viewmodel.koinViewModel
 import kotlinx.coroutines.Deferred
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -350,7 +349,7 @@ fun ErkinScreen(
                     Column {
                         Text(stringResource(message, profiles.size))
                         Spacer(Modifier.height(12.dp))
-                        Column(modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                        ScrollableColumn(modifier = Modifier.heightIn(max = 240.dp)) {
                             profiles.forEach { profile ->
                                 Text(
                                     text = "• ${names.of(profile.name)}",
@@ -513,11 +512,10 @@ private fun ErkinScreenLandscape(c: ErkinScreenContent) {
             .windowInsetsPadding(KEYBOARD_INSETS)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Column(
+        ScrollableColumn(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
+                .fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             ConnectionSection(c)

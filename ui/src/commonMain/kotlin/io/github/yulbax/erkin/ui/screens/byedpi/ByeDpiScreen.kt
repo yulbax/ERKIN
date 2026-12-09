@@ -22,9 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -80,6 +78,7 @@ import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.components.EmptyAction
 import io.github.yulbax.erkin.ui.components.EmptyState
 import io.github.yulbax.erkin.ui.components.RenameDialog
+import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.SelectionBar
 import io.github.yulbax.erkin.ui.components.SwitchRow
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
@@ -118,11 +117,9 @@ fun ByeDpi(viewModel: ByeDpiViewModel = koinViewModel()) {
     val idle = run == null
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        ScrollableColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentModifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (ui.cards.isNotEmpty()) {
@@ -463,8 +460,9 @@ private fun StrategyEditor(initial: String, onDismiss: () -> Unit, onSave: (Stri
 @Composable
 private fun DetailsSheet(card: StrategyCard, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = expandedSheetState()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        ScrollableColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentModifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (card.name.isNotBlank()) Text(card.name, style = MaterialTheme.typography.titleMedium)
@@ -539,8 +537,9 @@ private fun SearchSheet(
     val run = ui.run
     val searching = run?.kind == StrategyRunKind.Search
     ModalBottomSheet(onDismissRequest = { onDismiss(sni) }, sheetState = expandedSheetState()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        ScrollableColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentModifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(stringResource(Res.string.byedpi_search), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))

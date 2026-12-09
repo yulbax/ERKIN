@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -104,7 +104,7 @@ fun Connections(onOpenApp: (String) -> Unit, viewModel: ConnectionsViewModel = k
     when {
         !running -> Placeholder(stringResource(Res.string.connections_off))
         apps.isEmpty() -> Placeholder(stringResource(Res.string.connections_empty))
-        else -> LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        else -> ScrollableLazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 TrafficSummary(
                     traffic = apps.map { it.activity.traffic }.fold(emptyMap()) { total, part ->
@@ -145,7 +145,7 @@ fun AppConnections(
     val knownApps by rulesViewModel.apps.collectAsStateWithLifecycle()
     val ruleIndex by viewModel.ruleIndex.collectAsStateWithLifecycle()
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+    ScrollableLazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { AppHeader(app, servers) }
         item {
             TrafficSummary(

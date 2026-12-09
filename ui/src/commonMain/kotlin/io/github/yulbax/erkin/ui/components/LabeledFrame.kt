@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -45,12 +46,12 @@ fun LabeledFrame(label: String, modifier: Modifier = Modifier, content: @Composa
                             color = outline,
                             topLeft = Offset(stroke / 2, stroke / 2),
                             size = Size(size.width - stroke, size.height - stroke),
-                            cornerRadius = CornerRadius(CORNER.toPx()),
+                            cornerRadius = CornerRadius(LabeledFrameDefaults.Corner.toPx()),
                             style = Stroke(stroke)
                         )
                     }
                 }
-                .clip(RoundedCornerShape(CORNER))
+                .clip(RoundedCornerShape(LabeledFrameDefaults.Corner))
         ) {
             Box(Modifier.fillMaxSize().padding(top = half).clipToBounds(), content = content)
         }
@@ -67,7 +68,10 @@ fun LabeledFrame(label: String, modifier: Modifier = Modifier, content: @Composa
     }
 }
 
-private val CORNER = 24.dp
+object LabeledFrameDefaults {
+    val Corner: Dp = 24.dp
+}
+
 private val STROKE = 1.dp
 private val LABEL_START = 18.dp
 private val LABEL_GAP = 6.dp

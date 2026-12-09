@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
+import io.github.yulbax.erkin.ui.components.ScrollbarDefaults
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -146,6 +147,7 @@ internal fun FolderList(
     sidePadding: Dp = 0.dp,
     topPadding: Dp = 0.dp,
     keepBarRoom: Boolean = false,
+    scrollbarInset: Dp = ScrollbarDefaults.Inset,
     lead: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {}
 ) {
@@ -162,7 +164,7 @@ internal fun FolderList(
     fun checkOf(ids: List<Long>) = RowCheck(selection.active, selection.stateOf(ids)) { selection.toggleAll(ids) }
 
     Box(modifier = modifier) {
-        LazyColumn(
+        ScrollableLazyColumn(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(
@@ -171,7 +173,8 @@ internal fun FolderList(
                 top = topPadding,
                 bottom = if (keepBarRoom || selection.active) BAR_ROOM else LIST_END
             ),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            scrollbarInset = scrollbarInset
         ) {
             lead?.let { content -> item(key = LEAD_KEY) { content() } }
             items(order, key = { it.key }) { node ->

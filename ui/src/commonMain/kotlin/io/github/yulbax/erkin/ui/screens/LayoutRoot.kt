@@ -1,10 +1,7 @@
 package io.github.yulbax.erkin.ui.screens
 
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.components.AppSearchBar
+import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.SourceIcon
 import io.github.yulbax.erkin.ui.components.UpdatePrompt
 import io.github.yulbax.erkin.ui.platform.LocalMessages
@@ -133,10 +131,8 @@ fun MainScreen(
             }
             ModalDrawerSheet {
                 BoxWithConstraints {
-                    Column(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .heightIn(min = maxHeight)
+                    ScrollableColumn(
+                        contentModifier = Modifier.heightIn(min = maxHeight)
                     ) {
                         Spacer(Modifier.height(12.dp))
                         primaryNavPages.forEach { screen ->
