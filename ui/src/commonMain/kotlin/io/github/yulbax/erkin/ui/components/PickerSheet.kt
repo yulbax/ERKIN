@@ -46,12 +46,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.roundToInt
@@ -174,6 +176,7 @@ fun <P> PickerSheet(
 
 @Composable
 private fun CollapsingBox(header: CollapsingHeader, content: @Composable () -> Unit) {
+    val collapsed by remember(header) { derivedStateOf { header.hidden > 0f } }
     Box(
         Modifier
             .layout { measurable, constraints ->
@@ -189,7 +192,10 @@ private fun CollapsingBox(header: CollapsingHeader, content: @Composable () -> U
                 val radius = header.fraction * COLLAPSE_BLUR.toPx()
                 renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
             }
-        ) { content() }
+        ) {
+            content()
+            if (collapsed) Box(Modifier.matchParentSize().pointerInput(Unit) {})
+        }
     }
 }
 
