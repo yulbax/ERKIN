@@ -127,7 +127,6 @@ fun ByeDpi(viewModel: ByeDpiViewModel = koinViewModel()) {
         ) {
             if (ui.cards.isNotEmpty()) {
                 GroupCard(
-                    title = stringResource(Res.string.byedpi_strategies_title),
                     items = ui.cards.map { card ->
                         {
                             StrategyRow(

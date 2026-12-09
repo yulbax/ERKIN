@@ -160,7 +160,6 @@
         <item quantity="one">%1$d site</item>
         <item quantity="other">%1$d sites</item>
     </plurals>
-    <string name="byedpi_strategies_title">Strategies</string>
     <string name="byedpi_empty">No strategies yet</string>
     <string name="byedpi_test_all">Test all</string>
     <string name="byedpi_search">Find strategy</string>

@@ -157,7 +157,6 @@
         <item quantity="one">%1$d ta sayt</item>
         <item quantity="other">%1$d ta sayt</item>
     </plurals>
-    <string name="byedpi_strategies_title">Strategiyalar</string>
     <string name="byedpi_empty">Hozircha strategiyalar yoʻq</string>
     <string name="byedpi_test_all">Hammasini tekshirish</string>
     <string name="byedpi_search">Strategiya tanlash</string>

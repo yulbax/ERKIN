@@ -157,7 +157,6 @@
         <item quantity="one">%1$d سایت</item>
         <item quantity="other">%1$d سایت</item>
     </plurals>
-    <string name="byedpi_strategies_title">استراتژی‌ها</string>
     <string name="byedpi_empty">هنوز استراتژی‌ای نیست</string>
     <string name="byedpi_test_all">تست همه</string>
     <string name="byedpi_search">یافتن استراتژی</string>

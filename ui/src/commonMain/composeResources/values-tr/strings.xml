@@ -157,7 +157,6 @@
         <item quantity="one">%1$d site</item>
         <item quantity="other">%1$d site</item>
     </plurals>
-    <string name="byedpi_strategies_title">Stratejiler</string>
     <string name="byedpi_empty">Henüz strateji yok</string>
     <string name="byedpi_test_all">Tümünü test et</string>
     <string name="byedpi_search">Strateji bul</string>

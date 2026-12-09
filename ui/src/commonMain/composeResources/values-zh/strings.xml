@@ -156,7 +156,6 @@
     <plurals name="byedpi_site_count">
         <item quantity="other">%1$d 个网站</item>
     </plurals>
-    <string name="byedpi_strategies_title">策略</string>
     <string name="byedpi_empty">暂无策略</string>
     <string name="byedpi_test_all">全部测试</string>
     <string name="byedpi_search">寻找策略</string>

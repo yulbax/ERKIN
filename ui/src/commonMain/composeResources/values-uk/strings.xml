@@ -159,7 +159,6 @@
         <item quantity="many">%1$d сайтів</item>
         <item quantity="other">%1$d сайту</item>
     </plurals>
-    <string name="byedpi_strategies_title">Стратегії</string>
     <string name="byedpi_empty">Стратегій поки немає</string>
     <string name="byedpi_test_all">Перевірити всі</string>
     <string name="byedpi_search">Підбір</string>
