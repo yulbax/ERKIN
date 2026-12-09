@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.data
 
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
+import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.ServerGroupEntity
 import io.github.yulbax.erkin.data.profile.ServerKind
@@ -20,7 +21,8 @@ data class BackupSelection(
     val settings: Boolean,
     val apps: Boolean,
     val profiles: Boolean,
-    val rules: Boolean
+    val rules: Boolean,
+    val hwid: Boolean = false
 )
 
 data class ImportResult(
@@ -42,6 +44,7 @@ class ConfigBackupRepository(
     private val database: AppDatabase,
     private val profileRepository: ProfileRepository,
     private val siteLists: ByeDpiSiteLists,
+    private val deviceIdentity: DeviceIdentitySource,
     private val appsCanBypass: Boolean
 ) {
 
@@ -76,7 +79,8 @@ class ConfigBackupRepository(
                     database.routingRuleDao().getAll().map { rule -> if (selection.profiles) rule else rule.copy(serverId = null) }
                 } else {
                     null
-                }
+                },
+                hwid = if (selection.hwid) deviceIdentity.current.hwid else null
             )
         }
         BackupCodec.encode(backup)
@@ -97,6 +101,7 @@ class ConfigBackupRepository(
             if (!BackupCodec.isValid(backup)) return@withContext ImportResult(error = "Invalid backup")
             try {
                 database.transaction { applyInTransaction(backup.adaptedTo(appsCanBypass), selection) }
+                    .also { backup.hwid?.takeIf { selection.hwid }?.let(deviceIdentity::replace) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

@@ -467,4 +467,14 @@
     <string name="login_wrong">نام کاربری یا رمز عبور اشتباه است.</string>
     <string name="server_ping_login_rejected">خطای ورود</string>
     <string name="server_ping_access_denied">دسترسی رد شد</string>
+    <string name="device_title">دستگاه</string>
+    <string name="hwid">HWID دستگاه</string>
+    <string name="hwid_system_summary">%1$s · سیستم</string>
+    <string name="hwid_custom_summary">%1$s · سفارشی</string>
+    <string name="hwid_hint">در سرآیند x-hwid برای ارائه‌دهندگان اشتراک فرستاده می‌شود. پنل‌هایی که محدودیت دستگاه دارند HWID تازه را دستگاه تازه می‌شمارند. اگر خانه خالی بماند، HWID خود دستگاه فرستاده می‌شود.</string>
+    <string name="hwid_invalid">۱۰ تا ۶۴ نویسه: حروف، ارقام، - و =</string>
+    <string name="hwid_reset">بازنشانی</string>
+    <string name="hwid_copy">کپی</string>
+    <string name="hwid_generate">ساختن</string>
+    <string name="hwid_copied">HWID کپی شد</string>
 </resources>

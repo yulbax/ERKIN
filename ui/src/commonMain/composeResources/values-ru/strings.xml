@@ -485,4 +485,14 @@
     <string name="login_wrong">Неправильный логин или пароль.</string>
     <string name="server_ping_login_rejected">ошибка входа</string>
     <string name="server_ping_access_denied">доступ запрещён</string>
+    <string name="device_title">Устройство</string>
+    <string name="hwid">HWID устройства</string>
+    <string name="hwid_system_summary">%1$s · системный</string>
+    <string name="hwid_custom_summary">%1$s · свой</string>
+    <string name="hwid_hint">Передаётся провайдерам подписок в заголовке x-hwid. Панели с лимитом устройств считают новый HWID новым устройством. Пустое поле — родной HWID устройства.</string>
+    <string name="hwid_invalid">10–64 символа: буквы, цифры, - и =</string>
+    <string name="hwid_reset">Сбросить</string>
+    <string name="hwid_copy">Копировать</string>
+    <string name="hwid_generate">Сгенерировать</string>
+    <string name="hwid_copied">HWID скопирован</string>
 </resources>

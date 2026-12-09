@@ -26,6 +26,7 @@ import io.github.yulbax.erkin.util.VersionInfo
 import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
+import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
 import io.github.yulbax.erkin.data.profile.HttpSubscriptionProfileSource
 import io.github.yulbax.erkin.vpn.DownloadRoute
 import io.github.yulbax.erkin.vpn.ProbeResults
@@ -156,12 +157,16 @@ class AppModule {
     fun configBackupRepository(
         database: AppDatabase,
         profileRepository: ProfileRepository,
-        siteLists: ByeDpiSiteLists
-    ): ConfigBackupRepository = ConfigBackupRepository(database, profileRepository, siteLists, appsCanBypass)
+        siteLists: ByeDpiSiteLists,
+        deviceIdentity: DeviceIdentitySource
+    ): ConfigBackupRepository = ConfigBackupRepository(database, profileRepository, siteLists, deviceIdentity, appsCanBypass)
 
     @Single
-    fun subscriptionProfileSource(context: Context, route: DownloadRoute): SubscriptionProfileSource =
-        HttpSubscriptionProfileSource(route, AndroidDeviceIdentity.of(context))
+    fun deviceIdentitySource(context: Context): DeviceIdentitySource = AndroidDeviceIdentity.source(context)
+
+    @Single
+    fun subscriptionProfileSource(route: DownloadRoute, device: DeviceIdentitySource): SubscriptionProfileSource =
+        HttpSubscriptionProfileSource(route, device::current)
 
     @Single
     fun vpnStateRepository(): VpnStateRepository = VpnStateRepository()

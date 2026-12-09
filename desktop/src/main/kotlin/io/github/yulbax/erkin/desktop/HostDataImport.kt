@@ -8,6 +8,7 @@ object HostDataImport {
         AppDatabase.FILE_NAME,
         AppDatabase.FILE_NAME + "-wal",
         DesktopDeviceIdentity.FILE_NAME,
+        DesktopDeviceIdentity.OVERRIDE_FILE_NAME,
         DesktopPaths.LANGUAGE_FILE
     )
 

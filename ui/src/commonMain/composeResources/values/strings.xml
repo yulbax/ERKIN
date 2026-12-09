@@ -491,4 +491,14 @@
     <string name="login_wrong">Wrong login or password.</string>
     <string name="server_ping_login_rejected">login failed</string>
     <string name="server_ping_access_denied">access denied</string>
+    <string name="device_title">Device</string>
+    <string name="hwid">Device HWID</string>
+    <string name="hwid_system_summary">%1$s · system</string>
+    <string name="hwid_custom_summary">%1$s · custom</string>
+    <string name="hwid_hint">Sent to subscription providers as x-hwid. Panels with a device limit count a new HWID as a new device. Leave the field empty to send this device’s own HWID.</string>
+    <string name="hwid_invalid">10–64 characters: letters, digits, - and =</string>
+    <string name="hwid_reset">Reset</string>
+    <string name="hwid_copy">Copy</string>
+    <string name="hwid_generate">Generate</string>
+    <string name="hwid_copied">HWID copied</string>
 </resources>

@@ -13,6 +13,7 @@ import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.vpn.core.TestNetwork
 import io.github.yulbax.erkin.vpn.core.TestNetworkSource
+import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
 import io.github.yulbax.erkin.data.profile.HttpSubscriptionProfileSource
 import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
 import io.github.yulbax.erkin.data.profile.ProfileRepository
@@ -74,9 +75,10 @@ val desktopModule = module {
         )
     }
     single { DownloadRoute() }
-    single<SubscriptionProfileSource> { HttpSubscriptionProfileSource(get(), DesktopDeviceIdentity.load(get<DesktopSystem>().deviceOsName)) }
+    single { DesktopDeviceIdentity.source(get<DesktopSystem>().deviceOsName) }
+    single<SubscriptionProfileSource> { HttpSubscriptionProfileSource(get(), get<DeviceIdentitySource>()::current) }
     single { ProfileRepository(get(), get(), get(), get()) }
-    single { ConfigBackupRepository(get(), get(), get(), appsCanBypass) }
+    single { ConfigBackupRepository(get(), get(), get(), get(), appsCanBypass) }
     single { RoutingRuleRepository(get()) }
     single { DueSubscriptionRefresher(get(), get()) }
     single<VpnSessionStore> { RoomVpnSessionStore(get(), get(), get(), get<DesktopSystem>().newAppsChannel) }

@@ -15,6 +15,7 @@ data class AppConfigBackup(
     val rules: List<RoutingRuleEntity>? = null,
     val appServers: Map<String, Long>? = null,
     val siteLists: List<SiteListBackup>? = null,
+    val hwid: String? = null,
     @Transient val directAppsTunneled: Boolean = false
 ) {
     fun adaptedTo(appsCanBypass: Boolean): AppConfigBackup {

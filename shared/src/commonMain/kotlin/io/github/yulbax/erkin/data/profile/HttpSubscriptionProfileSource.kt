@@ -13,7 +13,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class HttpSubscriptionProfileSource(
     private val route: DownloadRoute = DownloadRoute(),
-    private val device: DeviceIdentity? = null
+    private val device: () -> DeviceIdentity? = { null }
 ) : SubscriptionProfileSource {
     override suspend fun fetch(url: String): FetchedSubscription {
         val body = runInterruptible(Dispatchers.IO) { download(url, MAX_REDIRECTS) }
@@ -39,7 +39,7 @@ class HttpSubscriptionProfileSource(
             connection.readTimeout = TIMEOUT.inWholeMilliseconds.toInt()
             connection.instanceFollowRedirects = false
             connection.setRequestProperty(SubscriptionHeaders.USER_AGENT, SubscriptionHeaders.CLIENT)
-            device?.headers?.forEach(connection::setRequestProperty)
+            device()?.headers?.forEach(connection::setRequestProperty)
             try {
                 val code = connection.responseCode
                 SubscriptionRefusal.of(code, connection::getHeaderField)?.let { throw SubscriptionRefusedException(it) }

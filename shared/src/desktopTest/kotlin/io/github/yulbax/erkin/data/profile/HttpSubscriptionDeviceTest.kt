@@ -33,7 +33,7 @@ class HttpSubscriptionDeviceTest {
 
     @Test
     fun theSubscriptionRequestIntroducesTheDevice() = runBlocking {
-        val fetched = HttpSubscriptionProfileSource(device = device).fetch(url)
+        val fetched = HttpSubscriptionProfileSource(device = { device }).fetch(url)
 
         assertEquals(1, fetched.profiles.size)
         assertEquals(
@@ -53,7 +53,7 @@ class HttpSubscriptionDeviceTest {
     fun aReachedDeviceLimitIsReportedInsteadOfItsServers() = runBlocking {
         limitReached = true
 
-        val refusal = runCatching { HttpSubscriptionProfileSource(device = device).fetch(url) }.exceptionOrNull()
+        val refusal = runCatching { HttpSubscriptionProfileSource(device = { device }).fetch(url) }.exceptionOrNull()
 
         assertEquals(SubscriptionRefusal.DEVICE_LIMIT, (refusal as SubscriptionRefusedException).refusal)
         assertFalse(received.isEmpty())

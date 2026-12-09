@@ -485,4 +485,14 @@
     <string name="login_wrong">Неправильний логін або пароль.</string>
     <string name="server_ping_login_rejected">помилка входу</string>
     <string name="server_ping_access_denied">доступ заборонено</string>
+    <string name="device_title">Пристрій</string>
+    <string name="hwid">HWID пристрою</string>
+    <string name="hwid_system_summary">%1$s · системний</string>
+    <string name="hwid_custom_summary">%1$s · власний</string>
+    <string name="hwid_hint">Передається провайдерам підписок у заголовку x-hwid. Панелі з лімітом пристроїв вважають новий HWID новим пристроєм. Порожнє поле — рідний HWID пристрою.</string>
+    <string name="hwid_invalid">10–64 символи: літери, цифри, - і =</string>
+    <string name="hwid_reset">Скинути</string>
+    <string name="hwid_copy">Копіювати</string>
+    <string name="hwid_generate">Згенерувати</string>
+    <string name="hwid_copied">HWID скопійовано</string>
 </resources>

@@ -324,6 +324,7 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
             appsAvailable = true,
             profilesAvailable = true,
             rulesAvailable = true,
+            hwidAvailable = true,
             onConfirm = { selection ->
                 showExportDialog = false
                 viewModel.exportConfig(selection) { content ->
@@ -344,6 +345,7 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
             appsAvailable = backup.apps != null,
             profilesAvailable = backup.profiles != null,
             rulesAvailable = backup.rules != null,
+            hwidAvailable = backup.hwid != null,
             onConfirm = { selection ->
                 importPreview = null
                 viewModel.applyImport(backup, selection) { result ->
@@ -368,6 +370,7 @@ private fun BackupSelectionDialog(
     appsAvailable: Boolean,
     profilesAvailable: Boolean,
     rulesAvailable: Boolean,
+    hwidAvailable: Boolean,
     onConfirm: (BackupSelection) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -375,12 +378,13 @@ private fun BackupSelectionDialog(
     var apps by remember { mutableStateOf(appsAvailable) }
     var profiles by remember { mutableStateOf(profilesAvailable) }
     var rules by remember { mutableStateOf(rulesAvailable) }
+    var hwid by remember { mutableStateOf(false) }
 
     EditorDialog(
         title = title,
         onDismiss = onDismiss,
-        confirm = DialogAction(confirmLabel, enabled = settings || apps || profiles || rules) {
-            onConfirm(BackupSelection(settings, apps, profiles, rules))
+        confirm = DialogAction(confirmLabel, enabled = settings || apps || profiles || rules || hwid) {
+            onConfirm(BackupSelection(settings, apps, profiles, rules, hwid))
         }
     ) {
         GroupCard(
@@ -397,6 +401,9 @@ private fun BackupSelectionDialog(
                 }
                 if (rulesAvailable) {
                     add { CheckRow(stringResource(Res.string.rules_title), rules) { rules = it } }
+                }
+                if (hwidAvailable) {
+                    add { CheckRow(stringResource(Res.string.hwid), hwid) { hwid = it } }
                 }
             }
         )

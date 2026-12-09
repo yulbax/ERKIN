@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
+import io.github.yulbax.erkin.data.profile.Hwid
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.HomeCardPosition
 import io.github.yulbax.erkin.data.ThemeMode
@@ -41,12 +43,18 @@ class SettingsViewModel(
     private val backupRepository: ConfigBackupRepository,
     private val profileRepository: ProfileRepository,
     private val installedApps: InstalledAppsSource,
+    private val deviceIdentity: DeviceIdentitySource,
     stored: StoredDataCache
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = stored.settings
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), (stored.current.value?.settings ?: SettingsEntity()).toUiState())
+
+    val hwid: StateFlow<Hwid> = deviceIdentity.hwid
+    val systemHwid: String = deviceIdentity.systemHwid
+
+    fun setHwid(value: String): Boolean = deviceIdentity.replace(value)
 
     fun setAutoConnect(value: Boolean) = update { it.copy(autoConnect = value) }
     fun setMissesToSwitch(value: Int) = update { it.copy(missesToSwitch = value.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)) }

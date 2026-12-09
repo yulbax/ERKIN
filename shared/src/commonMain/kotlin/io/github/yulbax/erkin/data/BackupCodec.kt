@@ -4,6 +4,7 @@ import io.github.yulbax.erkin.data.byedpi.SiteHosts
 import io.github.yulbax.erkin.data.byedpi.SiteListBackup
 import io.github.yulbax.erkin.data.byedpi.SiteListDraft
 import io.github.yulbax.erkin.data.profile.ChainEntry
+import io.github.yulbax.erkin.data.profile.DeviceIdentity
 import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.profile.ProxyChain
 import io.github.yulbax.erkin.data.profile.ServerKind
@@ -85,7 +86,8 @@ object BackupCodec {
         if (backup.version !in AppConfigBackup.MIN_SUPPORTED_VERSION..AppConfigBackup.CURRENT_VERSION) {
             return false
         }
-        if (backup.apps == null && backup.settings == null && backup.profiles == null && backup.rules == null) return false
+        if (backup.apps == null && backup.settings == null && backup.profiles == null && backup.rules == null && backup.hwid == null) return false
+        if (backup.hwid?.let(DeviceIdentity::isValidHwid) == false) return false
         if ((backup.apps?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
         if ((backup.profiles?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
         if ((backup.rules?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false

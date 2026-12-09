@@ -65,6 +65,9 @@ import io.github.yulbax.erkin.data.profile.ServerNode
 import kotlinx.coroutines.CompletableDeferred
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.FetchedSubscription
+import io.github.yulbax.erkin.data.profile.DeviceIdentity
+import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
+import io.github.yulbax.erkin.data.profile.HwidStore
 import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
 import io.github.yulbax.erkin.ui.components.UpdatePrompt
 import io.github.yulbax.erkin.ui.di.uiModule
@@ -171,9 +174,10 @@ class DesktopRenderTest {
                         )
                     }
                     single<SubscriptionProfileSource> { NoSubscriptions }
+                    single { DeviceIdentitySource(DeviceIdentity("9774d56d682e549c", "Linux", "6", ""), NoStoredHwid) }
                     single { ProfileRepository(get(), get(), get(), get()) }
                     single { DueSubscriptionRefresher(get(), get()) }
-                    single { ConfigBackupRepository(get(), get(), get(), appsCanBypass = true) }
+                    single { ConfigBackupRepository(get(), get(), get(), get(), appsCanBypass = true) }
                     single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), ConnectionType.DIRECT)) { _, _, _, _, _, _ -> "{}" } }
                     single { ProbeResults() }
                     single { ServerChecks(get(), get(), get()) }
@@ -465,6 +469,12 @@ class DesktopRenderTest {
         override fun i(tag: String, message: String) = Unit
         override fun w(tag: String, message: String, t: Throwable?) = Unit
         override fun e(tag: String, message: String, t: Throwable?) = Unit
+    }
+
+    private object NoStoredHwid : HwidStore {
+        override fun read(): String? = null
+
+        override fun write(hwid: String?) = Unit
     }
 
     private object NoSubscriptions : SubscriptionProfileSource {

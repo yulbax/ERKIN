@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.profile.testDeviceIdentity
 import androidx.room.Room
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.profile.FetchedSubscription
@@ -37,6 +38,7 @@ class AppRulesTableTest {
             database,
             ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog),
             ByeDpiSiteLists(database),
+            testDeviceIdentity(),
             appsCanBypass = true
         )
         val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, apps = mapOf("org.later" to ConnectionType.BYEDPI.wire))

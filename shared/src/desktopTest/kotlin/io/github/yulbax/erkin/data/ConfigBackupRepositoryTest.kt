@@ -10,6 +10,8 @@ import io.github.yulbax.erkin.data.profile.FetchedSubscription
 import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
 import io.github.yulbax.erkin.data.profile.ChainEntry
 import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.profile.Hwid
+import io.github.yulbax.erkin.data.profile.testDeviceIdentity
 import io.github.yulbax.erkin.data.profile.ProxyChain
 import io.github.yulbax.erkin.data.profile.ServerKind
 import io.github.yulbax.erkin.data.profile.kind
@@ -32,12 +34,38 @@ class ConfigBackupRepositoryTest {
         database,
         ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog),
         ByeDpiSiteLists(database),
+        testDeviceIdentity(),
         appsCanBypass = true
     )
 
     @After
     fun tearDown() {
         database.close()
+    }
+
+    @Test
+    fun theHwidMovesOnlyWhenItIsChosenOnBothEnds() = runBlocking {
+        val source = testDeviceIdentity()
+        source.replace("abcdef123456")
+        val exporter = ConfigBackupRepository(database, ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(database), source, appsCanBypass = true)
+        val settingsOnly = BackupSelection(settings = true, apps = false, profiles = false, rules = false)
+
+        assertNull(BackupCodec.decode(exporter.export(settingsOnly))?.hwid)
+        val backup = requireNotNull(BackupCodec.decode(exporter.export(settingsOnly.copy(hwid = true))))
+        assertEquals("abcdef123456", backup.hwid)
+
+        val target = testDeviceIdentity()
+        val importer = ConfigBackupRepository(database, ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(database), target, appsCanBypass = true)
+        importer.apply(backup, settingsOnly)
+        assertEquals(Hwid.System("9774d56d682e549c"), target.hwid.value)
+        importer.apply(backup, settingsOnly.copy(hwid = true))
+        assertEquals(Hwid.Custom("abcdef123456"), target.hwid.value)
+    }
+
+    @Test
+    fun aBackupWithABrokenHwidIsRejected() {
+        assertFalse(BackupCodec.isValid(AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, hwid = "has space")))
+        assertTrue(BackupCodec.isValid(AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, hwid = "abcdef123456")))
     }
 
     @Test
@@ -91,7 +119,7 @@ class ConfigBackupRepositoryTest {
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
             fresh.profileDao().append(ProfileEntity(name = "Other", type = "vless", link = "vless://id@other.example:443?security=tls#Other", outboundJson = "{}"))
-            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), testDeviceIdentity(), appsCanBypass = true)
             target.apply(requireNotNull(BackupCodec.decode(repository.export(withProfiles))), withProfiles)
 
             val home = fresh.profileDao().getAll().first { it.name == "Home" }
@@ -178,7 +206,7 @@ class ConfigBackupRepositoryTest {
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
             fresh.profileDao().append(ProfileEntity(name = "Other", type = "vless", link = "vless://id@other.example:443?security=tls#Other", outboundJson = "{}"))
-            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), testDeviceIdentity(), appsCanBypass = true)
             val result = target.apply(exported, only)
             val imported = fresh.profileDao().getAll()
             val byName = imported.associateBy { it.name }
@@ -213,7 +241,7 @@ class ConfigBackupRepositoryTest {
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
             fresh.appDao().upsertApp(App("org.bound", "Bound", isSystemApp = false, connectionType = ConnectionType.DIRECT))
-            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), testDeviceIdentity(), appsCanBypass = true)
             val result = target.apply(exported, all)
             val home = fresh.profileDao().getAll().single { it.name == "Home" }
 
@@ -250,7 +278,7 @@ class ConfigBackupRepositoryTest {
 
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
-            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), testDeviceIdentity(), appsCanBypass = true)
             assertEquals(4, target.apply(exported, only).profilesAdded)
             assertEquals(0, target.apply(exported, only).profilesAdded)
 
@@ -281,7 +309,7 @@ class ConfigBackupRepositoryTest {
 
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
-            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), testDeviceIdentity(), appsCanBypass = true)
             target.apply(exported, only)
             val restored = fresh.profileDao().getAll().associateBy { it.name }
 
@@ -306,7 +334,7 @@ class ConfigBackupRepositoryTest {
 
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
-            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), appsCanBypass = true)
+            val target = ConfigBackupRepository(fresh, ProfileRepository(fresh, fresh.profileDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh), testDeviceIdentity(), appsCanBypass = true)
             target.apply(exported, only)
 
             assertTrue(fresh.serverGroupDao().getAll().single().wholeGroup)

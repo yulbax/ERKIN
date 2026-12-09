@@ -467,4 +467,14 @@
     <string name="login_wrong">Login yoki parol notoʻgʻri.</string>
     <string name="server_ping_login_rejected">kirish xatosi</string>
     <string name="server_ping_access_denied">ruxsat yoʻq</string>
+    <string name="device_title">Qurilma</string>
+    <string name="hwid">Qurilma HWID</string>
+    <string name="hwid_system_summary">%1$s · tizim</string>
+    <string name="hwid_custom_summary">%1$s · o‘zingizniki</string>
+    <string name="hwid_hint">Obuna provayderlariga x-hwid sarlavhasida yuboriladi. Qurilmalar limiti bor panellar yangi HWID’ni yangi qurilma deb hisoblaydi. Maydon bo‘sh bo‘lsa, qurilmaning o‘z HWID’i yuboriladi.</string>
+    <string name="hwid_invalid">10–64 belgi: harflar, raqamlar, - va =</string>
+    <string name="hwid_reset">Tiklash</string>
+    <string name="hwid_copy">Nusxalash</string>
+    <string name="hwid_generate">Yaratish</string>
+    <string name="hwid_copied">HWID nusxalandi</string>
 </resources>

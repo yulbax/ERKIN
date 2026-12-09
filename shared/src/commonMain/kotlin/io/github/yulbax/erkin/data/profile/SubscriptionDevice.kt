@@ -1,5 +1,10 @@
 package io.github.yulbax.erkin.data.profile
 
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 data class DeviceIdentity(
     val hwid: String,
     val os: String,
@@ -18,7 +23,45 @@ data class DeviceIdentity(
         private val HWID_FORMAT = Regex("[A-Za-z0-9=-]{10,64}")
 
         fun isValidHwid(value: String): Boolean = HWID_FORMAT.matches(value)
+
+        fun randomHwid(): String = UUID.randomUUID().toString()
     }
+}
+
+sealed interface Hwid {
+    val value: String
+
+    data class System(override val value: String) : Hwid
+    data class Custom(override val value: String) : Hwid
+}
+
+interface HwidStore {
+    fun read(): String?
+    fun write(hwid: String?)
+}
+
+class DeviceIdentitySource(private val system: DeviceIdentity, private val store: HwidStore) {
+    private val state = MutableStateFlow(resolve(store.read()))
+
+    val hwid: StateFlow<Hwid> = state.asStateFlow()
+
+    val systemHwid: String
+        get() = system.hwid
+
+    val current: DeviceIdentity
+        get() = system.copy(hwid = state.value.value)
+
+    fun replace(value: String): Boolean {
+        val hwid = value.trim()
+        if (hwid.isNotEmpty() && !DeviceIdentity.isValidHwid(hwid)) return false
+        val custom = hwid.takeIf { it.isNotEmpty() && it != system.hwid }
+        store.write(custom)
+        state.value = resolve(custom)
+        return true
+    }
+
+    private fun resolve(custom: String?): Hwid =
+        custom?.takeIf { DeviceIdentity.isValidHwid(it) && it != system.hwid }?.let(Hwid::Custom) ?: Hwid.System(system.hwid)
 }
 
 enum class SubscriptionRefusal {

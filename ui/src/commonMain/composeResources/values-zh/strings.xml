@@ -458,4 +458,14 @@
     <string name="login_wrong">用户名或密码错误。</string>
     <string name="server_ping_login_rejected">登录失败</string>
     <string name="server_ping_access_denied">访问被拒绝</string>
+    <string name="device_title">设备</string>
+    <string name="hwid">设备 HWID</string>
+    <string name="hwid_system_summary">%1$s · 系统</string>
+    <string name="hwid_custom_summary">%1$s · 自定义</string>
+    <string name="hwid_hint">以 x-hwid 请求头发送给订阅服务商。有设备数量限制的面板会把新的 HWID 计为新设备。留空则发送本设备自己的 HWID。</string>
+    <string name="hwid_invalid">10–64 个字符：字母、数字、- 和 =</string>
+    <string name="hwid_reset">重置</string>
+    <string name="hwid_copy">复制</string>
+    <string name="hwid_generate">生成</string>
+    <string name="hwid_copied">HWID 已复制</string>
 </resources>

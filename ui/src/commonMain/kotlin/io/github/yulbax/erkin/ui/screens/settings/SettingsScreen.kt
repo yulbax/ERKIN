@@ -44,6 +44,7 @@ fun Settings(
 
         AutostartSection(ui, viewModel)
         NetworkSection(ui, viewModel)
+        DeviceSection(viewModel)
         BackupSection(viewModel)
         if (updates.selfUpdates) UpdatesSection(updates)
     }

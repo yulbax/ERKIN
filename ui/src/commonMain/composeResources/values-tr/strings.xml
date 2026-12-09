@@ -467,4 +467,14 @@
     <string name="login_wrong">Kullanıcı adı veya parola yanlış.</string>
     <string name="server_ping_login_rejected">giriş hatası</string>
     <string name="server_ping_access_denied">erişim reddedildi</string>
+    <string name="device_title">Cihaz</string>
+    <string name="hwid">Cihaz HWID’si</string>
+    <string name="hwid_system_summary">%1$s · sistem</string>
+    <string name="hwid_custom_summary">%1$s · özel</string>
+    <string name="hwid_hint">Abonelik sağlayıcılarına x-hwid başlığıyla gönderilir. Cihaz sınırı olan paneller yeni bir HWID’yi yeni cihaz sayar. Alan boş bırakılırsa cihazın kendi HWID’si gönderilir.</string>
+    <string name="hwid_invalid">10–64 karakter: harf, rakam, - ve =</string>
+    <string name="hwid_reset">Sıfırla</string>
+    <string name="hwid_copy">Kopyala</string>
+    <string name="hwid_generate">Oluştur</string>
+    <string name="hwid_copied">HWID kopyalandı</string>
 </resources>
