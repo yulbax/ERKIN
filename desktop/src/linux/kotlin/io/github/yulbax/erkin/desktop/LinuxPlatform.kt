@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.service.HostProcess
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.mihomo.DesktopOs
 import java.awt.Window

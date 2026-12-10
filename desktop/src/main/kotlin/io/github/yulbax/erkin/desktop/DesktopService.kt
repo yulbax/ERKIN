@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.service.ServiceClient
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.core
 import java.io.File
@@ -72,7 +73,7 @@ sealed class DesktopService(protected val log: AppLog) {
             return null
         }
 
-        private fun open(): ServiceClient = ServiceClient.connect(socket, ::forwardLog)
+        private fun open(): ServiceClient = ServiceClient(UnixSocketLink(socket), ::forwardLog)
 
         private fun tryConnect(): ServiceClient? = runCatching { greet(open()) }.getOrNull()
     }
@@ -109,14 +110,14 @@ sealed class DesktopService(protected val log: AppLog) {
             }
             process.onExit().thenAccept { log.e(TAG, "the ERKIN core exited with code ${it.exitValue()}") }
             return try {
-                greet(ServiceClient.attach(process, ::forwardLog)).also { client = it }
+                greet(ServiceClient(ProcessLink(process), ::forwardLog)).also { client = it }
             } catch (t: Throwable) {
                 process.destroy()
                 throw t
             }
         }
 
-        private fun installedServiceRuns(): Boolean = runCatching { ServiceClient.connect(installedSocket).close() }.isSuccess
+        private fun installedServiceRuns(): Boolean = runCatching { UnixSocketLink(installedSocket).close() }.isSuccess
     }
 
     private companion object {

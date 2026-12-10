@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.desktop
 import androidx.room.Room
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.service.HostProcess
 import java.io.File
 import java.nio.file.Files
 import io.github.yulbax.erkin.data.ConnectionType

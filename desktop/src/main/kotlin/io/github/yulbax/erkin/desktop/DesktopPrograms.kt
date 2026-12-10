@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.service.HostProcess
 import java.io.File
 
 data class RunningProcess(
@@ -7,16 +8,6 @@ data class RunningProcess(
     val isProgram: Boolean,
     val owner: String? = null,
     val flatpak: String? = null
-)
-
-data class HostProcess(
-    val pid: Long,
-    val parent: Long,
-    val exe: String?,
-    val name: String,
-    val unit: String? = null,
-    val flatpak: String? = null,
-    val owner: String? = null
 )
 
 class OwnApp(private val executable: String?, private val flatpak: String?) {

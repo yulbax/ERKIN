@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.service.ServiceClient
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.CiadpiProcess
 import io.github.yulbax.erkin.vpn.ProbeUrls
@@ -80,7 +81,7 @@ class DesktopEngineIntegrationTest {
     fun thePortableCoreStartsAgainAfterItDies() {
         val service = portableService(installedSocket = File(workDir, "none.sock"))
         val first = service.connect()
-        assertEquals(File(workDir, "core").absoluteFile, service.hello?.workDir)
+        assertEquals(File(workDir, "core").absoluteFile, service.hello?.workDir?.let(::File))
         assertSame("the portable core has one connection for everything", first, service.control())
 
         portableCores().forEach { it.destroyForcibly() }
@@ -165,7 +166,7 @@ class DesktopEngineIntegrationTest {
     fun theServiceExitsOnceTheLastClientLeaves() {
         val socket = startService()
         val service = processes.single()
-        ServiceClient.connect(socket).use { client ->
+        ServiceClient(UnixSocketLink(socket)).use { client ->
             Thread.sleep(12_000)
             assertTrue("the service must stay while a client is connected", service.isAlive)
             client.hello()
@@ -196,7 +197,7 @@ class DesktopEngineIntegrationTest {
             probe,
             MihomoPlatform.Desktop(DesktopOs.LINUX, listOf("ciadpi"))
         )
-        ServiceClient.connect(startService()).use { client ->
+        ServiceClient(UnixSocketLink(startService())).use { client ->
             client.check(config)
             client.check(noServers)
             client.check(linux)
@@ -224,7 +225,7 @@ class DesktopEngineIntegrationTest {
 
         val service = DesktopService.Installed(socket, StartedByTest, log = SilentLog)
         val client = service.connect()
-        assertEquals(File(workDir, "svc").absoluteFile, service.hello?.workDir)
+        assertEquals(File(workDir, "svc").absoluteFile, service.hello?.workDir?.let(::File))
         assertTrue(service.hello?.core.orEmpty().isNotEmpty())
 
         val firstStart = runCatching { client.start(config, "", "", emptyList()) }.exceptionOrNull()
@@ -248,7 +249,7 @@ class DesktopEngineIntegrationTest {
 
         client.start(config, "", "", emptyList())
         client.close()
-        ServiceClient.connect(socket).use { other ->
+        ServiceClient(UnixSocketLink(socket)).use { other ->
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
             while (other.traffic() != null && System.nanoTime() < deadline) Thread.sleep(100)
             assertNull("the tunnel must stop once the app that started it disconnects", other.traffic())
@@ -307,7 +308,7 @@ class DesktopEngineIntegrationTest {
 
     @Test
     fun serviceMeasuresServersWithoutARunningCore() {
-        ServiceClient.connect(startService()).use(::assertLatencyTestWorks)
+        ServiceClient(UnixSocketLink(startService())).use(::assertLatencyTestWorks)
     }
 
     private fun assertLatencyTestWorks(client: ServiceClient) {

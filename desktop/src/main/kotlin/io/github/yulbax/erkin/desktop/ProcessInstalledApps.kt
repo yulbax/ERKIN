@@ -7,6 +7,7 @@ import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.hasOwnChannel
 import io.github.yulbax.erkin.data.isExecutablePath
+import io.github.yulbax.erkin.service.HostProcess
 import io.github.yulbax.erkin.ui.platform.DesktopAppIcons
 import java.io.File
 import kotlinx.coroutines.CancellationException

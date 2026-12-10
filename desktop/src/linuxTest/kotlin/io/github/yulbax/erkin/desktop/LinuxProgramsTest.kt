@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.service.HostProcess
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

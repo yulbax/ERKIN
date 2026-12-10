@@ -1,68 +1,83 @@
-package io.github.yulbax.erkin.desktop
+package io.github.yulbax.erkin.service
 
 import io.github.yulbax.erkin.rulelist.InstalledSet
+import io.github.yulbax.erkin.vpn.core.GroupHealth
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.net.StandardProtocolFamily
-import java.net.UnixDomainSocketAddress
-import java.nio.ByteBuffer
-import java.nio.channels.Channels
-import java.nio.channels.SocketChannel
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
-import kotlin.concurrent.thread
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.io.IOException
+import kotlinx.io.Source
+import kotlinx.io.readLine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import io.github.yulbax.erkin.vpn.core.GroupHealth
-import kotlinx.serialization.json.intOrNull
 
-class ServiceClient private constructor(
-    private val input: InputStream,
-    private val send: (ByteArray) -> Unit,
-    private val link: AutoCloseable,
-    private val onLog: (level: String, message: String) -> Unit
+interface ServiceLink : AutoCloseable {
+    val incoming: Source
+
+    fun send(bytes: ByteArray)
+}
+
+data class HostProcess(
+    val pid: Long,
+    val parent: Long,
+    val exe: String?,
+    val name: String,
+    val unit: String? = null,
+    val flatpak: String? = null,
+    val owner: String? = null
+)
+
+class ServiceClient(
+    private val link: ServiceLink,
+    private val onLog: (level: String, message: String) -> Unit = { _, _ -> }
 ) : AutoCloseable {
 
-    data class Hello(val version: String, val core: String, val workDir: File)
+    data class Hello(val version: String, val core: String, val workDir: String)
 
     data class Traffic(val up: Long, val down: Long)
 
-    private val ids = AtomicLong()
-    private val pending = ConcurrentHashMap<Long, CompletableFuture<JsonObject>>()
-    private val writeLock = Any()
+    private val lock = SynchronizedObject()
+    private var lastId = 0L
+    private val pending = HashMap<Long, CompletableDeferred<JsonObject>>()
+    private val reader = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile var isOpen: Boolean = true
         private set
 
     init {
-        thread(isDaemon = true, name = "erkin-service-reader") { readLoop() }
+        reader.launch { readLoop() }
     }
 
     fun hello(): Hello {
         val reply = call("hello")
-        return Hello(
-            version = reply.string("version"),
-            core = reply.string("core"),
-            workDir = File(reply.string("workDir"))
-        )
+        return Hello(version = reply.string("version"), core = reply.string("core"), workDir = reply.string("workDir"))
     }
 
     fun check(config: String) = call("check", timeout = CHECK_TIMEOUT) { put("config", config) }.throwIfFailed()
@@ -155,46 +170,45 @@ class ServiceClient private constructor(
     override fun close() {
         isOpen = false
         runCatching { link.close() }
-        pending.values.forEach { it.completeExceptionally(IOException("ERKIN service connection closed")) }
-        pending.clear()
+        val waiting = synchronized(lock) { pending.values.toList().also { pending.clear() } }
+        waiting.forEach { it.completeExceptionally(IOException("ERKIN service connection closed")) }
+        reader.cancel()
     }
 
-    private fun call(
-        op: String,
-        timeout: Duration = DEFAULT_TIMEOUT,
-        fields: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}
-    ): JsonObject {
+    private fun call(op: String, timeout: Duration = DEFAULT_TIMEOUT, fields: JsonObjectBuilder.() -> Unit = {}): JsonObject {
         check(isOpen) { "ERKIN service connection closed" }
-        val id = ids.incrementAndGet()
-        val future = CompletableFuture<JsonObject>()
-        pending[id] = future
-        val message = buildJsonObject {
-            put("id", id)
-            put("op", op)
-            fields()
+        val reply = CompletableDeferred<JsonObject>()
+        val id = synchronized(lock) {
+            val id = ++lastId
+            pending[id] = reply
+            val message = buildJsonObject {
+                put("id", id)
+                put("op", op)
+                fields()
+            }
+            link.send((message.toString() + "\n").encodeToByteArray())
+            id
         }
-        val bytes = (message.toString() + "\n").encodeToByteArray()
-        try {
-            synchronized(writeLock) { send(bytes) }
-            return future.get(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-        } catch (t: Throwable) {
-            pending.remove(id)
-            throw (t.cause as? IOException) ?: t
+        return try {
+            runBlocking { withTimeout(timeout) { reply.await() } }
+        } catch (late: TimeoutCancellationException) {
+            throw IOException("ERKIN service did not answer '$op' in $timeout", late)
+        } finally {
+            synchronized(lock) { pending.remove(id) }
         }
     }
 
     private fun readLoop() {
         runCatching {
-            input.bufferedReader().useLines { lines ->
-                lines.forEach { line ->
-                    val reply = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: return@forEach
-                    (reply["log"] as? JsonObject)?.let { event ->
-                        runCatching { onLog(event.string("level"), event.string("message")) }
-                        return@forEach
-                    }
-                    val id = reply["id"]?.jsonPrimitive?.longOrNull ?: return@forEach
-                    pending.remove(id)?.complete(reply)
+            while (true) {
+                val line = link.incoming.readLine() ?: break
+                val reply = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: continue
+                (reply["log"] as? JsonObject)?.let { event ->
+                    runCatching { onLog(event.string("level"), event.string("message")) }
+                    continue
                 }
+                val id = reply["id"]?.jsonPrimitive?.longOrNull ?: continue
+                synchronized(lock) { pending.remove(id) }?.complete(reply)
             }
         }
         close()
@@ -209,37 +223,13 @@ class ServiceClient private constructor(
         if (error.isNotEmpty()) throw IllegalStateException(error)
     }
 
-    companion object {
-        private val DEFAULT_TIMEOUT = 10_000.milliseconds
-        private val CHECK_TIMEOUT = 30_000.milliseconds
-        private val START_TIMEOUT = 120_000.milliseconds
-        private val STOP_TIMEOUT = 30_000.milliseconds
-        private val URL_TEST_MARGIN = 2_000.milliseconds
-        private val SITES_TEST_TIMEOUT = 60_000.milliseconds
-        private val RULE_LIST_TIMEOUT = 60_000.milliseconds
-
-        fun connect(socket: File, onLog: (level: String, message: String) -> Unit = { _, _ -> }): ServiceClient {
-            val channel = SocketChannel.open(StandardProtocolFamily.UNIX)
-            try {
-                channel.connect(UnixDomainSocketAddress.of(socket.toPath()))
-            } catch (t: Throwable) {
-                channel.close()
-                throw t
-            }
-            val send = { bytes: ByteArray ->
-                val buffer = ByteBuffer.wrap(bytes)
-                while (buffer.hasRemaining()) channel.write(buffer)
-            }
-            return ServiceClient(Channels.newInputStream(channel), send, channel, onLog)
-        }
-
-        fun attach(process: Process, onLog: (level: String, message: String) -> Unit): ServiceClient {
-            val output = process.outputStream
-            val send = { bytes: ByteArray ->
-                output.write(bytes)
-                output.flush()
-            }
-            return ServiceClient(process.inputStream, send, output, onLog)
-        }
+    private companion object {
+        val DEFAULT_TIMEOUT = 10_000.milliseconds
+        val CHECK_TIMEOUT = 30_000.milliseconds
+        val START_TIMEOUT = 120_000.milliseconds
+        val STOP_TIMEOUT = 30_000.milliseconds
+        val URL_TEST_MARGIN = 2_000.milliseconds
+        val SITES_TEST_TIMEOUT = 60_000.milliseconds
+        val RULE_LIST_TIMEOUT = 60_000.milliseconds
     }
 }

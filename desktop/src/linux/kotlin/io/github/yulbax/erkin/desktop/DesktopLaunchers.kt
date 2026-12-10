@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.service.HostProcess
 import java.io.File
 
 object DesktopLaunchers {
