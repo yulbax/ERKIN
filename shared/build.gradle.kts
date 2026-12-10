@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -22,11 +23,21 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmCommon") {
+                withCompilations { it.platformType == KotlinPlatformType.jvm || it.platformType == KotlinPlatformType.androidJvm }
+            }
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
             api(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
+            api(libs.kotlinx.io.core)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.snakeyaml.engine)
         }

@@ -1,6 +1,6 @@
 package io.github.yulbax.erkin.rulelist
 
-import java.io.IOException
+import kotlinx.io.IOException
 
 enum class RuleListFailure(val wire: String) {
     DOWNLOAD("download"),

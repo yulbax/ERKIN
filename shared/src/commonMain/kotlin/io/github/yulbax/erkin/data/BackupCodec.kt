@@ -24,7 +24,7 @@ import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
-import java.io.InputStream
+import kotlinx.io.Source
 import java.net.URI
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -77,7 +77,7 @@ object BackupCodec {
         val serverSort: String? = null
     )
 
-    fun read(input: InputStream): AppConfigBackup? =
+    fun read(input: Source): AppConfigBackup? =
         runCatching { input.readBounded(AppConfigBackup.MAX_IMPORT_BYTES).decodeToString() }
             .getOrNull()
             ?.let(::decode)

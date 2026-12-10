@@ -41,6 +41,7 @@ import io.github.yulbax.erkin.vpn.VpnStateRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.files.Path
 import org.jetbrains.skia.Image
 import org.koin.core.context.startKoin
 import kotlin.concurrent.thread
@@ -52,7 +53,7 @@ fun main() {
     val instance = SingleInstance(DesktopPaths.dataDir, DesktopPaths.instanceSocket)
     if (!instance.claim { activations.trySend(Unit) }) return
     AppLocale.storeIn(DesktopPaths.languageFile, importFromPreferences = !DesktopPaths.isPortable)
-    if (AppDatabase.isNewerThanThisBuild(DesktopPaths.database)) {
+    if (AppDatabase.isNewerThanThisBuild(Path(DesktopPaths.database.path))) {
         showDataTooNew()
         instance.release()
         return

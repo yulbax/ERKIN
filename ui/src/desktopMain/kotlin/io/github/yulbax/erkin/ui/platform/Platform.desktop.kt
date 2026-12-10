@@ -38,10 +38,12 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.Data
 import java.awt.datatransfer.StringSelection
 import java.io.File
-import java.io.InputStream
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.Source
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.FontRasterizationSettings
 import androidx.compose.ui.text.FontSmoothing
@@ -98,7 +100,7 @@ actual fun rememberFilePicker(mimeTypes: List<String>, onPicked: (PickedFile) ->
         onPicked(object : PickedFile {
             override val name: String = file.name
 
-            override fun open(): InputStream = file.inputStream()
+            override fun open(): Source = file.inputStream().asSource().buffered()
         })
     }
 }

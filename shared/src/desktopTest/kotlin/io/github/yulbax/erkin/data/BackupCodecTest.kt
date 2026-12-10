@@ -7,7 +7,7 @@ import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.util.readBounded
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
-import java.io.ByteArrayInputStream
+import kotlinx.io.Buffer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -164,13 +164,20 @@ class BackupCodecTest {
 
     @Test
     fun boundedReadRejectsOversizedInput() {
-        val input = ByteArrayInputStream(ByteArray(6))
+        val input = Buffer().apply { write(ByteArray(6)) }
 
         val error = runCatching {
             input.readBounded(maxBytes = 5)
         }.exceptionOrNull()
 
         assertTrue(error is IllegalArgumentException)
+    }
+
+    @Test
+    fun boundedReadReturnsInputUpToTheLimit() {
+        val bytes = ByteArray(5) { it.toByte() }
+
+        assertTrue(bytes.contentEquals(Buffer().apply { write(bytes) }.readBounded(maxBytes = 5)))
     }
 
     @Test

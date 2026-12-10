@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import java.io.File
+import kotlinx.io.files.Path
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,16 +20,16 @@ class AppDatabaseVersionTest {
 
     @Test
     fun aMissingDatabaseIsNotNewer() {
-        assertFalse(AppDatabase.isNewerThanThisBuild(dbFile))
+        assertFalse(AppDatabase.isNewerThanThisBuild(Path(dbFile.path)))
         assertFalse("the check must not create the database", dbFile.exists())
     }
 
     @Test
     fun onlyADatabaseFromANewerBuildIsNewer() {
         seed(AppDatabase.VERSION)
-        assertFalse(AppDatabase.isNewerThanThisBuild(dbFile))
+        assertFalse(AppDatabase.isNewerThanThisBuild(Path(dbFile.path)))
         seed(AppDatabase.VERSION + 1)
-        assertTrue(AppDatabase.isNewerThanThisBuild(dbFile))
+        assertTrue(AppDatabase.isNewerThanThisBuild(Path(dbFile.path)))
     }
 
     private fun seed(version: Int) {

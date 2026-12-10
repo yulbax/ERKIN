@@ -10,6 +10,8 @@ import androidx.room.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import io.github.yulbax.erkin.data.byedpi.ByeDpiArgsEntity
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistoryDao
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteResultEntity
@@ -31,7 +33,6 @@ import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.ServiceDns
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import io.github.yulbax.erkin.data.profile.ProxyChain
@@ -60,9 +61,9 @@ abstract class AppDatabase : RoomDatabase() {
         const val FILE_NAME = "erkin.db"
         const val VERSION = 42
 
-        fun isNewerThanThisBuild(database: File): Boolean {
-            if (!database.isFile) return false
-            val connection = BundledSQLiteDriver().open(database.absolutePath)
+        fun isNewerThanThisBuild(database: Path): Boolean {
+            if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
+            val connection = BundledSQLiteDriver().open(database.toString())
             return try {
                 connection.prepare("PRAGMA user_version").use { it.step() && it.getLong(0) > VERSION }
             } finally {

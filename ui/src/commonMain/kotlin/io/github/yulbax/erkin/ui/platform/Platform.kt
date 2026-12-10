@@ -6,7 +6,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
-import java.io.InputStream
+import kotlinx.io.Source
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 
@@ -19,7 +19,7 @@ interface Sharer {
 interface PickedFile {
     val name: String?
 
-    fun open(): InputStream?
+    fun open(): Source?
 }
 
 val LocalMessages = compositionLocalOf<(String) -> Unit> { {} }

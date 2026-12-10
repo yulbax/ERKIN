@@ -15,6 +15,8 @@ import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.Buffer
+import kotlinx.io.writeString
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
@@ -926,9 +928,9 @@ class ProfileRefreshTest {
 
     @Test
     fun readsAConfigFileAndRejectsOversizedOrBlankOnes() {
-        assertEquals(AWG_CONFIG, repository.readConfigFile { AWG_CONFIG.byteInputStream() })
-        assertNull(repository.readConfigFile { "  \n".byteInputStream() })
-        assertNull(repository.readConfigFile { ByteArray(2 shl 20).inputStream() })
+        assertEquals(AWG_CONFIG, repository.readConfigFile { Buffer().apply { writeString(AWG_CONFIG) } })
+        assertNull(repository.readConfigFile { Buffer().apply { writeString("  \n") } })
+        assertNull(repository.readConfigFile { Buffer().apply { write(ByteArray(2 shl 20)) } })
         assertNull(repository.readConfigFile { null })
     }
 

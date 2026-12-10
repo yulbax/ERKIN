@@ -5,6 +5,8 @@ import java.io.IOException
 import io.github.yulbax.erkin.vpn.DownloadRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -48,7 +50,7 @@ object GitHubReleases {
         try {
             val code = connection.responseCode
             if (code !in 200..299) throw IOException("HTTP $code")
-            connection.inputStream.use { it.readBounded(MAX_BYTES).decodeToString() }
+            connection.inputStream.asSource().buffered().use { it.readBounded(MAX_BYTES).decodeToString() }
         } finally {
             connection.disconnect()
         }

@@ -19,7 +19,7 @@ import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.RemoteDns
 import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
-import java.io.InputStream
+import kotlinx.io.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -111,7 +111,7 @@ class SettingsViewModel(
         }
     }
 
-    fun prepareImport(open: () -> InputStream?, onParsed: (AppConfigBackup?) -> Unit) {
+    fun prepareImport(open: () -> Source?, onParsed: (AppConfigBackup?) -> Unit) {
         viewModelScope.launch {
             onParsed(backupRepository.inspect(open))
         }

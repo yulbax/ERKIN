@@ -17,6 +17,7 @@ import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import java.nio.file.Files
+import kotlinx.io.files.Path
 import androidx.compose.runtime.Composable
 import org.koin.compose.viewmodel.koinViewModel
 import org.junit.Assert.assertEquals
@@ -507,9 +508,9 @@ class DesktopRenderTest {
 
     private class TestRuleLists : RuleListStore {
         val dir: File = Files.createTempDirectory("rule-lists").toFile()
-        override fun installed(fileName: String): File = File(dir, fileName)
-        override fun stagingDir(): File = dir
-        override suspend fun install(key: String, source: File, format: RuleSetFormat, kind: RuleSetKind?) =
+        override fun installedAt(fileName: String): Long? = File(dir, fileName).takeIf(File::isFile)?.lastModified()
+        override fun stagingDir(): Path = Path(dir.path)
+        override suspend fun install(key: String, source: Path, format: RuleSetFormat, kind: RuleSetKind?) =
             InstalledSet(kind ?: RuleSetKind.DOMAIN, 0)
         override suspend fun remove(fileName: String) = Unit
     }

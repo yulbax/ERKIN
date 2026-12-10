@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
+import kotlinx.io.Source
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -297,7 +297,7 @@ class ProfileViewModel(
         }
     }
 
-    fun readConfigFile(open: () -> InputStream?, onRead: (String?) -> Unit) {
+    fun readConfigFile(open: () -> Source?, onRead: (String?) -> Unit) {
         viewModelScope.launch {
             onRead(withContext(Dispatchers.IO) { profileRepository.readConfigFile(open) })
         }

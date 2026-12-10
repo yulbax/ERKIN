@@ -24,6 +24,8 @@ import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import kotlin.time.TimeSource
 import org.koin.android.ext.android.inject
 
@@ -71,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
         lifecycleScope.launch {
             val opened = withContext(Dispatchers.IO) {
-                profiles.readConfigFile { contentResolver.openInputStream(uri) }?.let { IncomingServer(it, displayName(uri)) }
+                profiles.readConfigFile { contentResolver.openInputStream(uri)?.asSource()?.buffered() }?.let { IncomingServer(it, displayName(uri)) }
             }
             opened?.let(incoming::offer)
         }

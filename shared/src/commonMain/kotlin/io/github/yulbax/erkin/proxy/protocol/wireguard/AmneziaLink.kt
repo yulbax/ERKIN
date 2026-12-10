@@ -2,8 +2,9 @@ package io.github.yulbax.erkin.proxy.protocol.wireguard
 
 import io.github.yulbax.erkin.proxy.ParsedLink
 import io.github.yulbax.erkin.proxy.ShareLink
-import java.io.ByteArrayOutputStream
 import java.util.zip.Inflater
+import kotlinx.io.Buffer
+import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -79,18 +80,18 @@ internal object AmneziaLink {
     private fun inflate(raw: ByteArray, declaredSize: Int): ByteArray {
         val inflater = Inflater()
         inflater.setInput(raw, SIZE_PREFIX_BYTES, raw.size - SIZE_PREFIX_BYTES)
-        val output = ByteArrayOutputStream(declaredSize)
+        val output = Buffer()
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         try {
             while (!inflater.finished()) {
                 val read = inflater.inflate(buffer)
                 if (read == 0 && inflater.needsInput()) break
                 output.write(buffer, 0, read)
-                require(output.size() <= MAX_PAYLOAD_BYTES) { "payload too large" }
+                require(output.size <= MAX_PAYLOAD_BYTES) { "payload too large" }
             }
         } finally {
             inflater.end()
         }
-        return output.toByteArray()
+        return output.readByteArray()
     }
 }

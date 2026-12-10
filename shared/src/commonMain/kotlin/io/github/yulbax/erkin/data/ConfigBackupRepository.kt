@@ -15,7 +15,7 @@ import io.github.yulbax.erkin.proxy.LinkParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.InputStream
+import kotlinx.io.Source
 
 data class BackupSelection(
     val settings: Boolean,
@@ -86,7 +86,7 @@ class ConfigBackupRepository(
         BackupCodec.encode(backup)
     }
 
-    suspend fun inspect(open: () -> InputStream?): AppConfigBackup? = withContext(Dispatchers.IO) {
+    suspend fun inspect(open: () -> Source?): AppConfigBackup? = withContext(Dispatchers.IO) {
         try {
             open()?.use(BackupCodec::read)
         } catch (error: CancellationException) {

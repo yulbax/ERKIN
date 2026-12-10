@@ -47,11 +47,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.io.files.Path
 import org.koin.dsl.module
 
 val desktopModule = module {
     includes(platformModule)
-    single { FileAppLog(DesktopPaths.logFile) { level, tag, text -> println("${level.symbol}/$tag: $text") } }
+    single { FileAppLog(Path(DesktopPaths.logFile.path)) { level, tag, text -> println("${level.symbol}/$tag: $text") } }
     single<AppLog> { get<FileAppLog>() }
 
     single { AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = DesktopPaths.database.absolutePath), appsCanBypass) }

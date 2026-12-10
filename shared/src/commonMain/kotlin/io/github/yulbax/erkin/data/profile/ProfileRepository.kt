@@ -11,7 +11,7 @@ import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.readBounded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import java.io.InputStream
+import kotlinx.io.Source
 
 enum class ExistingSubscription { ASK, REFRESH, COPY }
 
@@ -46,7 +46,7 @@ class ProfileRepository(
         }
     }
 
-    fun readConfigFile(open: () -> InputStream?): String? = runCatching {
+    fun readConfigFile(open: () -> Source?): String? = runCatching {
         open()?.use { it.readBounded(MAX_CONFIG_FILE_BYTES) }?.decodeToString()
     }.getOrNull()?.takeIf { it.isNotBlank() }
 

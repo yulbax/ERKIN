@@ -10,18 +10,19 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 import mihomocore.Mihomocore
 
 class AndroidRuleListStore(private val context: Context) : RuleListStore {
     private val directory: File get() = File(MihomoRuntime.workDir(context), RuleLists.DIRECTORY)
 
-    override fun installed(fileName: String): File = File(directory, fileName)
+    override fun installedAt(fileName: String): Long? = File(directory, fileName).takeIf(File::isFile)?.lastModified()
 
-    override fun stagingDir(): File = File(context.cacheDir, RuleLists.DIRECTORY)
+    override fun stagingDir(): Path = Path(context.cacheDir.path, RuleLists.DIRECTORY)
 
-    override suspend fun install(key: String, source: File, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet =
+    override suspend fun install(key: String, source: Path, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet =
         withContext(Dispatchers.IO) {
-            val set = Mihomocore.installRuleSet(source.absolutePath, directory.absolutePath, key, format.wire, kind?.behavior.orEmpty())
+            val set = Mihomocore.installRuleSet(File(source.toString()).absolutePath, directory.absolutePath, key, format.wire, kind?.behavior.orEmpty())
             val installed = RuleSetKind.fromBehavior(set.behavior) ?: throw IOException("Unknown rule list kind")
             InstalledSet(installed, set.count)
         }

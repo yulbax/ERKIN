@@ -11,6 +11,7 @@ import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import kotlinx.io.files.Path
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -232,16 +233,17 @@ class RuleListDatabaseTest {
         var failure: String? = null
         val formats = mutableListOf<RuleSetFormat>()
 
-        override fun installed(fileName: String): File = File(installedDir, fileName)
+        override fun installedAt(fileName: String): Long? = File(installedDir, fileName).takeIf(File::isFile)?.lastModified()
 
-        override fun stagingDir(): File = staging
+        override fun stagingDir(): Path = Path(staging.path)
 
-        override suspend fun install(key: String, source: File, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet {
+        override suspend fun install(key: String, source: Path, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet {
             failure?.let { throw IllegalStateException(it) }
             formats += format
             val installed = kind ?: RuleSetKind.DOMAIN
-            source.copyTo(File(installedDir, "$key.${installed.behavior}.mrs"), overwrite = true)
-            return InstalledSet(installed, source.readLines().count { it.isNotBlank() }.toLong())
+            val file = File(source.toString())
+            file.copyTo(File(installedDir, "$key.${installed.behavior}.mrs"), overwrite = true)
+            return InstalledSet(installed, file.readLines().count { it.isNotBlank() }.toLong())
         }
 
         override suspend fun remove(fileName: String) {

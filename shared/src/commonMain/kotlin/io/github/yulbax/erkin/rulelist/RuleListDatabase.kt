@@ -8,8 +8,6 @@ import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
-import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,14 +22,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
+import kotlinx.io.asSource
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readLine
+import kotlinx.io.writeString
 import kotlin.time.Duration.Companion.milliseconds
 
 interface RuleListStore {
-    fun installed(fileName: String): File?
+    fun installedAt(fileName: String): Long?
 
-    fun stagingDir(): File
+    fun stagingDir(): Path
 
-    suspend fun install(key: String, source: File, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet
+    suspend fun install(key: String, source: Path, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet
 
     suspend fun remove(fileName: String)
 }
@@ -77,10 +82,10 @@ class RuleListDatabase(
 
     fun installed(url: String): InstalledRuleList? {
         val files = RuleSetKind.entries.mapNotNull { kind ->
-            store.installed(RuleLists.fileName(url, kind))?.takeIf { it.isFile }?.let { kind to it }
+            store.installedAt(RuleLists.fileName(url, kind))?.let { kind to it }
         }
         if (files.isEmpty()) return null
-        return InstalledRuleList(kinds = files.mapTo(HashSet()) { it.first }, updatedAt = files.maxOf { it.second.lastModified() })
+        return InstalledRuleList(kinds = files.mapTo(HashSet()) { it.first }, updatedAt = files.maxOf { it.second })
     }
 
     suspend fun add(source: RuleListSource, name: String? = null): Result<Unit> {
@@ -170,17 +175,19 @@ class RuleListDatabase(
     private suspend fun install(source: RuleListSource, split: (RuleListSource) -> List<RuleListSource>, prune: Boolean): Installation {
         val url = source.url
         val key = RuleLists.key(url)
-        val dir = store.stagingDir().apply { mkdirs() }
-        val staged = mutableListOf<File>()
+        val dir = store.stagingDir().also(SystemFileSystem::createDirectories)
+        val staged = mutableListOf<Path>()
         try {
             var title: String? = null
             val sets = split(source).withIndex().flatMap { (index, part) ->
-                val raw = File(dir, "$key.$index$DOWNLOAD_SUFFIX").also(staged::add)
+                val raw = Path(dir, "$key.$index$DOWNLOAD_SUFFIX").also(staged::add)
                 fetch(part.url, raw)
                 when (RuleListContent.of(raw)) {
                     RuleListContent.MRS -> listOf(installSet(key, raw, RuleSetFormat.MRS, part.kind))
                     RuleListContent.TEXT -> {
-                        val parsed = raw.bufferedReader().useLines(RuleListParser::parse)
+                        val parsed = SystemFileSystem.source(raw).buffered().use { input ->
+                            RuleListParser.parse(generateSequence { input.readLine() })
+                        }
                         title = parsed.title ?: title
                         val byKind = RuleSetKind.entries.filter { part.kind == null || it == part.kind }
                             .associateWith { kind -> parsed.entries(kind) }
@@ -189,8 +196,8 @@ class RuleListDatabase(
                             throw RuleListException(if (parsed.size > 0) RuleListFailure.WRONG_KIND else RuleListFailure.EMPTY)
                         }
                         byKind.map { (kind, entries) ->
-                            val text = File(dir, "$key.${kind.behavior}$TEXT_SUFFIX").also(staged::add)
-                            text.bufferedWriter().use { out -> entries.forEach { out.appendLine(it) } }
+                            val text = Path(dir, "$key.${kind.behavior}$TEXT_SUFFIX").also(staged::add)
+                            SystemFileSystem.sink(text).buffered().use { out -> entries.forEach { out.writeString(it + "\n") } }
                             installSet(key, text, RuleSetFormat.TEXT, kind)
                         }
                     }
@@ -203,11 +210,11 @@ class RuleListDatabase(
             }
             return Installation(title, sets.sumOf { it.count })
         } finally {
-            staged.forEach(File::delete)
+            staged.forEach { runCatching { SystemFileSystem.delete(it, mustExist = false) } }
         }
     }
 
-    private suspend fun installSet(key: String, file: File, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet =
+    private suspend fun installSet(key: String, file: Path, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet =
         try {
             store.install(key, file, format, kind)
         } catch (cancelled: CancellationException) {
@@ -222,7 +229,7 @@ class RuleListDatabase(
         RuleSetKind.IPCIDR -> cidrs
     }
 
-    private suspend fun fetch(url: String, target: File) {
+    private suspend fun fetch(url: String, target: Path) {
         val context = currentCoroutineContext()
         try {
             route.fetch(url) { connection ->
@@ -233,13 +240,13 @@ class RuleListDatabase(
                     if (code !in 200..299) throw RuleListException(RuleListFailure.DOWNLOAD, "HTTP $code")
                     if (connection.contentType.orEmpty().startsWith(HTML_TYPE)) throw RuleListException(RuleListFailure.NOT_A_LIST)
                     if (connection.contentLengthLong > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
-                    connection.inputStream.use { input ->
-                        target.outputStream().use { output ->
+                    connection.inputStream.asSource().buffered().use { input ->
+                        SystemFileSystem.sink(target).buffered().use { output ->
                             val buffer = ByteArray(BUFFER_SIZE)
                             var done = 0L
                             while (true) {
                                 context.ensureActive()
-                                val read = input.read(buffer)
+                                val read = input.readAtMostTo(buffer)
                                 if (read < 0) break
                                 done += read
                                 if (done > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
@@ -285,9 +292,9 @@ internal enum class RuleListContent {
         )
         private val BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
 
-        fun of(file: File): RuleListContent {
+        fun of(file: Path): RuleListContent {
             val head = ByteArray(SNIFF_BYTES)
-            val read = file.inputStream().use { it.read(head) }
+            val read = SystemFileSystem.source(file).buffered().use { it.readAtMostTo(head) }
             return of(head.copyOf(read.coerceAtLeast(0)))
         }
 

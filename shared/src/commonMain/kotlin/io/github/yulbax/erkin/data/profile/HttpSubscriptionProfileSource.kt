@@ -9,6 +9,8 @@ import java.io.IOException
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import kotlin.time.Duration.Companion.milliseconds
 
 class HttpSubscriptionProfileSource(
@@ -48,7 +50,7 @@ class HttpSubscriptionProfileSource(
                 } else {
                     if (code !in 200..299) throw IOException("HTTP $code")
                     Body(
-                        text = connection.inputStream.use { it.readBounded(MAX_BYTES).decodeToString() },
+                        text = connection.inputStream.asSource().buffered().use { it.readBounded(MAX_BYTES).decodeToString() },
                         title = connection.getHeaderField(SubscriptionHeaders.TITLE),
                         userInfo = connection.getHeaderField(SubscriptionHeaders.USER_INFO),
                         supportUrl = connection.getHeaderField(SubscriptionHeaders.SUPPORT_URL),

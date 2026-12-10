@@ -16,7 +16,6 @@ import android.net.VpnService
 import android.provider.OpenableColumns
 import android.os.Build
 import android.provider.Settings
-import java.io.InputStream
 import android.util.LruCache
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +34,9 @@ import androidx.core.graphics.createBitmap
 import androidx.core.os.LocaleListCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.Source
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 
@@ -135,7 +137,7 @@ actual fun rememberFilePicker(mimeTypes: List<String>, onPicked: (PickedFile) ->
             onPicked(object : PickedFile {
                 override val name: String? = context.displayName(uri)
 
-                override fun open(): InputStream? = context.contentResolver.openInputStream(uri)
+                override fun open(): Source? = context.contentResolver.openInputStream(uri)?.asSource()?.buffered()
             })
         }
     }
