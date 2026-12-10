@@ -1,9 +1,7 @@
 package io.github.yulbax.erkin.vpn.core
 
-import java.net.IDN
-import java.net.InetAddress
+import at.asitplus.cidre.IpAddress
 import java.net.URI
-import java.util.Locale
 
 enum class RuleMatch(val wire: String, val mihomo: String, val format: RuleValueFormat) {
     DOMAIN_SUFFIX("suffix", "DOMAIN-SUFFIX", RuleValues.Domain),
@@ -58,11 +56,11 @@ object RuleValues {
             val host = if ("://" in input) runCatching { URI(input).host }.getOrNull() ?: return null else input.substringBefore('/')
             val trimmed = host.removePrefix("*.").trim('.')
             if (trimmed.isEmpty()) return null
-            val ascii = runCatching { IDN.toASCII(trimmed, IDN.ALLOW_UNASSIGNED) }.getOrNull()?.lowercase() ?: return null
+            val ascii = runCatching { idnToAscii(trimmed) }.getOrNull()?.lowercase() ?: return null
             return ascii.takeIf { it.length <= MAX_DOMAIN_LENGTH && DOMAIN_LABELS.matches(it) }
         }
 
-        override fun display(value: String): String = runCatching { IDN.toUnicode(value) }.getOrDefault(value)
+        override fun display(value: String): String = runCatching { idnToUnicode(value) }.getOrDefault(value)
     }
 
     object Keyword : RuleValueFormat {
@@ -80,8 +78,13 @@ object RuleValues {
             val maxPrefix = if (v4) 32 else 128
             val prefix = if ('/' in input) input.substringAfter('/').toIntOrNull() ?: return null else maxPrefix
             if (prefix !in 0..maxPrefix) return null
-            val canonical = runCatching { InetAddress.getByName(address).hostAddress }.getOrNull() ?: return null
+            val canonical = runCatching { canonical(IpAddress(address)) }.getOrNull() ?: return null
             return "$canonical/$prefix"
+        }
+
+        private fun canonical(address: IpAddress<*, *>): String = when (address) {
+            is IpAddress.V4 -> address.toString()
+            is IpAddress.V6 -> address.segments.joinToString(":") { (it.toInt() and 0xFFFF).toString(16) }
         }
     }
 
@@ -96,7 +99,7 @@ object RuleValues {
     }
 
     object Country : RuleValueFormat {
-        val CODES: Set<String> = Locale.getISOCountries().toSet()
+        val CODES: Set<String> = ISO_COUNTRY_CODES
 
         override fun normalize(raw: String): String? = raw.trim().uppercase().takeIf { it in CODES }
     }

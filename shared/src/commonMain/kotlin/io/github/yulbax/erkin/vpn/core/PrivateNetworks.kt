@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.vpn.core
 
-import java.net.InetAddress
+import at.asitplus.cidre.IpAddress
+import at.asitplus.cidre.IpNetwork
 
 object PrivateNetworks {
     val CIDRS = listOf(
@@ -8,26 +9,14 @@ object PrivateNetworks {
         "fc00::/7", "fe80::/10"
     )
 
-    private val ranges = CIDRS.map { cidr ->
-        InetAddress.getByName(cidr.substringBefore('/')).address to cidr.substringAfter('/').toInt()
+    private val v4 = CIDRS.filterNot { ':' in it }.map { IpNetwork.V4(it) }
+    private val v6 = CIDRS.filter { ':' in it }.map { IpNetwork.V6(it) }
+
+    fun contains(host: String): Boolean = when (val address = literal(host.removeSurrounding("[", "]"))) {
+        is IpAddress.V4 -> v4.any { address in it }
+        is IpAddress.V6 -> v6.any { address in it }
+        null -> false
     }
 
-    fun contains(host: String): Boolean {
-        val address = literal(host.removeSurrounding("[", "]")) ?: return false
-        return ranges.any { (network, prefix) -> network.size == address.size && address.matches(network, prefix) }
-    }
-
-    private fun literal(host: String): ByteArray? {
-        val canonical = RuleValues.Cidr.normalize(host)?.substringBefore('/') ?: return null
-        return InetAddress.getByName(canonical).address
-    }
-
-    private fun ByteArray.matches(network: ByteArray, prefix: Int): Boolean {
-        val whole = prefix / Byte.SIZE_BITS
-        if ((0 until whole).any { this[it] != network[it] }) return false
-        val rest = prefix % Byte.SIZE_BITS
-        if (rest == 0) return true
-        val mask = (0xFF shl (Byte.SIZE_BITS - rest)) and 0xFF
-        return (this[whole].toInt() and mask) == (network[whole].toInt() and mask)
-    }
+    private fun literal(host: String): IpAddress<*, *>? = runCatching { IpAddress(host.trim().lowercase()) }.getOrNull()
 }

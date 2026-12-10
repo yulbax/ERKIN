@@ -37,7 +37,7 @@ class AppRulesTableTest {
         val repository = ConfigBackupRepository(
             database,
             ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog),
-            ByeDpiSiteLists(database),
+            ByeDpiSiteLists(database) { "en" },
             testDeviceIdentity(),
             appsCanBypass = true
         )

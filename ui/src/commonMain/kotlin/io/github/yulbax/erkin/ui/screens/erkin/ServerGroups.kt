@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
 import io.github.yulbax.erkin.ui.components.serverName
-import io.github.yulbax.erkin.util.formatBytes
+import io.github.yulbax.erkin.ui.components.formatBytes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box

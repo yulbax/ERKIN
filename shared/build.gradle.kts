@@ -38,6 +38,7 @@ kotlin {
             implementation(libs.androidx.sqlite.bundled)
             api(libs.kotlinx.io.core)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.cidre)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.snakeyaml.engine)
         }

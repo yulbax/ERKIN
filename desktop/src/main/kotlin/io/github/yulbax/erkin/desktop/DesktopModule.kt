@@ -49,6 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.io.files.Path
 import org.koin.dsl.module
+import java.util.Locale
 
 val desktopModule = module {
     includes(platformModule)
@@ -62,7 +63,7 @@ val desktopModule = module {
     single { SettingsRepository(get(), get()) }
     single { ByeDpiHistory(get(), get()) }
     single { TestNetworkSource.fixed(TestNetwork.Unknown) }
-    single { ByeDpiSiteLists(get()) }
+    single { ByeDpiSiteLists(get()) { Locale.getDefault().language } }
     single { ByeDpiSiteCheck(ServiceSiteTester(get()), get<ByeDpiSiteLists>()::active) }
     single {
         val log = get<AppLog>()

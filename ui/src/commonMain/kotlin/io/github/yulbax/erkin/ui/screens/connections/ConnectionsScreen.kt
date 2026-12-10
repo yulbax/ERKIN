@@ -83,7 +83,7 @@ import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.screens.rules.RuleDialog
-import io.github.yulbax.erkin.util.formatBytes
+import io.github.yulbax.erkin.ui.components.formatBytes
 import io.github.yulbax.erkin.vpn.connections.ConnectionRoute
 import io.github.yulbax.erkin.vpn.connections.HostActivity
 import io.github.yulbax.erkin.vpn.connections.RouteOrigin

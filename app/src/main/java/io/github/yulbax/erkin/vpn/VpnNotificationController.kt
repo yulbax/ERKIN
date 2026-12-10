@@ -12,7 +12,7 @@ import androidx.core.app.ServiceCompat
 import io.github.yulbax.erkin.MainActivity
 import io.github.yulbax.erkin.R
 import io.github.yulbax.erkin.util.createNotificationChannel
-import io.github.yulbax.erkin.util.formatRate
+import io.github.yulbax.erkin.ui.components.formatRate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job

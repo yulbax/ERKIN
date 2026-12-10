@@ -1,4 +1,4 @@
-package io.github.yulbax.erkin.util
+package io.github.yulbax.erkin.ui.components
 
 import java.util.Locale
 

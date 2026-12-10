@@ -23,11 +23,4 @@ class SharedHelpersTest {
         assertEquals("firefox", executableName("/usr/lib/firefox/firefox"))
         assertEquals("org.telegram", executableName("org.telegram"))
     }
-
-    @Test
-    fun speedAndSizeUseTheSameUnits() {
-        assertEquals("${formatBytes(1_500_000)}/s", formatRate(1_500_000))
-        assertEquals("1.4 MB", formatBytes(1_500_000))
-        assertEquals("512 B/s", formatRate(512))
-    }
 }

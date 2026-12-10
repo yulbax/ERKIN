@@ -45,7 +45,7 @@ import io.github.yulbax.erkin.ui.screens.apps.channelColor
 import io.github.yulbax.erkin.ui.screens.apps.channelTint
 import io.github.yulbax.erkin.ui.screens.apps.warningColor
 import androidx.compose.ui.graphics.compositeOver
-import io.github.yulbax.erkin.util.formatRate
+import io.github.yulbax.erkin.ui.components.formatRate
 import io.github.yulbax.erkin.vpn.ConnectionStats
 import io.github.yulbax.erkin.vpn.HealthChannel
 import io.github.yulbax.erkin.vpn.VpnState

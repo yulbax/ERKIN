@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.data.byedpi
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.vpn.SiteGroup
 import io.github.yulbax.erkin.vpn.SiteListPreset
-import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -13,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 
 class ByeDpiSiteLists(
     private val database: AppDatabase,
-    private val language: () -> String = { Locale.getDefault().language }
+    private val language: () -> String
 ) {
     private val dao: SiteListDao get() = database.siteListDao()
     private val seeding = Mutex()

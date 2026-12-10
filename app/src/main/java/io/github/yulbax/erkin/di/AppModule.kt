@@ -54,6 +54,7 @@ import io.github.yulbax.erkin.ui.platform.appsCanBypass
 import org.koin.core.annotation.ComponentScan
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single
+import java.util.Locale
 
 @Module
 @ComponentScan("io.github.yulbax.erkin")
@@ -88,7 +89,7 @@ class AppModule {
     fun testNetworkSource(context: Context): TestNetworkSource = AndroidTestNetworkSource(context.applicationContext)
 
     @Single
-    fun byeDpiSiteLists(database: AppDatabase): ByeDpiSiteLists = ByeDpiSiteLists(database)
+    fun byeDpiSiteLists(database: AppDatabase): ByeDpiSiteLists = ByeDpiSiteLists(database) { Locale.getDefault().language }
 
     @Single
     fun byeDpiSiteCheck(context: Context, log: AppLog, siteLists: ByeDpiSiteLists): ByeDpiSiteCheck =
