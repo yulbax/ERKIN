@@ -24,6 +24,7 @@ const (
 	settingsInterface       = "org.freedesktop.NetworkManager.Settings"
 	settingsConnection      = "org.freedesktop.NetworkManager.Settings.Connection"
 	unknownDevice           = "org.freedesktop.NetworkManager.UnknownDevice"
+	permissionDenied        = "org.freedesktop.NetworkManager.PermissionDenied"
 	addInMemory             = 2
 	tunType                 = "tun"
 	routeAllDomains         = "~."
@@ -60,6 +61,9 @@ func openTunnel(config string) (string, tunnelSession, error) {
 	}
 	tunnel, resolvers, err := activateUserTunnel(tun)
 	if err != nil {
+		if dbusErrorName(err) == permissionDenied {
+			return "", nil, fmt.Errorf("NetworkManager does not allow this session to create the tunnel (%w); run erkin as root or from a local desktop session", err)
+		}
 		return "", nil, fmt.Errorf("NetworkManager could not create the tunnel: %w", err)
 	}
 	fd, err := attachTun(tun.name)
@@ -75,6 +79,19 @@ func openTunnel(config string) (string, tunnelSession, error) {
 	}
 	tunnel.name, tunnel.config, tunnel.fd, tunnel.resolvers = tun.name, config, fd, resolvers
 	return adopted, tunnel, nil
+}
+
+func networkManagerRunning() bool {
+	bus, err := dbus.ConnectSystemBus()
+	if err != nil {
+		return false
+	}
+	defer bus.Close()
+	var owned bool
+	if err = bus.BusObject().Call("org.freedesktop.DBus.NameHasOwner", 0, networkManager).Store(&owned); err != nil {
+		return false
+	}
+	return owned
 }
 
 func activateUserTunnel(tun tunDevice) (*userTunnel, []string, error) {

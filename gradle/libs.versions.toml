@@ -36,6 +36,7 @@ snakeyamlEngineKmp = "5.0.0"
 kotlincryptoHash = "0.8.0"
 kotlincryptoRandom = "0.6.0"
 ktor = "3.6.2"
+kmpProcess = "0.5.0"
 atomicfu = "0.33.0"
 
 [libraries]
@@ -88,6 +89,7 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-curl = { module = "io.ktor:ktor-client-curl", version.ref = "ktor" }
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
 ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
+kmp-process = { module = "io.matthewnelson.kmp-process:process", version.ref = "kmpProcess" }
 kotlincrypto-hash-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincryptoHash" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomVersion" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "roomVersion" }

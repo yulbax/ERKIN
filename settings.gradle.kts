@@ -28,4 +28,5 @@ if (!providers.gradleProperty("erkin.desktopOnly").isPresent) include(":app")
 include(":shared")
 include(":ui")
 include(":desktop")
+include(":cli")
  

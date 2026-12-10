@@ -1,0 +1,10 @@
+headers = liberkin-core.h
+staticLibraries = liberkin-core.a libciadpi-blob.a
+linkerOpts = -lpthread -lresolv
+---
+extern const unsigned char _binary_ciadpi_start[];
+extern const unsigned char _binary_ciadpi_end[];
+
+static inline const unsigned char *erkin_ciadpi_image(void) { return _binary_ciadpi_start; }
+
+static inline unsigned long erkin_ciadpi_size(void) { return (unsigned long) (_binary_ciadpi_end - _binary_ciadpi_start); }

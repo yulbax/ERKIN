@@ -7,3 +7,7 @@ func openTunnel(config string) (string, tunnelSession, error) {
 }
 
 func dropStaleTunnels(string) {}
+
+func networkManagerRunning() bool {
+	return false
+}
