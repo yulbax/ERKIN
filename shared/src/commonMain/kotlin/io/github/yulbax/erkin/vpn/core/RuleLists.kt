@@ -1,7 +1,6 @@
 package io.github.yulbax.erkin.vpn.core
 
 import java.security.MessageDigest
-import java.util.Locale
 
 enum class RuleSetKind(val behavior: String) {
     DOMAIN("domain"),
@@ -44,10 +43,10 @@ object RuleLists {
     }
 
     fun country(code: String): RuleListSource =
-        RuleListSource(COUNTRY_URL_PREFIX + code.lowercase(Locale.ROOT) + COUNTRY_URL_SUFFIX, RuleSetKind.IPCIDR)
+        RuleListSource(COUNTRY_URL_PREFIX + code.lowercase() + COUNTRY_URL_SUFFIX, RuleSetKind.IPCIDR)
 
     fun geoSite(name: String): RuleListSource =
-        RuleListSource(COUNTRY_DOMAINS_URL_PREFIX + name.lowercase(Locale.ROOT) + COUNTRY_URL_SUFFIX, RuleSetKind.DOMAIN)
+        RuleListSource(COUNTRY_DOMAINS_URL_PREFIX + name.lowercase() + COUNTRY_URL_SUFFIX, RuleSetKind.DOMAIN)
 
     fun parts(source: RuleListSource): List<RuleListSource> {
         val domains = countryOf(source.url)?.let(COUNTRY_DOMAIN_LISTS::get) ?: return listOf(source)

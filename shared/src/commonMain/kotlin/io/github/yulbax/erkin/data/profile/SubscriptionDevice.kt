@@ -1,9 +1,9 @@
 package io.github.yulbax.erkin.data.profile
 
-import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.uuid.Uuid
 
 data class DeviceIdentity(
     val hwid: String,
@@ -24,7 +24,7 @@ data class DeviceIdentity(
 
         fun isValidHwid(value: String): Boolean = HWID_FORMAT.matches(value)
 
-        fun randomHwid(): String = UUID.randomUUID().toString()
+        fun randomHwid(): String = Uuid.random().toString()
     }
 }
 

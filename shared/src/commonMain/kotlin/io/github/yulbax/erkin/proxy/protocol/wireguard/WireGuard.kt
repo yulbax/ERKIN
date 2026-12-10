@@ -7,7 +7,7 @@ import io.github.yulbax.erkin.proxy.ShareLink
 import io.github.yulbax.erkin.proxy.protocol.title
 import io.github.yulbax.erkin.vpn.core.EngineRequirement
 import kotlinx.serialization.json.JsonObject
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 object WireGuard : LinkHandler, DocumentHandler {
     override val coreType = "wireguard"
@@ -63,7 +63,7 @@ object WireGuard : LinkHandler, DocumentHandler {
 
     private fun requireKey(value: String?, label: String): String {
         val key = requireNotNull(value?.trim()?.takeIf { it.isNotEmpty() }) { "missing $label" }
-        val decoded = runCatching { Base64.getDecoder().decode(key) }.getOrNull()
+        val decoded = runCatching { Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(key) }.getOrNull()
         require(decoded?.size == KEY_BYTES) { "invalid $label" }
         return key
     }
