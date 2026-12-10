@@ -11,7 +11,7 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("erkin.versionName").get()
-val byeDpiVersion = "17.3"
+val byeDpiVersion = providers.gradleProperty("erkin.byeDpiVersion").get()
 val testing = providers.gradleProperty("erkin.testing").map(String::toBoolean).getOrElse(false)
 val buildHash = runCatching {
     providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.get().trim()
@@ -168,7 +168,7 @@ val prepareLinuxBinaries = registerBundledBinaries(
     executableSuffix = "",
     byeDpiArchive = ByeDpiArchive(
         name = "byedpi-$byeDpiVersion-x86_64.tar.gz",
-        sha256 = "98f73c32eacb571ebd88d790f6376ed9e70f02d44c1fe862472ecea75cd7117d",
+        sha256 = providers.gradleProperty("erkin.byeDpiLinuxX64Sha256").get(),
         entry = "ciadpi-x86_64"
     )
 )

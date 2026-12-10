@@ -1,28 +1,29 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.service.ServiceClient
+import io.github.yulbax.erkin.service.ServiceConnector
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.core
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-sealed class DesktopService(protected val log: AppLog) {
+sealed class DesktopService(protected val log: AppLog) : ServiceConnector {
     @Volatile var hello: ServiceClient.Hello? = null
         private set
 
-    abstract fun connect(): ServiceClient
+    abstract override fun connect(): ServiceClient
 
-    abstract fun control(): ServiceClient
+    abstract override fun control(): ServiceClient
 
-    abstract fun running(): ServiceClient?
+    abstract override fun running(): ServiceClient?
 
     fun connectAtLaunch() {
         runCatching { connect() }.onFailure { log.w(TAG, "could not start the ERKIN core", it) }
     }
 
     @Synchronized
-    fun peek(): ServiceClient.Hello? = running()?.let { hello }
+    override fun peek(): ServiceClient.Hello? = running()?.let { hello }
 
     @Synchronized
     fun clearCoreLog() {

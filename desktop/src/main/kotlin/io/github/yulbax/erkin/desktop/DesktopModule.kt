@@ -1,5 +1,10 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.service.ServiceConnectionTable
+import io.github.yulbax.erkin.service.ServiceEngine
+import io.github.yulbax.erkin.service.ServiceLatencyTester
+import io.github.yulbax.erkin.service.ServiceRuleListStore
+import io.github.yulbax.erkin.service.ServiceSiteTester
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.ui.platform.appsCanBypass
@@ -11,6 +16,7 @@ import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
+import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.TestNetwork
 import io.github.yulbax.erkin.vpn.core.TestNetworkSource
 import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
@@ -43,6 +49,7 @@ import io.github.yulbax.erkin.vpn.VpnController
 import io.github.yulbax.erkin.vpn.VpnSessionFactory
 import io.github.yulbax.erkin.vpn.VpnSessionStore
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,7 +71,7 @@ val desktopModule = module {
     single { ByeDpiHistory(get(), get()) }
     single { TestNetworkSource.fixed(TestNetwork.Unknown) }
     single { ByeDpiSiteLists(get()) { Locale.getDefault().language } }
-    single { ByeDpiSiteCheck(ServiceSiteTester(get()), get<ByeDpiSiteLists>()::active) }
+    single { ByeDpiSiteCheck(ServiceSiteTester(get<DesktopService>()), get<ByeDpiSiteLists>()::active) }
     single {
         val log = get<AppLog>()
         ByeDpiStrategyRunner(
@@ -105,9 +112,9 @@ val desktopModule = module {
         }
     }
     single<VersionInfo> { DesktopVersionInfo(get()) }
-    single { RuleListDatabase(DesktopRuleListStore(get()), get<AppDatabase>().ruleListDao(), get()) }
-    single { ServerLatencyProbe(get(), { get<VpnStateRepository>().stats.value.byeDpiPort }, ServiceLatencyTester(get())) }
-    single { ConnectionMonitor(ServiceConnectionTable(get()), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    single { RuleListDatabase(desktopRuleListStore(get()), get<AppDatabase>().ruleListDao(), get()) }
+    single { ServerLatencyProbe(get(), { get<VpnStateRepository>().stats.value.byeDpiPort }, ServiceLatencyTester(get<DesktopService>())) }
+    single { ConnectionMonitor(ServiceConnectionTable(get<DesktopService>()), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<InstalledAppsSource>(createdAtStart = true) {
         val settings = get<SettingsRepository>()
         ProcessInstalledApps(
@@ -137,7 +144,7 @@ val desktopModule = module {
                     service = service,
                     directProcesses = listOf(DesktopPaths.ciadpi.name),
                     desktopOs = get<DesktopSystem>().desktopOs,
-                    systemDns = get(),
+                    systemDns = get<SystemDnsSource>()::detect,
                     listener = controller,
                     log = log
                 ),
@@ -157,3 +164,9 @@ val desktopModule = module {
     single { UpdateDownloader(get()) }
     single<UpdatePlatform> { DesktopUpdatePlatform(get(), get()) }
 }
+
+private fun desktopRuleListStore(service: DesktopService) = ServiceRuleListStore(
+    service = service,
+    staging = Path(DesktopPaths.dataDir.path, RuleLists.DIRECTORY),
+    modifiedAt = { path -> File(path.toString()).takeIf(File::isFile)?.lastModified() }
+)

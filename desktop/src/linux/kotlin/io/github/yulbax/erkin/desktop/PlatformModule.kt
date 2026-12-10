@@ -13,5 +13,5 @@ val platformModule = module {
     single<DesktopPrograms> { LinuxPrograms }
     single<TrayHost> { LinuxTrayHost }
     single<WindowChrome> { LinuxWindowChrome }
-    single<SystemDnsSource> { ResolvConfDns }
+    single<SystemDnsSource> { LinuxSystemDns }
 }
