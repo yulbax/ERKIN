@@ -208,10 +208,6 @@ actual object AppLocale {
     }
 }
 
-actual val platformNewAppsConnectionType: ConnectionType = ConnectionType.VPN
-
-actual val supportsSystemAppsFilter: Boolean = true
-
 actual val appsCanBypass: Boolean = true
 
 actual val scrollbarEdgeInset: Dp = 0.dp

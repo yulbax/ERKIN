@@ -40,14 +40,14 @@ enum class AppScope {
     operator fun contains(app: AppInfo): Boolean = app.listedUnderSystem == (this == SYSTEM)
 }
 
-internal fun ServerChoices.boundServers(apps: List<AppInfo>): List<Pair<Long, Int>> =
+fun ServerChoices.boundServers(apps: List<AppInfo>): List<Pair<Long, Int>> =
     apps.mapNotNull { app -> (current(app) as? CurrentServer.Bound)?.serverId }
         .groupingBy { it }
         .eachCount()
         .toList()
         .sortedWith(compareByDescending<Pair<Long, Int>> { it.second }.thenBy { it.first })
 
-internal fun matchesAppQuery(name: String, packageName: String, query: String): Boolean =
+fun matchesAppQuery(name: String, packageName: String, query: String): Boolean =
     query.isBlank() || name.contains(query, ignoreCase = true) || packageName.contains(query, ignoreCase = true)
 
 internal fun filterApps(apps: List<AppInfo>, query: String, scope: AppScope, filter: AppFilter?): List<AppInfo> =

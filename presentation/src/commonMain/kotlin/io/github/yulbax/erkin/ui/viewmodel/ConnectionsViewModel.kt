@@ -16,6 +16,7 @@ import io.github.yulbax.erkin.vpn.connections.AppActivity
 import io.github.yulbax.erkin.vpn.connections.ConnectionMonitor
 import io.github.yulbax.erkin.vpn.connections.RuleIndex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

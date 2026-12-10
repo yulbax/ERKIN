@@ -25,14 +25,13 @@ import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import io.github.yulbax.erkin.proxy.protocol.OpenVpn
-import io.github.yulbax.erkin.ui.res.Res
-import io.github.yulbax.erkin.ui.res.server_group_default
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.redactSensitiveData
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -45,7 +44,6 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.Source
-import org.jetbrains.compose.resources.getString
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -95,6 +93,10 @@ data class ServersUiState(
     fun search(query: String): List<ServerNode> = tree.search(ServerFolder.Root, query)
 }
 
+fun interface DefaultGroupName {
+    suspend fun numbered(number: Int): String
+}
+
 class ProfileViewModel(
     private val profileRepository: ProfileRepository,
     private val settingsRepository: SettingsRepository,
@@ -103,7 +105,8 @@ class ProfileViewModel(
     private val log: AppLog,
     private val states: VpnStateRepository,
     stored: StoredDataCache,
-    ruleListDatabase: RuleListDatabase
+    ruleListDatabase: RuleListDatabase,
+    private val defaultGroupName: DefaultGroupName
 ) : ViewModel() {
 
     private val _error = MutableStateFlow<ServerError?>(null)
@@ -291,7 +294,7 @@ class ProfileViewModel(
         val taken = profileRepository.groups.first().mapNotNullTo(HashSet()) { it.name }
         var number = 1
         while (true) {
-            val name = getString(Res.string.server_group_default, number)
+            val name = defaultGroupName.numbered(number)
             if (name !in taken) return name
             number++
         }

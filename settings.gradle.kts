@@ -26,6 +26,7 @@ dependencyResolutionManagement {
 rootProject.name = "ERKIN"
 if (!providers.gradleProperty("erkin.desktopOnly").isPresent) include(":app")
 include(":shared")
+include(":presentation")
 include(":ui")
 include(":desktop")
 include(":cli")

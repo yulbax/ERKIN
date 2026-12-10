@@ -63,8 +63,6 @@ expect object AppLocale {
     fun apply(tag: String?)
 }
 
-expect val supportsSystemAppsFilter: Boolean
-
 expect val appsCanBypass: Boolean
 
 val newAppsChannels: List<ConnectionType> = ConnectionType.FOR_NEW_APPS.filter { appsCanBypass || it != ConnectionType.BYPASS }
@@ -82,7 +80,5 @@ expect val drawerSwipeToOpen: Boolean
 expect val supportsAppIcons: Boolean
 
 expect val bundledTextFontFamily: FontFamily?
-
-expect val platformNewAppsConnectionType: ConnectionType
 
 expect val platformTextStyle: PlatformTextStyle?

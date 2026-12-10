@@ -161,7 +161,7 @@ data class ServerPickerPage(
     }
 }
 
-internal fun serverPickerPage(
+fun serverPickerPage(
     choices: ServerChoices,
     query: String,
     folder: ServerFolder,

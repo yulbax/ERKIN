@@ -156,8 +156,6 @@ internal fun renderSvg(bytes: ByteArray, size: Int): ImageBitmap {
 }
 
 object DesktopShell {
-    @Volatile var newAppsConnectionType: ConnectionType = ConnectionType.VPN
-        private set
     @Volatile var executableIcon: ((path: String, size: Int) -> BufferedImage?)? = null
         private set
     @Volatile var revealInFolder: ((path: String) -> Unit)? = null
@@ -168,7 +166,7 @@ object DesktopShell {
         executableIcon: ((path: String, size: Int) -> BufferedImage?)?,
         revealInFolder: ((path: String) -> Unit)?
     ) {
-        this.newAppsConnectionType = newAppsConnectionType
+        DesktopAppDefaults.install(newAppsConnectionType)
         this.executableIcon = executableIcon
         this.revealInFolder = revealInFolder
     }
@@ -234,10 +232,6 @@ private fun chooseFile(title: String, mode: Int, suggestedName: String?): File? 
     val name = dialog.file ?: return null
     return File(dialog.directory, name)
 }
-
-actual val platformNewAppsConnectionType: ConnectionType get() = DesktopShell.newAppsConnectionType
-
-actual val supportsSystemAppsFilter: Boolean = false
 
 actual val appsCanBypass: Boolean = false
 
