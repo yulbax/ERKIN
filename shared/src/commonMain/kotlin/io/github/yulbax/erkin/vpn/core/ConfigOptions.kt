@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.vpn.core
 
-import java.net.URI
+import io.github.yulbax.erkin.util.absoluteUrl
+import io.github.yulbax.erkin.util.scheme
 
 enum class Ipv6Mode(val wire: String) {
     DISABLE("disable"),
@@ -93,9 +94,9 @@ data class ServiceDns(val addresses: List<String>, val system: Boolean) {
             val input = raw.trim()
             if ("://" !in input) return IpLiteral.normalize(input)
             if ('#' in input) return null
-            val uri = runCatching { URI(input) }.getOrNull() ?: return null
-            val scheme = uri.scheme?.lowercase()?.takeIf { it in SCHEMES } ?: return null
-            IpLiteral.normalize(uri.host ?: return null) ?: return null
+            val url = absoluteUrl(input) ?: return null
+            val scheme = url.scheme.takeIf { it in SCHEMES } ?: return null
+            IpLiteral.normalize(url.host) ?: return null
             return scheme + input.substring(input.indexOf("://"))
         }
 

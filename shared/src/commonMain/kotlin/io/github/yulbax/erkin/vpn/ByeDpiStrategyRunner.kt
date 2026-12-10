@@ -6,8 +6,8 @@ import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.ByeDpiProcess
 import io.github.yulbax.erkin.vpn.core.ByeDpiReachability
 import io.github.yulbax.erkin.vpn.core.freeLoopbackPort
-import java.net.InetSocketAddress
-import java.net.Socket
+import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.aSocket
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
 enum class StrategyRunKind { Single, Saved, Search }
@@ -118,10 +118,12 @@ class ByeDpiStrategyRunner(
         }
     }
 
-    private suspend fun awaitPort(port: Int): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun awaitPort(port: Int): Boolean = SelectorManager(Dispatchers.IO).use { selector ->
         repeat(PORT_ATTEMPTS) {
-            val open = runCatching { Socket().use { it.connect(InetSocketAddress(LOOPBACK, port), PORT_CONNECT.inWholeMilliseconds.toInt()) } }.isSuccess
-            if (open) return@withContext true
+            val open = withTimeoutOrNull(PORT_CONNECT) {
+                runCatching { aSocket(selector).tcp().connect(LOOPBACK, port).close() }.isSuccess
+            } == true
+            if (open) return true
             delay(PORT_RETRY)
         }
         false

@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.vpn.core
 
-import java.net.URI
+import io.github.yulbax.erkin.util.absoluteUrl
+import io.github.yulbax.erkin.util.scheme
 
 object RemoteDns {
     private val SCHEMES = setOf("tls", "https", "quic", "udp", "tcp")
@@ -12,8 +13,8 @@ object RemoteDns {
         val input = value.trim()
         if (input.isEmpty() || input.length > MAX_LENGTH || input.any { it.isWhitespace() || it == '#' }) return null
         val url = if ("://" in input) input else "${defaultScheme(input)}://${if (':' in input && '[' !in input) "[$input]" else input}"
-        val uri = runCatching { URI(url) }.getOrNull() ?: return null
-        if (uri.scheme?.lowercase() !in SCHEMES || uri.host.isNullOrEmpty()) return null
+        val parsed = absoluteUrl(url) ?: return null
+        if (parsed.scheme !in SCHEMES || parsed.host.isEmpty()) return null
         return url
     }
 

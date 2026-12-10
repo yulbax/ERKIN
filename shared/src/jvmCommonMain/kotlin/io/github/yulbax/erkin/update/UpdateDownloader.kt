@@ -4,6 +4,9 @@ import java.io.File
 import java.io.IOException
 import io.github.yulbax.erkin.vpn.DownloadRoute
 import java.security.MessageDigest
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -17,31 +20,24 @@ class UpdateDownloader(private val route: DownloadRoute = DownloadRoute()) {
             val target = File(dir, asset.name)
             val partial = File(dir, asset.name + PARTIAL_SUFFIX)
             val context = coroutineContext
-            val actual = route.fetch(asset.url) { connection ->
-                connection.connectTimeout = TIMEOUT.inWholeMilliseconds.toInt()
-                connection.readTimeout = TIMEOUT.inWholeMilliseconds.toInt()
+            val actual = route.fetch(asset.url, TIMEOUT) { response ->
                 val digest = MessageDigest.getInstance("SHA-256")
-                try {
-                    val code = connection.responseCode
-                    if (code !in 200..299) throw IOException("HTTP $code")
-                    val total = connection.contentLengthLong.takeIf { it > 0 } ?: asset.size.takeIf { it > 0 }
-                    connection.inputStream.use { input ->
-                        partial.outputStream().use { output ->
-                            val buffer = ByteArray(BUFFER_SIZE)
-                            var done = 0L
-                            while (true) {
-                                context.ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                                digest.update(buffer, 0, read)
-                                done += read
-                                onProgress(total?.let { (done.toFloat() / it).coerceIn(0f, 1f) })
-                            }
-                        }
+                val code = response.status.value
+                if (code !in 200..299) throw IOException("HTTP $code")
+                val total = response.contentLength()?.takeIf { it > 0 } ?: asset.size.takeIf { it > 0 }
+                val input = response.bodyAsChannel()
+                partial.outputStream().use { output ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var done = 0L
+                    while (true) {
+                        context.ensureActive()
+                        val read = input.readAvailable(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                        done += read
+                        onProgress(total?.let { (done.toFloat() / it).coerceIn(0f, 1f) })
                     }
-                } finally {
-                    connection.disconnect()
                 }
                 digest.digest().joinToString("") { "%02x".format(it) }
             }

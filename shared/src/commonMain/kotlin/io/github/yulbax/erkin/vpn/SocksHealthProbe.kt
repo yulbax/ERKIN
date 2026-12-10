@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.vpn.core.VpnEngine
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpMethod
 import kotlin.time.Duration.Companion.milliseconds
 
 class SocksHealthProbe(byeDpiProbeUrl: String) : ChannelProbe {
@@ -10,7 +12,7 @@ class SocksHealthProbe(byeDpiProbeUrl: String) : ChannelProbe {
     override suspend fun byeDpiReachable(port: Int): Boolean {
         repeat(BYEDPI_ATTEMPTS) { attempt ->
             val index = (lastGoodByeDpi + attempt) % byeDpiCandidates.size
-            if (SocksHttp.request(port, byeDpiCandidates[index], "HEAD", BYEDPI_TIMEOUT, null) { it.responseCode } != null) {
+            if (SocksHttp.request(port, byeDpiCandidates[index], HttpMethod.Head, BYEDPI_TIMEOUT, null) { it.status } != null) {
                 lastGoodByeDpi = index
                 return true
             }
@@ -20,8 +22,8 @@ class SocksHealthProbe(byeDpiProbeUrl: String) : ChannelProbe {
     }
 
     override suspend fun country(engine: VpnEngine): String? =
-        SocksHttp.request(engine.probeSocksPort, GEO_URL, "GET", GEO_TIMEOUT, SocksCredentials(engine.probeUsername, engine.probePassword)) { connection ->
-            val body = connection.inputStream.use { it.readBytes().decodeToString() }
+        SocksHttp.request(engine.probeSocksPort, GEO_URL, HttpMethod.Get, GEO_TIMEOUT, SocksCredentials(engine.probeUsername, engine.probePassword)) { response ->
+            val body = response.bodyAsText()
             COUNTRY_REGEX.find(body)?.groupValues?.get(1)?.uppercase()?.takeIf { it != UNKNOWN_COUNTRY }
         }
 

@@ -42,6 +42,12 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.snakeyaml.engine.kmp)
             implementation(libs.kotlincrypto.hash.sha2)
+            implementation(libs.kotlincrypto.random)
+            api(libs.ktor.client.core)
+            implementation(libs.ktor.network)
+        }
+        getByName("jvmCommonMain").dependencies {
+            implementation(libs.ktor.client.android)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.junit)

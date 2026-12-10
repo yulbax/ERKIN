@@ -8,6 +8,10 @@ import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,7 +27,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
-import kotlinx.io.asSource
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -232,30 +235,23 @@ class RuleListDatabase(
     private suspend fun fetch(url: String, target: Path) {
         val context = currentCoroutineContext()
         try {
-            route.fetch(url) { connection ->
-                connection.connectTimeout = TIMEOUT.inWholeMilliseconds.toInt()
-                connection.readTimeout = TIMEOUT.inWholeMilliseconds.toInt()
-                try {
-                    val code = connection.responseCode
-                    if (code !in 200..299) throw RuleListException(RuleListFailure.DOWNLOAD, "HTTP $code")
-                    if (connection.contentType.orEmpty().startsWith(HTML_TYPE)) throw RuleListException(RuleListFailure.NOT_A_LIST)
-                    if (connection.contentLengthLong > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
-                    connection.inputStream.asSource().buffered().use { input ->
-                        SystemFileSystem.sink(target).buffered().use { output ->
-                            val buffer = ByteArray(BUFFER_SIZE)
-                            var done = 0L
-                            while (true) {
-                                context.ensureActive()
-                                val read = input.readAtMostTo(buffer)
-                                if (read < 0) break
-                                done += read
-                                if (done > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
-                                output.write(buffer, 0, read)
-                            }
-                        }
+            route.fetch(url, TIMEOUT) { response ->
+                val code = response.status.value
+                if (code !in 200..299) throw RuleListException(RuleListFailure.DOWNLOAD, "HTTP $code")
+                if (response.headers[HttpHeaders.ContentType].orEmpty().startsWith(HTML_TYPE)) throw RuleListException(RuleListFailure.NOT_A_LIST)
+                if ((response.contentLength() ?: 0) > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
+                val input = response.bodyAsChannel()
+                SystemFileSystem.sink(target).buffered().use { output ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var done = 0L
+                    while (true) {
+                        context.ensureActive()
+                        val read = input.readAvailable(buffer)
+                        if (read < 0) break
+                        done += read
+                        if (done > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
+                        output.write(buffer, 0, read)
                     }
-                } finally {
-                    connection.disconnect()
                 }
             }
         } catch (error: RuleListException) {

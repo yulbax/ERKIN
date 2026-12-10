@@ -32,6 +32,7 @@ class SubscriptionHeadersTest {
         assertNull(SubscriptionHeaders.link("javascript:alert(1)"))
         assertNull(SubscriptionHeaders.link("file:///etc/passwd"))
         assertNull(SubscriptionHeaders.link("/relative/path"))
+        assertNull(SubscriptionHeaders.link("https://"))
         assertNull(SubscriptionHeaders.link("  "))
         assertNull(SubscriptionHeaders.link(null))
         assertNull(SubscriptionHeaders.link("https://t.example/" + "a".repeat(2048)))

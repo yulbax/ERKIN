@@ -13,6 +13,12 @@ class HttpSubscriptionDeviceTest {
     private val received = mutableMapOf<String, String?>()
     private var userAgent: String? = null
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/moved/") { exchange ->
+            val target = if (exchange.requestURI.path == "/moved/far") "/moved/near" else "../sub"
+            exchange.responseHeaders.add("Location", target)
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
         createContext("/") { exchange ->
             listOf("x-hwid", "x-device-os", "x-ver-os", "x-device-model").forEach { received[it] = exchange.requestHeaders.getFirst(it) }
             userAgent = exchange.requestHeaders.getFirst("User-Agent")
@@ -47,6 +53,13 @@ class HttpSubscriptionDeviceTest {
         HttpSubscriptionProfileSource().fetch(url)
 
         assertEquals("clash.meta", userAgent)
+    }
+
+    @Test
+    fun relativeRedirectsLeadToTheSubscription() = runBlocking {
+        val fetched = HttpSubscriptionProfileSource().fetch("http://127.0.0.1:${server.address.port}/moved/far")
+
+        assertEquals(1, fetched.profiles.size)
     }
 
     @Test

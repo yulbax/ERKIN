@@ -1,10 +1,10 @@
 package io.github.yulbax.erkin.data.profile
 
+import io.github.yulbax.erkin.util.absoluteUrl
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.proxy.ParsedProfile
-import java.net.URI
 
 @Entity(tableName = "server_groups", indices = [Index("url")])
 data class ServerGroupEntity(
@@ -46,7 +46,7 @@ data class ServerGroupEntity(
     fun showsAsServer(memberCount: Int): Boolean = memberCount == 1 && kind is GroupKind.Subscription
 
     companion object {
-        fun hostOf(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
+        fun hostOf(url: String): String = absoluteUrl(url)?.host?.takeIf { it.isNotEmpty() } ?: url
     }
 }
 

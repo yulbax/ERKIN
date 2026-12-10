@@ -3,10 +3,8 @@ package io.github.yulbax.erkin.update
 import io.github.yulbax.erkin.util.readBounded
 import java.io.IOException
 import io.github.yulbax.erkin.vpn.DownloadRoute
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
-import kotlinx.io.asSource
-import kotlinx.io.buffered
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -20,7 +18,7 @@ object GitHubReleases {
     private val BUILD_LABEL = Regex("""\(([0-9a-f]{7,40})\)$""")
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun releases(route: DownloadRoute): List<AppRelease> = parse(runInterruptible(Dispatchers.IO) { download(route) })
+    suspend fun releases(route: DownloadRoute): List<AppRelease> = parse(download(route))
 
     fun parse(body: String): List<AppRelease> = json.decodeFromString<List<ReleaseJson>>(body).mapNotNull(::release)
 
@@ -43,18 +41,12 @@ object GitHubReleases {
         )
     }
 
-    private fun download(route: DownloadRoute): String = route.fetch(RELEASES_URL) { connection ->
-        connection.connectTimeout = TIMEOUT.inWholeMilliseconds.toInt()
-        connection.readTimeout = TIMEOUT.inWholeMilliseconds.toInt()
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        try {
-            val code = connection.responseCode
+    private suspend fun download(route: DownloadRoute): String =
+        route.fetch(RELEASES_URL, TIMEOUT, request = { header(HttpHeaders.Accept, "application/vnd.github+json") }) { response ->
+            val code = response.status.value
             if (code !in 200..299) throw IOException("HTTP $code")
-            connection.inputStream.asSource().buffered().use { it.readBounded(MAX_BYTES).decodeToString() }
-        } finally {
-            connection.disconnect()
+            response.readBounded(MAX_BYTES).decodeToString()
         }
-    }
 
     @Serializable
     private class ReleaseJson(

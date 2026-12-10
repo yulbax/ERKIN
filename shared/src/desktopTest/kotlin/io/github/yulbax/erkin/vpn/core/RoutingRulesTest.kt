@@ -46,6 +46,15 @@ class RoutingRulesTest {
     }
 
     @Test
+    fun addressesWithoutAHostAreRejected() {
+        assertNull(RuleValues.Link.normalize("https://"))
+        assertNull(RuleValues.Link.normalize("http://:80/list.txt"))
+        assertNull(RuleValues.Domain.normalize("https://user@/x"))
+        assertEquals("https://example.com/list.txt", RuleValues.Link.normalize(" https://example.com/list.txt "))
+        assertEquals("example.com", RuleValues.Domain.normalize("https://Example.com/path"))
+    }
+
+    @Test
     fun installedListsKeepTheirFileNames() {
         assertEquals("1eff600fcaa08eb9", RuleLists.key("https://example.com/ads.txt"))
     }

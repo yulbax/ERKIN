@@ -1,8 +1,11 @@
 package io.github.yulbax.erkin.vpn
 
 import com.sun.net.httpserver.HttpServer
+import io.ktor.client.statement.bodyAsText
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -24,15 +27,19 @@ class DownloadRouteTest {
     }
 
     @Test
-    fun withoutATunnelTheDownloadGoesDirect() {
-        assertEquals("direct", DownloadRoute().fetch(url) { it.inputStream.use { stream -> stream.readBytes().decodeToString() } })
+    fun withoutATunnelTheDownloadGoesDirect() = runBlocking {
+        assertEquals("direct", DownloadRoute().fetch(url, TIMEOUT) { it.bodyAsText() })
     }
 
     @Test
-    fun anUnreachableTunnelFallsBackToADirectDownload() {
+    fun anUnreachableTunnelFallsBackToADirectDownload() = runBlocking {
         val closedPort = ServerSocket(0).use { it.localPort }
         val route = DownloadRoute().apply { tunnel = SocksEndpoint(closedPort, SocksCredentials("u", "p")) }
 
-        assertEquals("direct", route.fetch(url) { it.inputStream.use { stream -> stream.readBytes().decodeToString() } })
+        assertEquals("direct", route.fetch(url, TIMEOUT) { it.bodyAsText() })
+    }
+
+    private companion object {
+        val TIMEOUT = 5.seconds
     }
 }

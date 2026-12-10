@@ -1,35 +1,32 @@
 package io.github.yulbax.erkin.vpn
 
-import java.io.EOFException
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.URI
-import java.net.UnknownHostException
-import javax.net.ssl.SSLException
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.statement.HttpResponse
+import kotlinx.coroutines.CancellationException
+import kotlin.concurrent.Volatile
+import kotlin.time.Duration
 
 class DownloadRoute {
     @Volatile var tunnel: SocksEndpoint? = null
 
-    fun <T> fetch(url: String, read: (HttpURLConnection) -> T): T {
-        val endpoint = tunnel ?: return read(direct(url))
+    suspend fun <T> fetch(
+        url: String,
+        timeout: Duration,
+        followRedirects: Boolean = true,
+        request: HttpRequestBuilder.() -> Unit = {},
+        read: suspend (HttpResponse) -> T
+    ): T {
+        val endpoint = tunnel ?: return exchange(null, url, timeout, followRedirects, request, read)
         return try {
-            read(SocksHttp.open(url, endpoint))
-        } catch (viaTunnel: IOException) {
-            if (!viaTunnel.isNetworkFailure()) throw viaTunnel
+            exchange(endpoint, url, timeout, followRedirects, request, read)
+        } catch (viaTunnel: Exception) {
+            if (viaTunnel is CancellationException || !viaTunnel.isNetworkFailure()) throw viaTunnel
             try {
-                read(direct(url))
-            } catch (direct: IOException) {
-                direct.addSuppressed(viaTunnel)
+                exchange(null, url, timeout, followRedirects, request, read)
+            } catch (direct: Exception) {
+                if (direct !is CancellationException) direct.addSuppressed(viaTunnel)
                 throw direct
             }
         }
     }
-
-    private fun direct(url: String): HttpURLConnection = URI(url).toURL().openConnection() as HttpURLConnection
-
-    private fun IOException.isNetworkFailure(): Boolean =
-        this is SocketException || this is SocketTimeoutException || this is UnknownHostException ||
-            this is SSLException || this is EOFException
 }

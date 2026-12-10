@@ -1,7 +1,8 @@
 package io.github.yulbax.erkin.vpn.core
 
+import io.github.yulbax.erkin.util.absoluteUrl
+import io.github.yulbax.erkin.util.scheme
 import at.asitplus.cidre.IpAddress
-import java.net.URI
 
 enum class RuleMatch(val wire: String, val mihomo: String, val format: RuleValueFormat) {
     DOMAIN_SUFFIX("suffix", "DOMAIN-SUFFIX", RuleValues.Domain),
@@ -53,7 +54,7 @@ object RuleValues {
     object Domain : RuleValueFormat {
         override fun normalize(raw: String): String? {
             val input = raw.trim().lowercase()
-            val host = if ("://" in input) runCatching { URI(input).host }.getOrNull() ?: return null else input.substringBefore('/')
+            val host = if ("://" in input) absoluteUrl(input)?.host ?: return null else input.substringBefore('/')
             val trimmed = host.removePrefix("*.").trim('.')
             if (trimmed.isEmpty()) return null
             val ascii = runCatching { idnToAscii(trimmed) }.getOrNull()?.lowercase() ?: return null
@@ -92,9 +93,10 @@ object RuleValues {
         private val SCHEMES = setOf("http", "https")
 
         override fun normalize(raw: String): String? {
-            val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return null
-            if (uri.scheme?.lowercase() !in SCHEMES || uri.host.isNullOrEmpty()) return null
-            return uri.toString()
+            val input = raw.trim()
+            val url = absoluteUrl(input) ?: return null
+            if (url.scheme !in SCHEMES || url.host.isEmpty()) return null
+            return input
         }
     }
 

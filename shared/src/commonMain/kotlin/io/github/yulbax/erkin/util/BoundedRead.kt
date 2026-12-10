@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.util
 
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readBuffer
+
 import kotlinx.io.Buffer
 import kotlinx.io.Source
 import kotlinx.io.readByteArray
@@ -11,3 +15,6 @@ fun Source.readBounded(maxBytes: Long): ByteArray {
     }
     return output.readByteArray()
 }
+
+suspend fun HttpResponse.readBounded(maxBytes: Long): ByteArray =
+    bodyAsChannel().readBuffer(maxBytes + 1).use { it.readBounded(maxBytes) }

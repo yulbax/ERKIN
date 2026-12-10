@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.util.absoluteUrl
+import io.github.yulbax.erkin.util.scheme
 import io.github.yulbax.erkin.data.byedpi.SiteHosts
 import io.github.yulbax.erkin.data.byedpi.SiteListBackup
 import io.github.yulbax.erkin.data.byedpi.SiteListDraft
@@ -25,7 +27,6 @@ import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import kotlinx.io.Source
-import java.net.URI
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import io.github.yulbax.erkin.vpn.core.BalancerMode
@@ -168,9 +169,7 @@ object BackupCodec {
     private fun isValidSubscriptionUrl(value: String): Boolean {
         if (value.isBlank()) return true
         if (value.length > MAX_LINK_LENGTH) return false
-        return runCatching {
-            val uri = URI(value)
-            uri.scheme?.lowercase() in setOf("http", "https") && !uri.rawAuthority.isNullOrBlank()
-        }.getOrDefault(false)
+        val url = absoluteUrl(value) ?: return false
+        return url.scheme in setOf("http", "https") && url.host.isNotBlank()
     }
 }
