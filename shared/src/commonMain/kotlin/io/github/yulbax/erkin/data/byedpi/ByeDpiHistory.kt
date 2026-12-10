@@ -5,13 +5,14 @@ import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.vpn.SiteResult
 import io.github.yulbax.erkin.vpn.core.ByeDpiArgs
 import io.github.yulbax.erkin.vpn.core.TestNetwork
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 class ByeDpiHistory(
     private val database: AppDatabase,
     private val settingsRepository: SettingsRepository,
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
     private val dao: ByeDpiHistoryDao get() = database.byeDpiHistoryDao()
 

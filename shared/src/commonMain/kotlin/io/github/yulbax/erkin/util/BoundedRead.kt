@@ -10,7 +10,7 @@ import kotlinx.io.readByteArray
 
 fun Source.readBounded(maxBytes: Long): ByteArray {
     val output = Buffer()
-    while (readAtMostTo(output, DEFAULT_BUFFER_SIZE.toLong()) != -1L) {
+    while (readAtMostTo(output, READ_CHUNK) != -1L) {
         require(output.size <= maxBytes) { "Data exceeds ${maxBytes / 1024 / 1024} MB" }
     }
     return output.readByteArray()
@@ -18,3 +18,5 @@ fun Source.readBounded(maxBytes: Long): ByteArray {
 
 suspend fun HttpResponse.readBounded(maxBytes: Long): ByteArray =
     bodyAsChannel().readBuffer(maxBytes + 1).use { it.readBounded(maxBytes) }
+
+private const val READ_CHUNK = 8192L

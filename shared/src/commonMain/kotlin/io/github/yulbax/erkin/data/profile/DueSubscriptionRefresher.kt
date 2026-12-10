@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.data.profile
 
 import io.github.yulbax.erkin.util.AppLog
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -9,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 class DueSubscriptionRefresher(
     private val repository: ProfileRepository,
     private val log: AppLog,
-    private val nowMs: () -> Long = System::currentTimeMillis
+    private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
     private val mutex = Mutex()
     private val failedAt = mutableMapOf<Long, Long>()

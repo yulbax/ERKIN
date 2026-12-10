@@ -18,6 +18,7 @@ kotlin {
     jvm("desktop") {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
     }
+    linuxX64()
     compilerOptions {
         allWarningsAsErrors.set(true)
         freeCompilerArgs.add("-Xexpect-actual-classes")
@@ -45,9 +46,16 @@ kotlin {
             implementation(libs.kotlincrypto.random)
             api(libs.ktor.client.core)
             implementation(libs.ktor.network)
+            implementation(libs.atomicfu)
         }
         getByName("jvmCommonMain").dependencies {
             implementation(libs.ktor.client.android)
+        }
+        linuxMain.dependencies {
+            implementation(libs.ktor.client.curl)
+        }
+        linuxTest.dependencies {
+            implementation(kotlin("test"))
         }
         getByName("desktopTest").dependencies {
             implementation(libs.junit)
@@ -58,6 +66,7 @@ kotlin {
 dependencies {
     add("kspAndroid", libs.androidx.room.compiler)
     add("kspDesktop", libs.androidx.room.compiler)
+    add("kspLinuxX64", libs.androidx.room.compiler)
 }
 
 ksp {

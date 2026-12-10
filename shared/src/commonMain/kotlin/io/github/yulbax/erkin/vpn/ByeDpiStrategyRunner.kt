@@ -8,9 +8,12 @@ import io.github.yulbax.erkin.vpn.core.ByeDpiReachability
 import io.github.yulbax.erkin.vpn.core.freeLoopbackPort
 import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.aSocket
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -48,6 +51,7 @@ class ByeDpiStrategyRunner(
     private var job: Job? = null
 
     private val leasedPorts = mutableSetOf<Int>()
+    private val leaseLock = SynchronizedObject()
 
     fun start(
         kind: StrategyRunKind,
@@ -109,12 +113,12 @@ class ByeDpiStrategyRunner(
         }
 
     private inner class PortLease : AutoCloseable {
-        val port: Int = synchronized(leasedPorts) {
+        val port: Int = synchronized(leaseLock) {
             generateSequence { freeLoopbackPort() }.first { it !in leasedPorts }.also { leasedPorts += it }
         }
 
         override fun close() {
-            synchronized(leasedPorts) { leasedPorts -= port }
+            synchronized(leaseLock) { leasedPorts -= port }
         }
     }
 

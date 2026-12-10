@@ -8,6 +8,7 @@ import io.github.yulbax.erkin.vpn.core.ByeDpiQualityCheck
 import io.github.yulbax.erkin.vpn.core.GroupHealth
 import io.github.yulbax.erkin.vpn.core.VpnEngine
 import io.github.yulbax.erkin.vpn.core.freeLoopbackPort
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview

@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data.byedpi
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.vpn.SiteGroup
 import io.github.yulbax.erkin.vpn.SiteListPreset
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow

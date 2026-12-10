@@ -36,6 +36,7 @@ snakeyamlEngineKmp = "5.0.0"
 kotlincryptoHash = "0.8.0"
 kotlincryptoRandom = "0.6.0"
 ktor = "3.6.2"
+atomicfu = "0.33.0"
 
 [libraries]
 androidx-compose-material3-v150alpha21 = { module = "androidx.compose.material3:material3", version.ref = "material3Version" }
@@ -82,7 +83,9 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 cidre = { module = "at.asitplus:cidre", version.ref = "cidre" }
 snakeyaml-engine-kmp = { module = "it.krzeminski:snakeyaml-engine-kmp", version.ref = "snakeyamlEngineKmp" }
 kotlincrypto-random = { module = "org.kotlincrypto.random:crypto-rand", version.ref = "kotlincryptoRandom" }
+atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-curl = { module = "io.ktor:ktor-client-curl", version.ref = "ktor" }
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
 ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 kotlincrypto-hash-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincryptoHash" }

@@ -151,5 +151,5 @@ internal fun decodeBase64Lenient(input: String): String? {
         .replace('_', '/')
         .trimEnd('=')
     val padded = normalized.padEnd((normalized.length + 3) / 4 * 4, '=')
-    return runCatching { String(Base64.decode(padded)) }.getOrNull()
+    return runCatching { Base64.decode(padded).decodeToString() }.getOrNull()
 }

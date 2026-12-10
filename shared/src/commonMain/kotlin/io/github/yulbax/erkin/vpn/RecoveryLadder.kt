@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.vpn
 
+import kotlin.concurrent.Volatile
+
 enum class RecoveryStep { RECONNECT, REFRESH_SUBSCRIPTION }
 
 class RecoveryLadder(private val reconnectsBeforeSwitch: Int = RECONNECTS_BEFORE_SWITCH) {

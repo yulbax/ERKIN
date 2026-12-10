@@ -12,8 +12,10 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -124,7 +126,7 @@ class RuleListDatabase(
         }
     }
 
-    suspend fun refreshStale(now: Long = System.currentTimeMillis()): Boolean {
+    suspend fun refreshStale(now: Long = Clock.System.now().toEpochMilliseconds()): Boolean {
         val stale = withContext(Dispatchers.IO) {
             dao.observeAll().first().filter { record ->
                 val installed = installed(record.source) ?: return@filter true
@@ -134,7 +136,7 @@ class RuleListDatabase(
         return stale.map { download(it) }.any { it.isSuccess }
     }
 
-    suspend fun refreshManaged(lists: Collection<ManagedList>, now: Long = System.currentTimeMillis()): Boolean {
+    suspend fun refreshManaged(lists: Collection<ManagedList>, now: Long = Clock.System.now().toEpochMilliseconds()): Boolean {
         val stale = withContext(Dispatchers.IO) {
             lists.filter { list ->
                 val installed = installed(list.url)

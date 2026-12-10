@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.util
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +36,7 @@ class FileAppLog(
 ) : AppLog, LogFeed {
     private val zone = TimeZone.currentSystemDefault()
     private val backupFile = logFile.name.plus(".1").let { name -> logFile.parent?.let { Path(it, name) } ?: Path(name) }
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private val recent by lazy { MutableStateFlow(load()) }
     private val views = LogSource.entries.associateWith { SourceLog(it) }
 

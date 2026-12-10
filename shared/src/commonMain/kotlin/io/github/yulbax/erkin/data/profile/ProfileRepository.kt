@@ -9,6 +9,7 @@ import io.github.yulbax.erkin.proxy.ParsedProfile
 import io.github.yulbax.erkin.proxy.SubscriptionParser
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.readBounded
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.io.Source
@@ -273,7 +274,7 @@ class ProfileRepository(
                 announce = subscription.info.notes.announce,
                 updateHours = subscription.info.notes.updateHours,
                 rules = subscription.rules?.encode(),
-                updatedAt = System.currentTimeMillis()
+                updatedAt = Clock.System.now().toEpochMilliseconds()
             )
         )
         return ProfileOperationResult.SubscriptionSynced(

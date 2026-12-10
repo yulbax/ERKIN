@@ -17,10 +17,14 @@ class DownloadRoute {
         read: suspend (HttpResponse) -> T
     ): T {
         val endpoint = tunnel ?: return exchange(null, url, timeout, followRedirects, request, read)
+        var answered = false
         return try {
-            exchange(endpoint, url, timeout, followRedirects, request, read)
+            exchange(endpoint, url, timeout, followRedirects, request) { response ->
+                answered = true
+                read(response)
+            }
         } catch (viaTunnel: Exception) {
-            if (viaTunnel is CancellationException || !viaTunnel.isNetworkFailure()) throw viaTunnel
+            if (viaTunnel is CancellationException || (answered && !viaTunnel.isNetworkFailure())) throw viaTunnel
             try {
                 exchange(null, url, timeout, followRedirects, request, read)
             } catch (direct: Exception) {

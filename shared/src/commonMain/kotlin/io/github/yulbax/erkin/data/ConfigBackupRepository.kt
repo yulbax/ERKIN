@@ -14,6 +14,7 @@ import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.proxy.LinkParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.io.Source
 
