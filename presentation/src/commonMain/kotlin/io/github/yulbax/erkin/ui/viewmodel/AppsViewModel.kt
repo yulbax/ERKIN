@@ -17,12 +17,16 @@ import io.github.yulbax.erkin.ui.platform.supportsSystemAppsFilter
 import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -88,6 +92,19 @@ class AppsViewModel(
         ::filterApps
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    val pathPrograms: StateFlow<List<AppInfo>> = combine(
+        snapshotFlow { query }.debounce(PROGRAM_SEARCH_DELAY).mapLatest { installedAppsRepository.programsMatching(it) },
+        apps,
+        appDao.getAllApps(),
+        settingsRepository.settings
+    ) { matches, listed, saved, current ->
+        val shown = listed.mapTo(HashSet()) { it.packageName }
+        appInfos(matches.filterNot { it.packageName in shown }, saved, current.newAppsConnectionType(platformNewAppsConnectionType))
+    }.combine(scope) { programs, within -> programs.filter { it in within } }
+        .combine(filter) { programs, chosen -> programs.filter { chosen?.matches(it) ?: true } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+
     fun updateQuery(value: String) {
         query = value
     }
@@ -144,7 +161,7 @@ class AppsViewModel(
 
     private fun changeSelection(change: (AppInfo) -> App): List<AppInfo> {
         val packages = (_mode.value as? AppsMode.Selecting)?.packages.orEmpty()
-        val snapshot = apps.value.filter { it.packageName in packages }
+        val snapshot = (apps.value + pathPrograms.value).filter { it.packageName in packages }
         stopSelecting()
         viewModelScope.launch {
             appDao.setConnectionTypes(snapshot.map(change))
@@ -166,6 +183,8 @@ class AppsViewModel(
     }
 }
 
+private val PROGRAM_SEARCH_DELAY = 250.milliseconds
+
 internal fun appInfosOf(
     installed: InstalledAppsSource,
     appDao: AppDao,
@@ -186,11 +205,9 @@ internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: 
     val byPath = saved.associateBy { (it.path ?: it.packageName).lowercase() }
     fun channelOf(record: App?): App? = record?.takeIf { it.hasOwnChannel(newApps) }
     return installed.map { app ->
-        when (val owner = app.owner) {
-            null -> {
-                val own = channelOf(byId[app.packageName])
-                app.toAppInfo(own?.connectionType ?: newApps, own?.serverId, systemApart = systemApart)
-            }
+        val own = channelOf(byId[app.packageName])
+        when (val owner = app.owner?.takeIf { own == null }) {
+            null -> app.toAppInfo(own?.connectionType ?: newApps, own?.serverId, systemApart = systemApart)
             else -> {
                 val record = byId[owner] ?: byPath[owner.lowercase()]
                 val channel = channelOf(record)

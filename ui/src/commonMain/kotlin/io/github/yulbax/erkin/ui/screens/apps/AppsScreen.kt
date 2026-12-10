@@ -104,6 +104,7 @@ fun AppsSelectionBar(
 fun Apps(viewModel: AppsViewModel = koinViewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val visible by viewModel.visibleApps.collectAsStateWithLifecycle()
+    val programs by viewModel.pathPrograms.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val appScope by viewModel.scope.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
@@ -168,10 +169,11 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            visible.isEmpty() && viewModel.query.isNotBlank() -> NoResultsContent(query = viewModel.query)
-                            visible.isEmpty() -> EmptyContent()
+                            visible.isEmpty() && programs.isEmpty() && viewModel.query.isNotBlank() -> NoResultsContent(query = viewModel.query)
+                            visible.isEmpty() && programs.isEmpty() -> EmptyContent()
                             else -> AppsList(
                                 apps = visible,
+                                programs = programs,
                                 mode = mode,
                                 choices = choices,
                                 onConnectionTypeChange = viewModel::setConnectionType,

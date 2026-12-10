@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func hostProcesses() []hostProcess {
+func hostProcesses(ruled []string) []hostProcess {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil
@@ -22,11 +22,11 @@ func hostProcesses() []hostProcess {
 			processes = append(processes, process)
 		}
 	}
-	withOwners(processes)
+	withOwners(processes, newOwners(nil, ruled))
 	return processes
 }
 
-func withOwners(processes []hostProcess) {
+func withOwners(processes []hostProcess, known owners) {
 	byPid := make(map[int]hostProcess, len(processes))
 	for _, process := range processes {
 		byPid[process.PID] = process
@@ -41,13 +41,13 @@ func withOwners(processes []hostProcess) {
 			if !ok {
 				break
 			}
-			chain = append(chain, processNode{pid: node.PID, exe: node.Exe, app: node.Flatpak})
+			chain = append(chain, processNode{pid: node.PID, exe: node.Exe, app: node.Flatpak, script: node.Script})
 			if node.Parent == pid {
 				break
 			}
 			pid = node.Parent
 		}
-		owner := ownerOf(chain, map[string]struct{}{})
+		owner := ownerOf(chain, known)
 		if owner.exe != process.Exe && (process.Flatpak == "" || owner.id != process.Flatpak) {
 			if owner.id != filepath.Base(owner.exe) {
 				processes[index].Owner = owner.id
@@ -75,13 +75,15 @@ func hostProcessOf(pid int) (hostProcess, bool) {
 		name = strings.TrimSpace(string(comm))
 	}
 	cgroup, _ := os.ReadFile(dir + "/cgroup")
+	flatpak := flatpakApp(pid)
 	return hostProcess{
 		PID:     pid,
 		Parent:  parent,
 		Exe:     exe,
 		Name:    name,
 		Unit:    cgroupUnit(string(cgroup)),
-		Flatpak: flatpakApp(pid),
+		Flatpak: flatpak,
+		Script:  scriptRunBy(pid, flatpak),
 	}, true
 }
 

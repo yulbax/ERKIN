@@ -2,4 +2,4 @@
 
 package main
 
-func hostProcesses() []hostProcess { return nil }
+func hostProcesses([]string) []hostProcess { return nil }

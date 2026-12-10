@@ -5,6 +5,7 @@ import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
+import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.hasOwnChannel
 import io.github.yulbax.erkin.data.isExecutablePath
 import io.github.yulbax.erkin.service.HostProcess
@@ -12,6 +13,7 @@ import io.github.yulbax.erkin.ui.platform.DesktopAppIcons
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
@@ -30,7 +33,7 @@ class ProcessInstalledApps(
     private val database: AppDatabase,
     private val own: OwnApp,
     private val scope: CoroutineScope,
-    private val hostProcesses: () -> List<HostProcess>,
+    private val hostProcesses: (ruled: List<String>) -> List<HostProcess>,
     private val programs: DesktopPrograms,
     private val newAppsType: suspend () -> ConnectionType
 ) : InstalledAppsSource {
@@ -72,7 +75,8 @@ class ProcessInstalledApps(
             val newApps = newAppsType()
             val saved = mergeDuplicates(database.appDao().getAllAppsSnapshot(), newApps)
             val catalog = currentCatalog()
-            val running = discover(programs.running(hostProcesses), saved, own, programs)
+            val ruled = saved.filter { it.hasOwnChannel(newApps) }.map { it.packageName }
+            val running = discover(programs.running { hostProcesses(ruled) }, saved, own, programs)
             val savedById = saved.associateBy { it.packageName }
             val started = running.filter { !it.isSystemApp && it.packageName !in savedById }
             if (started.isNotEmpty()) {
@@ -100,6 +104,12 @@ class ProcessInstalledApps(
         }
         val dropped = merges.flatMapTo(HashSet()) { it.drop }
         return saved.filterNot { it.packageName in dropped }
+    }
+
+    override suspend fun programsMatching(query: String): List<InstalledApp> = withContext(Dispatchers.IO) {
+        programs.matching(query)
+            .filterNot(own::isOwn)
+            .map { path -> InstalledApp(path, executableName(path), isSystemApp = false, isLaunchable = true, path = path) }
     }
 
     private fun currentCatalog(): List<CatalogProgram> {

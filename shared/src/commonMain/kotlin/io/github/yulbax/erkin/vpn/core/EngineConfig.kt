@@ -25,6 +25,8 @@ data class EngineConfig(
 ) {
     val tunnelsEveryApp: Boolean get() = newApps != ConnectionType.BYPASS
 
+    val ruledApps: List<String> get() = (tunneledPackages + bypassPackages + directPaths).distinct()
+
     val usesByeDpi: Boolean
         get() = byeDpiPackages.isNotEmpty() ||
             newApps == ConnectionType.BYEDPI ||

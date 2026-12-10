@@ -8,4 +8,5 @@ type hostProcess struct {
 	Unit    string `json:"unit,omitempty"`
 	Flatpak string `json:"flatpak,omitempty"`
 	Owner   string `json:"owner,omitempty"`
+	Script  string `json:"-"`
 }

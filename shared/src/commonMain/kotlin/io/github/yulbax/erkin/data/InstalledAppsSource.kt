@@ -20,4 +20,6 @@ interface InstalledAppsSource {
 
     fun retry()
     fun refresh()
+
+    suspend fun programsMatching(query: String): List<InstalledApp> = emptyList()
 }

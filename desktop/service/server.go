@@ -33,6 +33,7 @@ type request struct {
 	Port     int      `json:"port,omitempty"`
 	Sites    string   `json:"sites,omitempty"`
 	Helpers  []string `json:"helpers,omitempty"`
+	Ruled    []string `json:"ruled,omitempty"`
 }
 
 type response struct {
@@ -250,7 +251,7 @@ func (s *server) dispatch(conn io.ReadWriteCloser, message request) response {
 	case "check":
 		return fail(check(message.Config))
 	case "start":
-		setHelperProcesses(message.Helpers)
+		setConnectionOwners(message.Helpers, message.Ruled)
 		err := s.engine.start(message.Config, message.Resolved, message.Resolver)
 		if err == nil {
 			s.claim(conn)
@@ -288,7 +289,7 @@ func (s *server) dispatch(conn io.ReadWriteCloser, message request) response {
 	case "rulelistRemove":
 		return fail(removeRuleList(s.workDir, message.Name))
 	case "processes":
-		result.Procs = hostProcesses()
+		result.Procs = hostProcesses(message.Ruled)
 		result.OK = true
 	case "connections":
 		table, err := mihomocore.Connections()

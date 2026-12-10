@@ -22,12 +22,21 @@ class AppChannelsTest {
     }
 
     @Test
-    fun theTerminalChannelWinsOverTheProgramsOwn() {
+    fun aProgramWithItsOwnChannelWinsOverTheTerminal() {
         val python = App("/usr/bin/python3.14", "python3.14", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/usr/bin/python3.14")
         val script = appInfos(listOf(program("/usr/bin/python3.14", owner = "/usr/bin/ghostty")), listOf(terminal, python), ConnectionType.DIRECT).single()
 
-        assertEquals(ConnectionType.DIRECT, script.connectionType)
-        assertEquals("ghostty", script.inheritedFrom)
+        assertEquals(ConnectionType.VPN, script.connectionType)
+        assertNull(script.inheritedFrom)
+    }
+
+    @Test
+    fun aChildOfARuledProgramShowsThatProgramsChannel() {
+        val git = App("/usr/bin/git", "git", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
+        val ssh = appInfos(listOf(program("/usr/bin/ssh", owner = "/usr/bin/git")), listOf(terminal, git), ConnectionType.VPN).single()
+
+        assertEquals(ConnectionType.BYEDPI, ssh.connectionType)
+        assertEquals("git", ssh.inheritedFrom)
     }
 
     @Test

@@ -170,6 +170,20 @@ class EngineConfigComposerTest {
     }
 
     @Test
+    fun everyProgramWithItsOwnChannelIsRuled() {
+        val apps = listOf(
+            App("/usr/bin/curl", "curl", isSystemApp = false, connectionType = ConnectionType.DIRECT),
+            App("/usr/bin/git", "git", isSystemApp = false, connectionType = ConnectionType.BYPASS),
+            App("org.mozilla.firefox", "Firefox", isSystemApp = false, connectionType = ConnectionType.BYEDPI),
+            App("/usr/bin/wget", "wget", isSystemApp = false, connectionType = ConnectionType.VPN),
+            App(OWN, "ERKIN", isSystemApp = false, connectionType = ConnectionType.DIRECT)
+        )
+        val applied = EngineConfigComposer.compose(inputs(apps).copy(newAppsChannel = ConnectionType.VPN), OWN, BYEDPI_PORT)
+
+        assertEquals(setOf("/usr/bin/curl", "/usr/bin/git", "org.mozilla.firefox"), applied.engineConfig.ruledApps.toSet())
+    }
+
+    @Test
     fun rulesToByeDpiStartItAndChangeTheRouting() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val plain = EngineConfigComposer.compose(inputs(apps), OWN, BYEDPI_PORT)

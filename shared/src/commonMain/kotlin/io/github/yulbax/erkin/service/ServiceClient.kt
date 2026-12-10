@@ -82,12 +82,14 @@ class ServiceClient(
 
     fun check(config: String) = call("check", timeout = CHECK_TIMEOUT) { put("config", config) }.throwIfFailed()
 
-    fun start(config: String, resolvedProxy: String, resolver: String, helpers: List<String>) = call("start", timeout = START_TIMEOUT) {
-        put("config", config)
-        put("resolved", resolvedProxy)
-        put("resolver", resolver)
-        putJsonArray("helpers") { helpers.forEach { add(it) } }
-    }.throwIfFailed()
+    fun start(config: String, resolvedProxy: String, resolver: String, helpers: List<String>, ruled: List<String> = emptyList()) =
+        call("start", timeout = START_TIMEOUT) {
+            put("config", config)
+            put("resolved", resolvedProxy)
+            put("resolver", resolver)
+            putJsonArray("helpers") { helpers.forEach { add(it) } }
+            putJsonArray("ruled") { ruled.forEach { add(it) } }
+        }.throwIfFailed()
 
     fun stop() = call("stop", timeout = STOP_TIMEOUT).throwIfFailed()
 
@@ -145,7 +147,9 @@ class ServiceClient(
         }
     }
 
-    fun processes(): List<HostProcess> = call("processes").let { reply ->
+    fun processes(ruled: List<String>): List<HostProcess> = call("processes") {
+        putJsonArray("ruled") { ruled.forEach { add(it) } }
+    }.let { reply ->
         reply.throwIfFailed()
         reply["processes"]?.jsonArray.orEmpty().map { element ->
             val fields = element.jsonObject

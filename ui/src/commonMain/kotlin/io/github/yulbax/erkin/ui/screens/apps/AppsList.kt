@@ -43,6 +43,7 @@ import io.github.yulbax.erkin.ui.platform.HoverHint
 import io.github.yulbax.erkin.ui.platform.revealInFolder
 import io.github.yulbax.erkin.ui.res.Res
 import io.github.yulbax.erkin.ui.res.apps_inherited_from
+import io.github.yulbax.erkin.ui.res.apps_other_programs
 import io.github.yulbax.erkin.ui.viewmodel.AppInfo
 import io.github.yulbax.erkin.ui.viewmodel.AppRowMode
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
@@ -52,6 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun AppsList(
     apps: List<AppInfo>,
+    programs: List<AppInfo>,
     mode: AppsMode,
     choices: ServerChoices,
     onConnectionTypeChange: (AppInfo, ConnectionType) -> Unit,
@@ -65,29 +67,46 @@ internal fun AppsList(
         modifier = Modifier.fillMaxSize(),
         sections = remember(apps) { appSections(apps) }
     ) {
-        items(
-            count = apps.size,
-            key = { apps[it].packageName },
-            contentType = { "app_row" }
-        ) { index ->
-            val app = apps[index]
-            AppRow(
-                app = app,
-                mode = mode.rowMode(app.packageName),
-                choices = choices,
-                onConnectionTypeChange = { type -> onConnectionTypeChange(app, type) },
-                onChooseServer = { onChooseServer(app) },
-                onToggle = { onToggle(app.packageName) },
-                onStartSelecting = { onStartSelecting(app.packageName) }
-            )
-            if (index < apps.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant
+        listOf(apps, programs).forEachIndexed { group, rows ->
+            if (group > 0 && rows.isNotEmpty()) {
+                item(key = PROGRAMS_HEADER, contentType = PROGRAMS_HEADER) { ProgramsHeader() }
+            }
+            items(
+                count = rows.size,
+                key = { rows[it].packageName },
+                contentType = { "app_row" }
+            ) { index ->
+                val app = rows[index]
+                AppRow(
+                    app = app,
+                    mode = mode.rowMode(app.packageName),
+                    choices = choices,
+                    onConnectionTypeChange = { type -> onConnectionTypeChange(app, type) },
+                    onChooseServer = { onChooseServer(app) },
+                    onToggle = { onToggle(app.packageName) },
+                    onStartSelecting = { onStartSelecting(app.packageName) }
                 )
+                if (index < rows.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
             }
         }
     }
+}
+
+private const val PROGRAMS_HEADER = "path_programs_header"
+
+@Composable
+private fun ProgramsHeader() {
+    Text(
+        text = stringResource(Res.string.apps_other_programs),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

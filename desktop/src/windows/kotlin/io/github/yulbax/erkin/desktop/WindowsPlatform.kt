@@ -73,6 +73,8 @@ object WindowsPrograms : DesktopPrograms {
     override fun stableId(path: String): String = WindowsAppIds.stable(path)
 
     override fun isStableId(id: String): Boolean = WindowsAppIds.isStable(id)
+
+    override fun matching(query: String): List<String> = emptyList()
 }
 
 object WindowsTrayHost : TrayHost {

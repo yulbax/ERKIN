@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"io"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 const (
 	deletedSuffix        = " (deleted)"
+	scriptMark           = "#!"
 	maxAncestry          = 64
 	inetDiagMessageSize  = 72
 	inetDiagUidOffset    = 64
@@ -25,8 +27,8 @@ const (
 )
 
 var (
-	helperProcesses atomic.Pointer[map[string]struct{}]
-	sessionRoots    = map[string]struct{}{
+	connectionOwners atomic.Pointer[owners]
+	sessionRoots     = map[string]struct{}{
 		"systemd": {}, "init": {}, "erkin-service": {}, "login": {},
 		"Hyprland": {}, "sway": {}, "river": {}, "niri": {}, "labwc": {}, "wayfire": {}, "hyprland": {},
 		"kwin_wayland": {}, "kwin_x11": {}, "plasmashell": {}, "krunner": {}, "ksmserver": {}, "startplasma-wayland": {}, "startplasma-x11": {},
@@ -37,21 +39,110 @@ var (
 )
 
 type processNode struct {
-	pid int
-	exe string
-	app string
+	pid    int
+	exe    string
+	app    string
+	script string
 }
 
 func init() {
 	process.DefaultPackageNameResolver = inheritedOwnerOf
 }
 
-func setHelperProcesses(names []string) {
-	set := map[string]struct{}{}
-	for _, name := range names {
-		set[name] = struct{}{}
+type owners struct {
+	helpers map[string]struct{}
+	ruled   map[string]struct{}
+}
+
+func newOwners(helpers []string, ruled []string) owners {
+	return owners{helpers: setOf(helpers), ruled: setOf(ruled)}
+}
+
+func setOf(values []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		set[value] = struct{}{}
 	}
-	helperProcesses.Store(&set)
+	return set
+}
+
+func (o owners) isHelper(node processNode) bool {
+	_, ok := o.helpers[strings.TrimSuffix(filepath.Base(node.exe), deletedSuffix)]
+	return ok
+}
+
+func (o owners) ruledScript(node processNode) (string, bool) {
+	if node.script == "" || len(o.ruled) == 0 {
+		return "", false
+	}
+	script, err := filepath.EvalSymlinks(node.script)
+	if err != nil {
+		return "", false
+	}
+	if _, ok := o.ruled[script]; !ok || !isScript(script) {
+		return "", false
+	}
+	return script, true
+}
+
+func isScript(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	mark := make([]byte, len(scriptMark))
+	_, err = io.ReadFull(file, mark)
+	return err == nil && string(mark) == scriptMark
+}
+
+func scriptOf(args []string, cwd string) string {
+	if len(args) < 2 {
+		return ""
+	}
+	for _, arg := range args[1:] {
+		if arg == "" || strings.HasPrefix(arg, "-") {
+			continue
+		}
+		if !filepath.IsAbs(arg) {
+			if cwd == "" {
+				return ""
+			}
+			arg = filepath.Join(cwd, arg)
+		}
+		return filepath.Clean(arg)
+	}
+	return ""
+}
+
+func scriptRunBy(pid int, app string) string {
+	if app != "" {
+		return ""
+	}
+	dir := "/proc/" + strconv.Itoa(pid)
+	cmdline, err := os.ReadFile(dir + "/cmdline")
+	if err != nil {
+		return ""
+	}
+	args := strings.Split(strings.TrimRight(string(cmdline), "\x00"), "\x00")
+	if len(args) < 2 {
+		return ""
+	}
+	cwd, _ := os.Readlink(dir + "/cwd")
+	return scriptOf(args, cwd)
+}
+
+func (o owners) isRuled(node processNode) bool {
+	if _, ok := o.ruled[strings.TrimSuffix(node.exe, deletedSuffix)]; ok {
+		return true
+	}
+	_, ok := o.ruled[node.app]
+	return ok && node.app != ""
+}
+
+func setConnectionOwners(helpers []string, ruled []string) {
+	current := newOwners(helpers, ruled)
+	connectionOwners.Store(&current)
 }
 
 func inheritedOwnerOf(metadata *C.Metadata) (string, error) {
@@ -63,11 +154,11 @@ func inheritedOwnerOf(metadata *C.Metadata) (string, error) {
 	if len(chain) == 0 || chain[0].exe == "" {
 		return "", process.ErrNotFound
 	}
-	helpers := map[string]struct{}{}
-	if loaded := helperProcesses.Load(); loaded != nil {
-		helpers = *loaded
+	current := newOwners(nil, nil)
+	if loaded := connectionOwners.Load(); loaded != nil {
+		current = *loaded
 	}
-	owner := ownerOf(chain, helpers)
+	owner := ownerOf(chain, current)
 	metadata.ProcessPath = owner.exe
 	metadata.Uid = uid
 	return owner.id, nil
@@ -78,17 +169,23 @@ type processOwner struct {
 	id  string
 }
 
-func ownerOf(chain []processNode, helpers map[string]struct{}) processOwner {
+func ownerOf(chain []processNode, known owners) processOwner {
 	self := chain[0]
-	if _, ok := helpers[strings.TrimSuffix(filepath.Base(self.exe), deletedSuffix)]; ok {
+	if known.isHelper(self) {
 		return processOwner{exe: self.exe, id: filepath.Base(self.exe)}
 	}
 	owner := self
-	for _, node := range chain[1:] {
-		if node.exe == "" || isSessionRoot(node) {
+	for index, node := range chain {
+		if index > 0 && (node.exe == "" || isSessionRoot(node)) {
 			break
 		}
+		if script, ok := known.ruledScript(node); ok {
+			return processOwner{exe: script, id: filepath.Base(script)}
+		}
 		owner = node
+		if known.isRuled(node) {
+			break
+		}
 	}
 	if owner.app != "" {
 		return processOwner{exe: owner.exe, id: owner.app}
@@ -108,7 +205,8 @@ func ancestry(pid int) []processNode {
 	var chain []processNode
 	for pid > 0 && len(chain) < maxAncestry {
 		exe, _ := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe")
-		chain = append(chain, processNode{pid: pid, exe: exe, app: flatpakApp(pid)})
+		app := flatpakApp(pid)
+		chain = append(chain, processNode{pid: pid, exe: exe, app: app, script: scriptRunBy(pid, app)})
 		stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 		if err != nil {
 			break

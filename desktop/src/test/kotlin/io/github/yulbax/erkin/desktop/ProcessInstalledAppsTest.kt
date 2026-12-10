@@ -28,6 +28,8 @@ object PlainPrograms : DesktopPrograms {
     override fun stableId(path: String): String = path
 
     override fun isStableId(id: String): Boolean = false
+
+    override fun matching(query: String): List<String> = emptyList()
 }
 
 class ProcessInstalledAppsTest {

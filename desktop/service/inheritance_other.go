@@ -2,4 +2,4 @@
 
 package main
 
-func setHelperProcesses([]string) {}
+func setConnectionOwners([]string, []string) {}

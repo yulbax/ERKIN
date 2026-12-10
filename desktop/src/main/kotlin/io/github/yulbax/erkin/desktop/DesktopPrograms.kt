@@ -31,4 +31,6 @@ interface DesktopPrograms {
     fun stableId(path: String): String
 
     fun isStableId(id: String): Boolean
+
+    fun matching(query: String): List<String>
 }

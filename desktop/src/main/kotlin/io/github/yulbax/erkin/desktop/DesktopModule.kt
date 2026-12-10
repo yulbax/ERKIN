@@ -121,7 +121,7 @@ val desktopModule = module {
             database = get(),
             own = DesktopPaths.ownApp,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-            hostProcesses = { get<DesktopService>().running()?.processes().orEmpty() },
+            hostProcesses = { ruled -> get<DesktopService>().running()?.processes(ruled).orEmpty() },
             programs = get()
         ) {
             settings.settings.first().newAppsConnectionType(get<DesktopSystem>().newAppsChannel)
