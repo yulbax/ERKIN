@@ -40,7 +40,8 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.cidre)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.snakeyaml.engine)
+            implementation(libs.snakeyaml.engine.kmp)
+            implementation(libs.kotlincrypto.hash.sha2)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.junit)

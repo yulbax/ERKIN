@@ -46,6 +46,11 @@ class RoutingRulesTest {
     }
 
     @Test
+    fun installedListsKeepTheirFileNames() {
+        assertEquals("1eff600fcaa08eb9", RuleLists.key("https://example.com/ads.txt"))
+    }
+
+    @Test
     fun ipv4WithLeadingZerosIsRejected() {
         assertNull(RuleMatch.IP_CIDR.normalize("001.002.003.004"))
     }

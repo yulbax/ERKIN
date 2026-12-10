@@ -6,10 +6,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
-import org.snakeyaml.engine.v2.schema.CoreSchema
-import java.math.BigInteger
+import it.krzeminski.snakeyaml.engine.kmp.api.Load
+import it.krzeminski.snakeyaml.engine.kmp.api.LoadSettings
+import it.krzeminski.snakeyaml.engine.kmp.schema.CoreSchema
 
 internal object ClashYamlReader : FormatReader {
     override fun detects(text: String): Boolean = proxyObjects(text) != null
@@ -42,13 +41,13 @@ internal object ClashYamlDocument {
     private const val MAX_CHARS = 10 * 1024 * 1024
 
     fun load(text: String): JsonElement? = runCatching {
-        val settings = LoadSettings.builder()
-            .setSchema(CoreSchema())
-            .setMaxAliasesForCollections(MAX_ALIASES)
-            .setCodePointLimit(MAX_CHARS)
-            .setAllowDuplicateKeys(true)
-            .build()
-        Expansion().toJson(Load(settings).loadFromString(text))
+        val settings = LoadSettings(
+            schema = CoreSchema(),
+            maxAliasesForCollections = MAX_ALIASES,
+            codePointLimit = MAX_CHARS,
+            allowDuplicateKeys = true
+        )
+        Expansion().toJson(Load(settings).loadOne(text))
     }.getOrNull()
 
     private class Expansion {
@@ -61,7 +60,7 @@ internal object ClashYamlDocument {
                 is Map<*, *> -> JsonObject(mergedEntries(value).mapValues { toJson(it.value) })
                 is List<*> -> JsonArray(value.map(::toJson))
                 is Boolean -> JsonPrimitive(value)
-                is Int, is Long, is BigInteger, is Float, is Double -> JsonPrimitive(value as Number)
+                is Number -> JsonPrimitive(value)
                 is String -> JsonPrimitive(value)
                 else -> JsonPrimitive(value.toString())
             }

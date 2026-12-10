@@ -2,9 +2,7 @@ package io.github.yulbax.erkin.proxy.protocol.wireguard
 
 import io.github.yulbax.erkin.proxy.ParsedLink
 import io.github.yulbax.erkin.proxy.ShareLink
-import java.util.zip.Inflater
-import kotlinx.io.Buffer
-import kotlinx.io.readByteArray
+import io.github.yulbax.erkin.util.inflateZlib
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -66,7 +64,7 @@ internal object AmneziaLink {
             .let { it.padEnd((it.length + 3) / 4 * 4, '=') }
         val raw = Base64.UrlSafe.decode(normalized)
         require(raw.size in 1..MAX_PAYLOAD_BYTES) { "unexpected payload size ${raw.size}" }
-        return if (isCompressed(raw)) inflate(raw, declaredSize(raw)).decodeToString() else raw.decodeToString()
+        return if (isCompressed(raw)) inflateZlib(raw, SIZE_PREFIX_BYTES, MAX_PAYLOAD_BYTES).decodeToString() else raw.decodeToString()
     }
 
     private fun isCompressed(raw: ByteArray): Boolean =
@@ -76,22 +74,4 @@ internal object AmneziaLink {
     private fun declaredSize(raw: ByteArray): Int =
         ((raw[0].toInt() and 0xFF) shl 24) or ((raw[1].toInt() and 0xFF) shl 16) or
             ((raw[2].toInt() and 0xFF) shl 8) or (raw[3].toInt() and 0xFF)
-
-    private fun inflate(raw: ByteArray, declaredSize: Int): ByteArray {
-        val inflater = Inflater()
-        inflater.setInput(raw, SIZE_PREFIX_BYTES, raw.size - SIZE_PREFIX_BYTES)
-        val output = Buffer()
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        try {
-            while (!inflater.finished()) {
-                val read = inflater.inflate(buffer)
-                if (read == 0 && inflater.needsInput()) break
-                output.write(buffer, 0, read)
-                require(output.size <= MAX_PAYLOAD_BYTES) { "payload too large" }
-            }
-        } finally {
-            inflater.end()
-        }
-        return output.readByteArray()
-    }
 }

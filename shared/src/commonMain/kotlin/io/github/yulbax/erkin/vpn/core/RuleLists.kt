@@ -1,6 +1,6 @@
 package io.github.yulbax.erkin.vpn.core
 
-import java.security.MessageDigest
+import org.kotlincrypto.hash.sha2.SHA256
 
 enum class RuleSetKind(val behavior: String) {
     DOMAIN("domain"),
@@ -59,7 +59,7 @@ object RuleLists {
             ?.let(RuleValues.Country::normalize)
 
     fun key(url: String): String =
-        MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).take(KEY_BYTES).joinToString("") { "%02x".format(it) }
+        SHA256().digest(url.encodeToByteArray()).copyOf(KEY_BYTES).toHexString()
 
     fun fileName(url: String, kind: RuleSetKind): String = "${key(url)}.${kind.behavior}.$EXTENSION"
 
