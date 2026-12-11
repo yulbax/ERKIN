@@ -398,6 +398,7 @@
     </plurals>
     <string name="subscription_card_more">Докладніше</string>
     <string name="subscription_card_less">Згорнути</string>
+    <string name="subscription_details">Відомості про підписку</string>
     <string name="subscription_support">Підтримка</string>
     <string name="subscription_page">Кабінет</string>
     <string name="subscription_of_total">з %1$s</string>

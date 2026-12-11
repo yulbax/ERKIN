@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.Alignment
@@ -22,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.components.PickerSheet
 import io.github.yulbax.erkin.ui.res.*
@@ -133,6 +137,9 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
     val test by koinInject<ServerChecks>().testing.collectAsState()
     val listState = rememberLazyListState()
     val scrollAfterSort = rememberScrollToTopAfterSort(listState, nodes.flatMap { it.profileIds })
+    val details = group?.takeIf { it.kind is GroupKind.Subscription }?.let { subscriptionDetails(it, mode.actions) }
+    val cardShown = details != null && windowHeight() >= SUBSCRIPTION_CARD_MIN_WINDOW_HEIGHT
+    var detailsOpen by remember { mutableStateOf(false) }
 
     PickerSheet(
         title = group?.name.orEmpty(),
@@ -146,6 +153,11 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
         onBack = null,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (details != null && !cardShown) {
+                    IconButton(onClick = { detailsOpen = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = stringResource(Res.string.subscription_details))
+                    }
+                }
                 group?.let { GroupAddOrRefresh(it, mode.actions) }
                 if (queue.isNotEmpty()) {
                     LatencyTestButton(test, onStop = mode.actions.onStopTest) {
@@ -155,7 +167,7 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
                 group?.let { GroupMenuButton(it, mode.actions) }
             }
         },
-        extra = group?.takeIf { it.kind is GroupKind.Subscription }?.let { subscription -> { SubscriptionCard(subscription, mode.actions) } }
+        extra = details?.takeIf { cardShown }?.let { { FittingSubscriptionCard(it, onOpenDetails = { detailsOpen = true }) } }
     ) { shown, close ->
         val selection = rememberSelection((group?.members.orEmpty() + group?.hidden.orEmpty()).map { it.id })
         FolderList(
@@ -170,6 +182,9 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
             sidePadding = 12.dp,
             lead = mode.lead?.takeIf { query.isBlank() }?.let { content -> { content { close {} } } }
         )
+    }
+    if (detailsOpen && details != null) {
+        SubscriptionDetailsDialog(details) { detailsOpen = false }
     }
 }
 
@@ -231,3 +246,8 @@ private fun LeadChoice(title: String, checked: Boolean, onClick: () -> Unit) {
         menu = {}
     )
 }
+
+@Composable
+private fun windowHeight(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+
+private val SUBSCRIPTION_CARD_MIN_WINDOW_HEIGHT = 600.dp

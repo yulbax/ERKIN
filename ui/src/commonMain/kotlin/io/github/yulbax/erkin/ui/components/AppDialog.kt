@@ -27,7 +27,7 @@ import androidx.compose.ui.window.DialogProperties
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppDialog(
-    title: String,
+    title: String?,
     onDismiss: () -> Unit,
     buttons: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit
@@ -42,8 +42,8 @@ fun AppDialog(
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = AlertDialogDefaults.TonalElevation
         ) {
-            Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp)) {
-                Text(
+            Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = if (title == null) 24.dp else 20.dp, bottom = 12.dp)) {
+                if (title != null) Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(bottom = 16.dp)

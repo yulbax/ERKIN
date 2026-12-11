@@ -149,9 +149,10 @@ private fun Scrollbar(
             .alpha(alpha)
     ) {
         val track = constraints.maxHeight.toFloat()
+        val minThumb = with(density) { MIN_THUMB.toPx() }
+        if (track < minThumb) return@BoxWithConstraints
         val shown = viewport.takeIf { it > 0f } ?: track
         val content = shown + maxScroll
-        val minThumb = with(density) { MIN_THUMB.toPx() }
         val thumb = (track * shown / content).coerceIn(minThumb, track)
         val travel = (track - thumb).coerceAtLeast(1f)
         val offset = travel * scrolled / maxScroll

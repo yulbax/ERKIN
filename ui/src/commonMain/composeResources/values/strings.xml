@@ -410,6 +410,7 @@
     </plurals>
     <string name="subscription_card_more">Show more</string>
     <string name="subscription_card_less">Show less</string>
+    <string name="subscription_details">Subscription details</string>
     <string name="subscription_support">Support</string>
     <string name="subscription_page">Account</string>
     <string name="subscription_of_total">of %1$s</string>

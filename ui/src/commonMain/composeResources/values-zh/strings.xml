@@ -380,6 +380,7 @@
     </plurals>
     <string name="subscription_card_more">展开</string>
     <string name="subscription_card_less">收起</string>
+    <string name="subscription_details">订阅详情</string>
     <string name="subscription_support">客服</string>
     <string name="subscription_page">账户</string>
     <string name="subscription_of_total">/ %1$s</string>

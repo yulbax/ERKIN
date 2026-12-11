@@ -158,9 +158,9 @@ fun <P> PickerSheet(
                 query = query,
                 onQueryChange = onQueryChange,
                 placeholder = searchPlaceholder,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(SEARCH_HEIGHT)
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(SEARCH_GAP))
             AnimatedContent(
                 targetState = page,
                 contentKey = pageKey,
@@ -180,7 +180,12 @@ private fun CollapsingBox(header: CollapsingHeader, content: @Composable () -> U
     Box(
         Modifier
             .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
+                val room = if (constraints.hasBoundedHeight) {
+                    (constraints.maxHeight - (SEARCH_HEIGHT + SEARCH_GAP + MIN_LIST_HEIGHT).roundToPx()).coerceAtLeast(0)
+                } else {
+                    constraints.maxHeight
+                }
+                val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = room))
                 header.height = placeable.height
                 val hidden = header.hidden.roundToInt()
                 layout(placeable.width, (placeable.height - hidden).coerceAtLeast(0)) { placeable.place(0, -hidden) }
@@ -200,6 +205,9 @@ private fun CollapsingBox(header: CollapsingHeader, content: @Composable () -> U
 }
 
 private val COLLAPSE_BLUR = 8.dp
+private val SEARCH_HEIGHT = 48.dp
+private val SEARCH_GAP = 8.dp
+private val MIN_LIST_HEIGHT = 180.dp
 
 private class CollapsingHeader : NestedScrollConnection {
     var height by mutableIntStateOf(0)

@@ -386,6 +386,7 @@
     </plurals>
     <string name="subscription_card_more">بیشتر</string>
     <string name="subscription_card_less">کمتر</string>
+    <string name="subscription_details">جزئیات اشتراک</string>
     <string name="subscription_support">پشتیبانی</string>
     <string name="subscription_page">حساب</string>
     <string name="subscription_of_total">از %1$s</string>

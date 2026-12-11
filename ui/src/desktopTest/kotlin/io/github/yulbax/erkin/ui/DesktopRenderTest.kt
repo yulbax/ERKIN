@@ -126,6 +126,11 @@ import io.github.yulbax.erkin.ui.screens.docs.DocPage
 import io.github.yulbax.erkin.ui.screens.docs.Docs
 import io.github.yulbax.erkin.vpn.SiteResult
 import java.util.Locale
+import io.github.yulbax.erkin.data.profile.SubscriptionRule
+import io.github.yulbax.erkin.data.profile.SubscriptionRules
+import io.github.yulbax.erkin.data.profile.SubscriptionTarget
+import io.github.yulbax.erkin.ui.screens.erkin.SubscriptionDetailsDialog
+import io.github.yulbax.erkin.ui.screens.erkin.subscriptionDetails
 import org.junit.Assume.assumeTrue
 import io.github.yulbax.erkin.ui.screens.docs.WRITTEN_DOC_LANGUAGES
 import java.awt.ComponentOrientation
@@ -290,6 +295,57 @@ class DesktopRenderTest {
             }, onDismiss = {})
         }
         render("move-to-group", width = 420, height = 600) { MoveToGroupDialog(listOf(group), onDismiss = {}, onNewGroup = {}, onGroup = {}) }
+    }
+
+    @Test
+    fun rendersASubscriptionCardThatFitsTheSheet() {
+        val repository = get<ProfileRepository>()
+        val (members, stored) = runBlocking {
+            val links = List(20) { "vless://id@s$it.example:443?security=tls#Server%20$it" }.joinToString("\n")
+            repository.add(links, null, AddTarget.Main("Demo VPN"))
+            val group = repository.groups.first().single { it.kind == GroupKind.Local }
+            repository.profiles.first().filter { it.groupId == group.id } to group
+        }
+        val now = System.currentTimeMillis()
+        val rules = SubscriptionRules(
+            rules = List(24) { SubscriptionRule("DOMAIN-SUFFIX,site$it.example", emptyList(), SubscriptionTarget.VPN) },
+            providers = emptyList(),
+            skipped = emptyList()
+        )
+        val subscription = stored.copy(
+            url = "https://sub.example/demo",
+            name = "Demo VPN",
+            upload = 4L shl 30,
+            download = 80L shl 30,
+            total = 0,
+            expire = now / 1000 + 22 * 86_400,
+            supportUrl = "https://t.me/demo_support",
+            pageUrl = "https://demo.example/account",
+            announce = "Renew before January 1 and get a month for free",
+            updateHours = 3,
+            rules = rules.encode(),
+            updatedAt = now - 2 * 3_600_000
+        )
+        val actions = GroupActions(
+            refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onStopTest = {}, onRefresh = {},
+            onAdd = {}, onRename = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
+        )
+        val choices = ServerChoices(ServerTree(members, mapOf(subscription.id to subscription)))
+        val sheet: @Composable () -> Unit = {
+            ServerSheet(ServerFolder.Group(subscription.id), choices, ServerSheetMode.Manage(actions, ServerBulkActions({ _, _ -> }, {}, {}, { _, _ -> }, { false }, {})) { node, _, _, _ ->
+                ServerRow(node.server, isSelected = false, ServerActions({}, {}, null, {}, null, {}), onSelect = {}, onLongClick = {})
+            }, onDismiss = {})
+        }
+        val dialog: @Composable () -> Unit = {
+            val node = checkNotNull(choices.tree.group(subscription.id))
+            subscriptionDetails(node, actions)?.let { SubscriptionDetailsDialog(it) {} }
+        }
+        render("subscription-card-portrait", width = 411, height = 891) { sheet() }
+        render("subscription-card-landscape", width = 891, height = 411) { sheet() }
+        render("subscription-details-landscape", width = 891, height = 411) {
+            sheet()
+            dialog()
+        }
     }
 
     @Test

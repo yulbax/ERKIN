@@ -386,6 +386,7 @@
     </plurals>
     <string name="subscription_card_more">Batafsil</string>
     <string name="subscription_card_less">Yigʻish</string>
+    <string name="subscription_details">Obuna haqida maʼlumot</string>
     <string name="subscription_support">Yordam</string>
     <string name="subscription_page">Kabinet</string>
     <string name="subscription_of_total">/ %1$s</string>

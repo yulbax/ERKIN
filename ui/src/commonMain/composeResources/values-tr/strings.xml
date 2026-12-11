@@ -386,6 +386,7 @@
     </plurals>
     <string name="subscription_card_more">Daha fazla</string>
     <string name="subscription_card_less">Daha az</string>
+    <string name="subscription_details">Abonelik ayrıntıları</string>
     <string name="subscription_support">Destek</string>
     <string name="subscription_page">Hesap</string>
     <string name="subscription_of_total">/ %1$s</string>

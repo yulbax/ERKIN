@@ -42,6 +42,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -62,6 +64,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import io.github.yulbax.erkin.ui.screens.apps.warningColor
 import androidx.compose.ui.Modifier
@@ -162,28 +165,55 @@ internal fun GroupRow(
     )
 }
 
+internal enum class SubscriptionLinkKind(val icon: ImageVector, val label: StringResource) {
+    SUPPORT(Icons.Filled.SupportAgent, Res.string.subscription_support),
+    PAGE(Icons.AutoMirrored.Filled.OpenInNew, Res.string.subscription_page)
+}
+
+internal class SubscriptionLink(val kind: SubscriptionLinkKind, private val url: String) {
+    fun open(uriHandler: UriHandler) {
+        runCatching { uriHandler.openUri(url) }
+    }
+}
+
+internal class SubscriptionDetails(
+    val body: List<@Composable () -> Unit>,
+    val compact: List<@Composable () -> Unit>,
+    val links: List<SubscriptionLink>
+) {
+    val full: List<@Composable () -> Unit> get() = if (links.isEmpty()) body else body + listOf<@Composable () -> Unit>({ LinkButtons(links) })
+    val expandable: Boolean get() = full.size > compact.size
+}
+
+private enum class CardFit {
+    COMPACT,
+    EXPANDS
+}
+
 @Composable
-internal fun SubscriptionCard(group: ServerNode.Group, actions: GroupActions) {
+internal fun subscriptionDetails(group: ServerNode.Group, actions: GroupActions): SubscriptionDetails? {
     val usage = group.usage
     val notes = group.notes
     val traffic = usage?.takeIf { it.used > 0 || it.total > 0 }
     val expiry = usage?.takeIf { it.expire > 0 }
     val hasFacts = expiry != null || group.updatedAt != null
-    val hasLinks = notes?.supportUrl != null || notes?.pageUrl != null
+    val links = listOfNotNull(
+        notes?.supportUrl?.let { SubscriptionLink(SubscriptionLinkKind.SUPPORT, it) },
+        notes?.pageUrl?.let { SubscriptionLink(SubscriptionLinkKind.PAGE, it) }
+    )
     val rules = group.rules?.takeUnless { it.isEmpty }
-    if (traffic == null && !hasFacts && notes?.announce == null && !hasLinks && rules == null) return
+    if (traffic == null && !hasFacts && notes?.announce == null && links.isEmpty() && rules == null) return null
     val facts: @Composable () -> Unit = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             expiry?.let { ExpiryFact(it.expire) }
             group.updatedAt?.let { UpdatedFact(it, SubscriptionSchedule.intervalHours(notes?.updateHours)) }
         }
     }
-    val sections = buildList<@Composable () -> Unit> {
+    val body = buildList<@Composable () -> Unit> {
         traffic?.let { add { TrafficSection(it) } }
         if (hasFacts) add(facts)
         notes?.announce?.let { text -> add { Announcement(text) } }
         rules?.let { add { RulesSection(group, it, actions) } }
-        if (hasLinks) add { LinkButtons(notes.supportUrl, notes.pageUrl) }
     }
     val compact = buildList<@Composable () -> Unit> {
         traffic?.let { add { TrafficSection(it) } }
@@ -192,10 +222,31 @@ internal fun SubscriptionCard(group: ServerNode.Group, actions: GroupActions) {
             traffic == null && hasFacts -> add(facts)
         }
     }
-    val expandable = sections.size > compact.size
-    var expanded by rememberSaveable(group.id) { mutableStateOf(false) }
+    return SubscriptionDetails(body, compact, links)
+}
+
+@Composable
+internal fun FittingSubscriptionCard(details: SubscriptionDetails, onOpenDetails: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    SubcomposeLayout { constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val room = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
+        val fullHeight = subcompose(CardFit.EXPANDS) { SubscriptionCard(details, expanded = true) {} }.sumOf { it.measure(loose).height }
+        val fit = if (details.expandable && fullHeight > room) CardFit.COMPACT else CardFit.EXPANDS
+        val shown = subcompose(Unit) {
+            SubscriptionCard(details, expanded = expanded && fit == CardFit.EXPANDS) {
+                if (fit == CardFit.EXPANDS) expanded = !expanded else onOpenDetails()
+            }
+        }.map { it.measure(constraints.copy(minHeight = 0)) }
+        layout(constraints.maxWidth, shown.maxOfOrNull { it.height } ?: 0) { shown.forEach { it.place(0, 0) } }
+    }
+}
+
+@Composable
+private fun SubscriptionCard(details: SubscriptionDetails, expanded: Boolean, onClick: () -> Unit) {
+    val expandable = details.expandable
     Surface(
-        onClick = { expanded = !expanded },
+        onClick = onClick,
         enabled = expandable,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -205,7 +256,7 @@ internal fun SubscriptionCard(group: ServerNode.Group, actions: GroupActions) {
             Modifier.animateContentSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = if (expandable) 4.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            (if (expanded || !expandable) sections else compact).forEach { it() }
+            (if (expanded || !expandable) details.full else details.compact).forEach { it() }
             if (expandable) {
                 Icon(
                     if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -215,6 +266,22 @@ internal fun SubscriptionCard(group: ServerNode.Group, actions: GroupActions) {
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun SubscriptionDetailsDialog(details: SubscriptionDetails, onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AppDialog(
+        title = null,
+        onDismiss = onDismiss,
+        buttons = {
+            details.links.forEach { link -> TextButton(onClick = { link.open(uriHandler) }) { LinkLabel(link) } }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) }
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { details.body.forEach { it() } }
     }
 }
 
@@ -382,21 +449,20 @@ private fun Announcement(text: String) {
 }
 
 @Composable
-private fun LinkButtons(supportUrl: String?, pageUrl: String?) {
+private fun LinkButtons(links: List<SubscriptionLink>) {
     val uriHandler = LocalUriHandler.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        supportUrl?.let { LinkButton(Icons.Filled.SupportAgent, Res.string.subscription_support) { runCatching { uriHandler.openUri(it) } } }
-        pageUrl?.let { LinkButton(Icons.AutoMirrored.Filled.OpenInNew, Res.string.subscription_page) { runCatching { uriHandler.openUri(it) } } }
+        links.forEach { link ->
+            OutlinedButton(onClick = { link.open(uriHandler) }) { LinkLabel(link) }
+        }
     }
 }
 
 @Composable
-private fun LinkButton(icon: ImageVector, label: StringResource, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(label))
-    }
+private fun LinkLabel(link: SubscriptionLink) {
+    Icon(link.kind.icon, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(stringResource(link.kind.label))
 }
 
 private const val WARNING_FRACTION = 0.9f
