@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProxyChain
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ProxyChain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

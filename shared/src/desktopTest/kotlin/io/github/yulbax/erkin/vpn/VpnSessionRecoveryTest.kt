@@ -3,9 +3,9 @@ package io.github.yulbax.erkin.vpn
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.SettingsEntity
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProfileOperationResult
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerOperationResult
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ByeDpiProcess
@@ -110,28 +110,28 @@ class VpnSessionRecoveryTest {
     )
 
     private class Store(private val refreshing: CompletableDeferred<Unit>, private val release: CompletableDeferred<Unit>) : VpnSessionStore {
-        private val profile = server(1, VLESS, selected = true)
+        private val server = server(1, VLESS, selected = true)
         private val other = server(2, OTHER_VLESS, selected = false)
-        val selected = CopyOnWriteArrayList<ProfileEntity>()
+        val selected = CopyOnWriteArrayList<ServerEntity>()
 
         private fun server(id: Long, link: String, selected: Boolean) = requireNotNull(LinkParser.parse(link)).let {
-            ProfileEntity(id = id, name = it.name, type = it.protocol.wire, link = link, outboundJson = it.proxyJson(), selected = selected, groupId = 7)
+            ServerEntity(id = id, name = it.name, type = it.protocol.wire, link = link, outboundJson = it.proxyJson(), selected = selected, groupId = 7)
         }
 
-        override suspend fun refreshProfiles() = Unit
+        override suspend fun refreshServers() = Unit
         override suspend fun load() =
-            SessionInputs(profile, listOf(profile, other), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))
+            SessionInputs(server, listOf(server, other), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup() = ServerGroupEntity(id = 7, url = "https://example.com/sub")
-        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult {
+        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult {
             refreshing.complete(Unit)
             release.await()
-            return ProfileOperationResult.EmptySubscription
+            return ServerOperationResult.EmptySubscription
         }
         override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(profile: ProfileEntity) {
-            selected += profile
+        override suspend fun select(server: ServerEntity) {
+            selected += server
         }
     }
 

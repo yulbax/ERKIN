@@ -1,6 +1,6 @@
 package io.github.yulbax.erkin.desktop
 
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.update.UpdatePlatform
 import io.github.yulbax.erkin.util.DiagnosticsReport
 import io.github.yulbax.erkin.util.DiagnosticsSource
@@ -36,7 +36,7 @@ class DesktopDiagnostics(
     private val log: FileAppLog,
     private val service: DesktopService,
     private val versionInfo: VersionInfo,
-    private val profiles: ProfileRepository
+    private val servers: ServerRepository
 ) : DiagnosticsSource {
     override val feed: LogFeed get() = log
 
@@ -49,7 +49,7 @@ class DesktopDiagnostics(
                 "service" to (service.peek()?.version ?: "not running")
             ),
             log = log.dump(),
-            profiles = profiles.profileDiagnostics()
+            servers = servers.serverDiagnostics()
         )
     }
 

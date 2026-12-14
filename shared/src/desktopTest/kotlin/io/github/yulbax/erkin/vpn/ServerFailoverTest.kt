@@ -1,9 +1,9 @@
 package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.data.SettingsEntity
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProfileOperationResult
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerOperationResult
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -123,27 +123,27 @@ class ServerFailoverTest {
         ServerFailover(store, ServerChecks(ServerLatencyProbe(store, tester = tester), ProbeResults(), SilentLog), SilentLog)
 
     private class FakeStore(
-        private val refresh: ProfileOperationResult = ProfileOperationResult.SubscriptionSynced(0, 0, 0, false),
+        private val refresh: ServerOperationResult = ServerOperationResult.SubscriptionSynced(0, 0, 0, false),
         private val group: ServerGroupEntity? = SUBSCRIPTION
     ) : VpnSessionStore {
         val refreshed = mutableListOf<Long>()
-        var selectedNow: ProfileEntity? = null
-        private val profiles = listOf(
-            ProfileEntity(id = 1, name = "dead", selected = true, groupId = SUBSCRIPTION.id),
-            ProfileEntity(id = 2, name = "slow", groupId = SUBSCRIPTION.id),
-            ProfileEntity(id = 3, name = "fast", groupId = SUBSCRIPTION.id),
-            ProfileEntity(id = 9, name = "other group", groupId = 99)
+        var selectedNow: ServerEntity? = null
+        private val servers = listOf(
+            ServerEntity(id = 1, name = "dead", selected = true, groupId = SUBSCRIPTION.id),
+            ServerEntity(id = 2, name = "slow", groupId = SUBSCRIPTION.id),
+            ServerEntity(id = 3, name = "fast", groupId = SUBSCRIPTION.id),
+            ServerEntity(id = 9, name = "other group", groupId = 99)
         )
 
-        override suspend fun refreshProfiles() = Unit
-        override suspend fun load() = SessionInputs(profiles.first(), profiles, SettingsEntity(), emptyList())
+        override suspend fun refreshServers() = Unit
+        override suspend fun load() = SessionInputs(servers.first(), servers, SettingsEntity(), emptyList())
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup() = group
-        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = refresh.also { refreshed += groupId }
+        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = refresh.also { refreshed += groupId }
         override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(profile: ProfileEntity) {
-            selectedNow = profile
+        override suspend fun select(server: ServerEntity) {
+            selectedNow = server
         }
     }
 

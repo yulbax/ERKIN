@@ -1,11 +1,11 @@
 package io.github.yulbax.erkin.data
 
-import io.github.yulbax.erkin.data.profile.testDeviceIdentity
+import io.github.yulbax.erkin.data.server.testDeviceIdentity
 import androidx.room.Room
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
-import io.github.yulbax.erkin.data.profile.FetchedSubscription
-import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
+import io.github.yulbax.erkin.data.server.FetchedSubscription
+import io.github.yulbax.erkin.data.server.ServerRepository
+import io.github.yulbax.erkin.data.server.SubscriptionServerSource
 import io.github.yulbax.erkin.util.AppLog
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -36,14 +36,14 @@ class AppRulesTableTest {
     fun aBackupAppWithoutARowGetsOneWithTheBackupsSettings() = runBlocking {
         val repository = ConfigBackupRepository(
             database,
-            ProfileRepository(database, database.profileDao(), NoSubscriptions, SilentLog),
+            ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog),
             ByeDpiSiteLists(database) { "en" },
             testDeviceIdentity(),
             appsCanBypass = true
         )
         val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, apps = mapOf("org.later" to ConnectionType.BYEDPI.wire))
 
-        val result = repository.apply(backup, BackupSelection(settings = false, apps = true, profiles = false, rules = false))
+        val result = repository.apply(backup, BackupSelection(settings = false, apps = true, servers = false, rules = false))
 
         assertEquals(1, result.deferred)
         val created = requireNotNull(dao.getApp("org.later"))
@@ -51,7 +51,7 @@ class AppRulesTableTest {
         assertEquals(ConnectionType.BYEDPI, created.connectionType)
     }
 
-    private object NoSubscriptions : SubscriptionProfileSource {
+    private object NoSubscriptions : SubscriptionServerSource {
         override suspend fun fetch(url: String): FetchedSubscription = FetchedSubscription(emptyList())
     }
 

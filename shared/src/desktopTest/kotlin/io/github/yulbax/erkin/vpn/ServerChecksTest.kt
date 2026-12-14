@@ -1,9 +1,9 @@
 package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.data.SettingsEntity
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProfileOperationResult
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerOperationResult
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
@@ -117,15 +117,15 @@ class ServerChecksTest {
     }
 
     private object Store : VpnSessionStore {
-        private val servers = (1L..2L).map { ProfileEntity(id = it, name = "s$it") }
-        override suspend fun refreshProfiles() = Unit
+        private val servers = (1L..2L).map { ServerEntity(id = it, name = "s$it") }
+        override suspend fun refreshServers() = Unit
         override suspend fun load() = SessionInputs(servers.first(), servers, SettingsEntity(), emptyList())
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = ProfileOperationResult.EmptySubscription
+        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = ServerOperationResult.EmptySubscription
         override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(profile: ProfileEntity) = Unit
+        override suspend fun select(server: ServerEntity) = Unit
     }
 
     private object SilentLog : AppLog {

@@ -11,9 +11,9 @@ import io.github.yulbax.erkin.cli.tui.Cell
 import io.github.yulbax.erkin.cli.tui.Align
 import io.github.yulbax.erkin.cli.screens.formatDateTime
 import io.github.yulbax.erkin.proxy.ServerAddress
-import io.github.yulbax.erkin.data.profile.endpoint
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.server.endpoint
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.cli.screens.PageSearch
 import io.github.yulbax.erkin.cli.screens.KeyHint
 import io.github.yulbax.erkin.cli.screens.Navigator
@@ -41,10 +41,10 @@ import io.github.yulbax.erkin.cli.tui.HeaderNote
 import io.github.yulbax.erkin.cli.tui.NoteTone
 import io.github.yulbax.erkin.cli.tui.PageHeader
 import io.github.yulbax.erkin.cli.tui.pageMessage
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
-import io.github.yulbax.erkin.data.profile.SubscriptionUsage
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.SubscriptionUsage
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.ui.viewmodel.ServersUiState
 import kotlinx.coroutines.flow.Flow
@@ -89,7 +89,7 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
         get() {
             val state = models.servers.uiState.value
             return PageHeader(
-                state.profiles.count { !it.hidden }.takeIf { it > 0 }?.let { Tr(Text.tui_count_servers, it) },
+                state.servers.count { !it.hidden }.takeIf { it > 0 }?.let { Tr(Text.tui_count_servers, it) },
                 listOfNotNull(
                     session.query?.let { HeaderNote("/ $it") },
                     HeaderNote("${Glyph.PING} ${(state.test.done * PERCENT).toInt()}%", NoteTone.WARNING).takeIf { state.test.running },
@@ -138,17 +138,17 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
     private fun pathMark(rows: List<HomeRow>, index: Int, selectedAt: Int): BranchMark =
         if (selectedAt >= 0 && rows[index].parent == rows[selectedAt].parent) BranchMark.of(index, selectedAt) else BranchMark.PLAIN
 
-    private fun typeOf(profile: ProfileEntity, state: ServersUiState): String = chainLabel(profile, state.profiles) ?: profile.type
+    private fun typeOf(server: ServerEntity, state: ServersUiState): String = chainLabel(server, state.servers) ?: server.type
 
     private fun details(row: HomeRow, state: ServersUiState): String? = when (row) {
-        is HomeRow.Server -> serverDetails(row.profile, state)
+        is HomeRow.Server -> serverDetails(row.server, state)
         is HomeRow.Group -> groupDetails(row.node)
         is HomeRow.Whole -> null
     }
 
-    private fun serverDetails(profile: ProfileEntity, state: ServersUiState): String? =
-        chainLabel(profile, state.profiles) ?: profile.endpoint()?.let { endpoint ->
-            listOfNotNull(profile.type, endpoint.address.label(), endpoint.transport, endpoint.security?.label).joinToString(DETAILS_SEPARATOR)
+    private fun serverDetails(server: ServerEntity, state: ServersUiState): String? =
+        chainLabel(server, state.servers) ?: server.endpoint()?.let { endpoint ->
+            listOfNotNull(server.type, endpoint.address.label(), endpoint.transport, endpoint.security?.label).joinToString(DETAILS_SEPARATOR)
         }
 
     private fun groupDetails(node: ServerNode.Group): String = listOfNotNull(
@@ -162,11 +162,11 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
     private fun TuiFrame.homeRow(row: HomeRow, state: ServersUiState, active: Boolean, mark: BranchMark): TableItem {
         val branch = if (row.parent != null) branchSpans(mark) else emptyList()
         val shown = when (row) {
-            is HomeRow.Server -> row.profile
+            is HomeRow.Server -> row.server
             is HomeRow.Group -> row.node.current.takeUnless { row.node.wholeGroup }
             is HomeRow.Whole -> null
         }
-        val dim = if (row is HomeRow.Server && row.profile.hidden) arrayOf<Look>(Look.Dim) else emptyArray()
+        val dim = if (row is HomeRow.Server && row.server.hidden) arrayOf<Look>(Look.Dim) else emptyArray()
         val refreshing = row is HomeRow.Group && row.node.id in state.refreshing
         val cells = if (row is HomeRow.Whole) {
             listOf(Cell(lead(row, active)), Cell(branch + nameSpans(row, active, dim), span = COLUMNS.size - 1, trailing = listOf(Span(state.balancerMode.summary(), muted()))))
@@ -198,8 +198,8 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
         val name = Look.Foreground(if (active) theme.primary else theme.onSurface)
         return when (row) {
             is HomeRow.Server -> listOfNotNull(
-                Span("$CHAIN_MARK ", muted()).takeIf { row.profile.kind is ServerKind.Chain },
-                Span(serverName(row.profile.name), name, *dim)
+                Span("$CHAIN_MARK ", muted()).takeIf { row.server.kind is ServerKind.Chain },
+                Span(serverName(row.server.name), name, *dim)
             )
             is HomeRow.Group -> groupSpans(row, active)
             is HomeRow.Whole -> listOf(Span("$WHOLE_MARK ${Tr(Text.server_group_whole)}", name))
@@ -276,7 +276,7 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
 }
 
 private fun HomeRow.isActive(state: ServersUiState, whole: ServerGroupEntity?): Boolean = when (this) {
-    is HomeRow.Server -> whole == null && profile.id == state.selected?.id
+    is HomeRow.Server -> whole == null && server.id == state.selected?.id
     is HomeRow.Group -> whole?.id == node.id || (whole == null && node.current.id == state.selected?.id)
     is HomeRow.Whole -> whole?.id == node.id
 }

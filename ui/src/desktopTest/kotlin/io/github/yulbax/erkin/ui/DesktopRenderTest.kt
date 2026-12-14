@@ -50,27 +50,27 @@ import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.vpn.core.TestNetwork
 import io.github.yulbax.erkin.vpn.core.TestNetworkSource
-import io.github.yulbax.erkin.data.profile.AddTarget
-import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
-import io.github.yulbax.erkin.data.profile.GroupKind
+import io.github.yulbax.erkin.data.server.AddTarget
+import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
+import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.ui.screens.erkin.GroupActions
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheetMode
 import io.github.yulbax.erkin.ui.screens.erkin.ServerBulkActions
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
-import io.github.yulbax.erkin.data.profile.ServerFolder
-import io.github.yulbax.erkin.data.profile.ServerTree
+import io.github.yulbax.erkin.data.server.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerTree
 import io.github.yulbax.erkin.ui.screens.erkin.MoveToGroupDialog
 import io.github.yulbax.erkin.ui.screens.erkin.ServerActions
 import io.github.yulbax.erkin.ui.screens.erkin.ServerRow
-import io.github.yulbax.erkin.data.profile.ServerNode
+import io.github.yulbax.erkin.data.server.ServerNode
 import kotlinx.coroutines.CompletableDeferred
-import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.profile.FetchedSubscription
-import io.github.yulbax.erkin.data.profile.DeviceIdentity
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
-import io.github.yulbax.erkin.data.profile.HwidStore
-import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
+import io.github.yulbax.erkin.data.server.ServerRepository
+import io.github.yulbax.erkin.data.server.FetchedSubscription
+import io.github.yulbax.erkin.data.server.DeviceIdentity
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.HwidStore
+import io.github.yulbax.erkin.data.server.SubscriptionServerSource
 import io.github.yulbax.erkin.ui.components.UpdatePrompt
 import io.github.yulbax.erkin.ui.di.uiModule
 import io.github.yulbax.erkin.ui.screens.About
@@ -128,9 +128,9 @@ import io.github.yulbax.erkin.ui.screens.docs.DocPage
 import io.github.yulbax.erkin.ui.screens.docs.Docs
 import io.github.yulbax.erkin.vpn.SiteResult
 import java.util.Locale
-import io.github.yulbax.erkin.data.profile.SubscriptionRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionTarget
+import io.github.yulbax.erkin.data.server.SubscriptionRule
+import io.github.yulbax.erkin.data.server.SubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionTarget
 import io.github.yulbax.erkin.ui.screens.erkin.SubscriptionDetailsDialog
 import io.github.yulbax.erkin.ui.screens.erkin.subscriptionDetails
 import org.junit.Assume.assumeTrue
@@ -167,7 +167,7 @@ class DesktopRenderTest {
                     single { database }
                     single { database.appDao() }
                     single { database.settingsDao() }
-                    single { database.profileDao() }
+                    single { database.serverDao() }
                     single { SettingsRepository(get(), get()) }
                     single { ByeDpiHistory(get(), get()) }
                     single { ByeDpiSiteLists(get()) { "en" } }
@@ -180,9 +180,9 @@ class DesktopRenderTest {
                             log = SilentLog
                         )
                     }
-                    single<SubscriptionProfileSource> { NoSubscriptions }
+                    single<SubscriptionServerSource> { NoSubscriptions }
                     single { DeviceIdentitySource(DeviceIdentity("9774d56d682e549c", "Linux", "6", ""), NoStoredHwid) }
-                    single { ProfileRepository(get(), get(), get(), get()) }
+                    single { ServerRepository(get(), get(), get(), get()) }
                     single { DueSubscriptionRefresher(get(), get()) }
                     single { ConfigBackupRepository(get(), get(), get(), get(), appsCanBypass = true) }
                     single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), ConnectionType.DIRECT)) { _, _, _, _, _, _ -> "{}" } }
@@ -220,8 +220,8 @@ class DesktopRenderTest {
             )
         }
         runBlocking {
-            get<ProfileRepository>().add("vless://id@example.com:443?security=tls#Amsterdam", null, AddTarget.Main(""))
-            get<ProfileRepository>().add("trojan://pass@example.org:443#Frankfurt", null, AddTarget.Main(""))
+            get<ServerRepository>().add("vless://id@example.com:443?security=tls#Amsterdam", null, AddTarget.Main(""))
+            get<ServerRepository>().add("trojan://pass@example.org:443#Frankfurt", null, AddTarget.Main(""))
             val ads = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
             val custom = "https://example.com/lists/blocked.txt"
             database.ruleListDao().upsert(RuleListEntity(ads, title = "HaGeZi's Multi NORMAL", entries = 164947))
@@ -288,12 +288,12 @@ class DesktopRenderTest {
 
     @Test
     fun rendersServerGroups() {
-        val repository = get<ProfileRepository>()
+        val repository = get<ServerRepository>()
         val group = runBlocking {
             val links = listOf("Riga", "Oslo", "Tallinn").joinToString("\n") { "vless://id@${it.lowercase()}.example:443?security=tls#$it" }
             repository.add(links, null, AddTarget.Main("Group 1"))
             val stored = repository.groups.first().single { it.kind == GroupKind.Local }
-            val members = repository.profiles.first().filter { it.groupId == stored.id }
+            val members = repository.servers.first().filter { it.groupId == stored.id }
             ServerNode.Group(stored.id, stored.kind, stored.displayName, null, members, rememberedId = null)
         }
         val actions = GroupActions(
@@ -312,12 +312,12 @@ class DesktopRenderTest {
 
     @Test
     fun rendersASubscriptionCardThatFitsTheSheet() {
-        val repository = get<ProfileRepository>()
+        val repository = get<ServerRepository>()
         val (members, stored) = runBlocking {
             val links = List(20) { "vless://id@s$it.example:443?security=tls#Server%20$it" }.joinToString("\n")
             repository.add(links, null, AddTarget.Main("Demo VPN"))
             val group = repository.groups.first().single { it.kind == GroupKind.Local }
-            repository.profiles.first().filter { it.groupId == group.id } to group
+            repository.servers.first().filter { it.groupId == group.id } to group
         }
         val now = System.currentTimeMillis()
         val rules = SubscriptionRules(
@@ -375,7 +375,7 @@ class DesktopRenderTest {
     @Test
     fun pickingAServerForASingleSelectedAppEndsSelection() = runBlocking {
         val viewModel = AppsViewModel(get(), get(), get(), get(), get(), get())
-        val server = get<ProfileRepository>().profiles.first().first()
+        val server = get<ServerRepository>().servers.first().first()
         val collector = launch(Dispatchers.Main) { viewModel.visibleApps.collect {} }
         viewModel.visibleApps.first { it.isNotEmpty() }
         viewModel.startSelecting("discord.exe")
@@ -551,7 +551,7 @@ class DesktopRenderTest {
         override fun write(hwid: String?) = Unit
     }
 
-    private object NoSubscriptions : SubscriptionProfileSource {
+    private object NoSubscriptions : SubscriptionServerSource {
         override suspend fun fetch(url: String): FetchedSubscription = FetchedSubscription(emptyList())
     }
 

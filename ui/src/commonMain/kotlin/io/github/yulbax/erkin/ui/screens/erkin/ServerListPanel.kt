@@ -28,9 +28,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.ui.components.AppSearchBar
 import io.github.yulbax.erkin.ui.components.EmptyAction
@@ -66,11 +66,11 @@ internal fun ServerListPanel(c: ErkinScreenContent, modifier: Modifier) {
     val label = if (c.filtering) {
         stringResource(Res.string.servers_found_frame, c.shown.size)
     } else {
-        stringResource(Res.string.servers_frame, c.servers.profiles.count { !it.hidden })
+        stringResource(Res.string.servers_frame, c.servers.servers.count { !it.hidden })
     }
     LabeledFrame(label = label, modifier = modifier) {
         val listState = rememberLazyListState()
-        val scrollAfterSort = rememberScrollToTopAfterSort(listState, c.servers.profiles.map { it.id })
+        val scrollAfterSort = rememberScrollToTopAfterSort(listState, c.servers.servers.map { it.id })
         FolderList(
             nodes = c.shown,
             kind = FolderKind.ROOT,
@@ -90,7 +90,7 @@ internal fun ServerListPanel(c: ErkinScreenContent, modifier: Modifier) {
             ServerToolbar(
                 c = c,
                 visible = !c.selection.active && !notifying,
-                onTest = { scrollAfterSort(c.onTest(c.shown.flatMap { it.profileIds })) }
+                onTest = { scrollAfterSort(c.onTest(c.shown.flatMap { it.serverIds })) }
             )
             SwipeableSnackbarHost(c.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
@@ -195,47 +195,47 @@ private fun ServerListRow(
     sheet: ServerNode.Group?,
     onSelected: () -> Unit
 ) {
-    val profile = item.profile
+    val server = item.server
     val group = item.group
     val whole = sheet != null && c.runsWhole(sheet)
-    val skipped = whole && c.servers.results[profile.id]?.let { it !is ProbeResult.Answered } == true
-    val chainLabel = chainLabel(profile, c.servers.profiles)
-    val groupServers = profile.groupId?.let { id -> c.servers.profiles.filter { it.groupId == id } }.orEmpty()
-    val menuEnd = ServerMenuEnd.of(profile, profile.groupId?.let(c.servers.groups::get), groupServers)
+    val skipped = whole && c.servers.results[server.id]?.let { it !is ProbeResult.Answered } == true
+    val chainLabel = chainLabel(server, c.servers.servers)
+    val groupServers = server.groupId?.let { id -> c.servers.servers.filter { it.groupId == id } }.orEmpty()
+    val menuEnd = ServerMenuEnd.of(server, server.groupId?.let(c.servers.groups::get), groupServers)
     ServerRow(
-        profile = profile,
-        isSelected = !whole && profile.id == c.servers.selected?.id,
+        server = server,
+        isSelected = !whole && server.id == c.servers.selected?.id,
         actions = ServerActions(
-            onEdit = { c.onEdit(profile) },
-            onShare = if (chainLabel == null) ({ c.onShare(profile) }) else null,
+            onEdit = { c.onEdit(server) },
+            onShare = if (chainLabel == null) ({ c.onShare(server) }) else null,
             onRefreshSubscription = group?.takeIf { it.kind is GroupKind.Subscription }?.let { { c.groups.onRefresh(it.id) } },
-            onRemoveFromGroup = sheet?.takeIf { it.kind == GroupKind.Local }?.let { { c.onRemoveFromGroup(profile) } },
-            onEditLogin = if (profile.protocol == ProxyProtocol.OPENVPN) ({ c.onEditLogin(profile) }) else null,
+            onRemoveFromGroup = sheet?.takeIf { it.kind == GroupKind.Local }?.let { { c.onRemoveFromGroup(server) } },
+            onEditLogin = if (server.protocol == ProxyProtocol.OPENVPN) ({ c.onEditLogin(server) }) else null,
             onMenuEnd = {
                 when (menuEnd) {
-                    ServerMenuEnd.DELETE -> c.onDelete(profile)
-                    ServerMenuEnd.HIDE -> c.onSetHidden(listOf(profile.id), true)
-                    ServerMenuEnd.SHOW -> c.onSetHidden(listOf(profile.id), false)
+                    ServerMenuEnd.DELETE -> c.onDelete(server)
+                    ServerMenuEnd.HIDE -> c.onSetHidden(listOf(server.id), true)
+                    ServerMenuEnd.SHOW -> c.onSetHidden(listOf(server.id), false)
                 }
             },
             menuEnd = menuEnd,
-            menuEndEnabled = menuEnd.allowedFor(profile, groupServers)
+            menuEndEnabled = menuEnd.allowedFor(server, groupServers)
         ),
         onSelect = {
             when {
                 check.selecting -> check.onToggle()
-                profile.hidden -> Unit
+                server.hidden -> Unit
                 else -> {
-                    c.onSelect(profile)
+                    c.onSelect(server)
                     onSelected()
                 }
             }
         },
         onLongClick = check.onToggle,
-        modifier = if (profile.hidden || skipped) Modifier.alpha(HIDDEN_ALPHA) else Modifier,
-        result = c.servers.results[profile.id],
-        testing = profile.id in c.servers.testingIds,
-        isBest = !whole && profile.id == c.servers.fastest,
+        modifier = if (server.hidden || skipped) Modifier.alpha(HIDDEN_ALPHA) else Modifier,
+        result = c.servers.results[server.id],
+        testing = server.id in c.servers.testingIds,
+        isBest = !whole && server.id == c.servers.fastest,
         chainLabel = chainLabel,
         note = if (skipped) stringResource(Res.string.server_skipped) else null,
         groupIcon = group?.kind?.rowIcon,

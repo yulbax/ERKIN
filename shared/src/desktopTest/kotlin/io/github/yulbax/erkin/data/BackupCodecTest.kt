@@ -1,8 +1,8 @@
 package io.github.yulbax.erkin.data
 
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.util.readBounded
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
@@ -32,7 +32,7 @@ class BackupCodecTest {
     }
 
     @Test
-    fun readsLegacyEntityFieldsAndPreservesSelectedProfile() {
+    fun readsLegacyEntityFieldsAndPreservesSelectedServer() {
         val outbound = Json.encodeToString(
             """{"type":"vless","server":"example.com","server_port":443}"""
         )
@@ -56,7 +56,7 @@ class BackupCodecTest {
 
         assertNotNull(backup)
         assertEquals(1500, backup?.settings?.mtu)
-        assertTrue(requireNotNull(backup?.profiles).single().selected)
+        assertTrue(requireNotNull(backup?.servers).single().selected)
     }
 
     @Test
@@ -126,16 +126,16 @@ class BackupCodecTest {
     }
 
     @Test
-    fun rejectsAmbiguousSelectionAndMismatchedProfileType() {
-        val profile = requireNotNull(validBackup().profiles).single()
+    fun rejectsAmbiguousSelectionAndMismatchedServerType() {
+        val server = requireNotNull(validBackup().servers).single()
         assertFalse(
             BackupCodec.isValid(
-                validBackup().copy(profiles = listOf(profile, profile.copy(name = "Second")))
+                validBackup().copy(servers = listOf(server, server.copy(name = "Second")))
             )
         )
         assertFalse(
             BackupCodec.isValid(
-                validBackup().copy(profiles = listOf(profile.copy(type = "trojan")))
+                validBackup().copy(servers = listOf(server.copy(type = "trojan")))
             )
         )
     }
@@ -143,7 +143,7 @@ class BackupCodecTest {
     @Test
     fun onlyServerIdsLeaveTheDatabaseAsBackupKeys() {
         val backup = validBackup().copy(
-            profiles = validBackup().profiles?.map { it.copy(id = 7) },
+            servers = validBackup().servers?.map { it.copy(id = 7) },
             rules = listOf(RoutingRuleEntity(id = 5, type = "suffix", value = "ru", target = "DIRECT", position = 2))
         )
         val encoded = Json.parseToJsonElement(Json.encodeToString(backup)).jsonObject
@@ -155,11 +155,11 @@ class BackupCodecTest {
 
     @Test
     fun chainsMustPointAtServersInTheSameBackup() {
-        val server = requireNotNull(validBackup().profiles).single().copy(id = 7, selected = false)
-        fun chainTo(exit: Long) = ProfileBackup(id = 9, name = "Chain", type = ProxyChain.TYPE, outboundJson = ProxyChain(ChainEntry.ByeDpi, exit).encode())
+        val server = requireNotNull(validBackup().servers).single().copy(id = 7, selected = false)
+        fun chainTo(exit: Long) = ServerBackup(id = 9, name = "Chain", type = ProxyChain.TYPE, outboundJson = ProxyChain(ChainEntry.ByeDpi, exit).encode())
 
-        assertTrue(BackupCodec.isValid(validBackup().copy(profiles = listOf(server, chainTo(7)))))
-        assertFalse(BackupCodec.isValid(validBackup().copy(profiles = listOf(server, chainTo(8)))))
+        assertTrue(BackupCodec.isValid(validBackup().copy(servers = listOf(server, chainTo(7)))))
+        assertFalse(BackupCodec.isValid(validBackup().copy(servers = listOf(server, chainTo(8)))))
     }
 
     @Test
@@ -197,8 +197,8 @@ class BackupCodecTest {
         version = AppConfigBackup.CURRENT_VERSION,
         apps = mapOf("com.example.app" to "VPN"),
         settings = SettingsEntity(),
-        profiles = listOf(
-            ProfileBackup(
+        servers = listOf(
+            ServerBackup(
                 name = "Example",
                 type = "vless",
                 link = VALID_LINK,

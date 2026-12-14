@@ -113,7 +113,7 @@ data class ParsedLink(val name: String, val proxy: JsonObject)
 
 data class ServerAddress(val host: String, val port: Int)
 
-data class ParsedProfile(
+data class ParsedServer(
     val name: String,
     val protocol: ProxyProtocol,
     val proxy: JsonObject,

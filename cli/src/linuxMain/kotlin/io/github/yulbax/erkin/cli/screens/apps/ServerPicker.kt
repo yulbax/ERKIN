@@ -32,7 +32,7 @@ import io.github.yulbax.erkin.cli.tui.pickerListRows
 import io.github.yulbax.erkin.cli.tui.selectionSpans
 import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
 import io.github.yulbax.erkin.ui.viewmodel.PickerLead
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices

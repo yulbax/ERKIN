@@ -21,8 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
@@ -50,20 +50,20 @@ internal enum class ServerMenuEnd(val label: StringResource, val icon: ImageVect
     SHOW(Res.string.show_server, Icons.Default.Visibility);
 
     companion object {
-        fun of(profile: ProfileEntity, group: ServerGroupEntity?, groupServers: List<ProfileEntity>): ServerMenuEnd = when {
-            profile.hidden -> SHOW
+        fun of(server: ServerEntity, group: ServerGroupEntity?, groupServers: List<ServerEntity>): ServerMenuEnd = when {
+            server.hidden -> SHOW
             group?.hidesServers == true && groupServers.size > 1 -> HIDE
             else -> DELETE
         }
     }
 
-    fun allowedFor(profile: ProfileEntity, groupServers: List<ProfileEntity>): Boolean =
-        this != HIDE || BulkAction.HIDE.keepsAServerVisible(listOf(profile.id), groupServers.filterNot { it.hidden }.mapTo(HashSet()) { it.id })
+    fun allowedFor(server: ServerEntity, groupServers: List<ServerEntity>): Boolean =
+        this != HIDE || BulkAction.HIDE.keepsAServerVisible(listOf(server.id), groupServers.filterNot { it.hidden }.mapTo(HashSet()) { it.id })
 }
 
 @Composable
 internal fun ServerRow(
-    profile: ProfileEntity,
+    server: ServerEntity,
     isSelected: Boolean,
     actions: ServerActions,
     onSelect: () -> Unit,
@@ -79,9 +79,9 @@ internal fun ServerRow(
     mode: RowMode = RowMode.Normal
 ) {
     ServerRowLayout(
-        title = serverName(profile.name),
+        title = serverName(server.name),
         subtitle = listOfNotNull(groupName, chainLabel).joinToString(" · "),
-        details = listOfNotNull(profile.type.takeIf { chainLabel == null }, note).joinToString(" · ").ifEmpty { null },
+        details = listOfNotNull(server.type.takeIf { chainLabel == null }, note).joinToString(" · ").ifEmpty { null },
         isSelected = isSelected,
         mode = mode,
         result = result,

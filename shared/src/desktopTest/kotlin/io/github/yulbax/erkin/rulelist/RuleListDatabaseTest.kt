@@ -3,7 +3,7 @@ package io.github.yulbax.erkin.rulelist
 import androidx.room.Room
 import com.sun.net.httpserver.HttpServer
 import io.github.yulbax.erkin.data.AppDatabase
-import io.github.yulbax.erkin.data.profile.ManagedList
+import io.github.yulbax.erkin.data.server.ManagedList
 import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat

@@ -73,7 +73,7 @@ class ServerChecks(
     }
 
     suspend fun checkRunning(tag: String): ProbeResult {
-        val id = ProxyTag.profileId(tag)
+        val id = ProxyTag.serverId(tag)
         id?.let { server -> background.update { it + server } }
         val result = try {
             probe.measureRunning(tag)

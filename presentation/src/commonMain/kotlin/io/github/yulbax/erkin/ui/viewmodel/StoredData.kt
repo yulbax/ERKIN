@@ -4,9 +4,9 @@ import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.SettingsRepository
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerRepository
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,15 +29,15 @@ import kotlin.time.TimeSource
 data class StoredData(
     val settings: SettingsEntity,
     val apps: List<App>,
-    val profiles: List<ProfileEntity>,
-    val selected: ProfileEntity?,
+    val servers: List<ServerEntity>,
+    val selected: ServerEntity?,
     val groups: List<ServerGroupEntity>
 )
 
 class StoredDataCache(
     settingsRepository: SettingsRepository,
     appDao: AppDao,
-    profileRepository: ProfileRepository,
+    serverRepository: ServerRepository,
     log: AppLog
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -46,9 +46,9 @@ class StoredDataCache(
     val current: StateFlow<StoredData?> = combine(
         settingsRepository.settings,
         appDao.getAllApps(),
-        profileRepository.profiles,
-        profileRepository.selected,
-        profileRepository.groups,
+        serverRepository.servers,
+        serverRepository.selected,
+        serverRepository.groups,
         ::StoredData
     ).stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -56,8 +56,8 @@ class StoredDataCache(
 
     val settings: Flow<SettingsEntity> = loaded.map { it.settings }.distinctUntilChanged()
     val apps: Flow<List<App>> = loaded.map { it.apps }.distinctUntilChanged()
-    val profiles: Flow<List<ProfileEntity>> = loaded.map { it.profiles }.distinctUntilChanged()
-    val selected: Flow<ProfileEntity?> = loaded.map { it.selected }.distinctUntilChanged()
+    val servers: Flow<List<ServerEntity>> = loaded.map { it.servers }.distinctUntilChanged()
+    val selected: Flow<ServerEntity?> = loaded.map { it.selected }.distinctUntilChanged()
     val groups: Flow<List<ServerGroupEntity>> = loaded.map { it.groups }.distinctUntilChanged()
 
     val isLoaded: Boolean get() = current.value != null

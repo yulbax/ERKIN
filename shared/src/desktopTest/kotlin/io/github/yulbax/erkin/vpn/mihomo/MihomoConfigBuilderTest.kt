@@ -1,11 +1,11 @@
 package io.github.yulbax.erkin.vpn.mihomo
 
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.AppliedSubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionProvider
-import io.github.yulbax.erkin.data.profile.SubscriptionRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionTarget
+import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionProvider
+import io.github.yulbax.erkin.data.server.SubscriptionRule
+import io.github.yulbax.erkin.data.server.SubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionTarget
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.vpn.core.EngineBalancer

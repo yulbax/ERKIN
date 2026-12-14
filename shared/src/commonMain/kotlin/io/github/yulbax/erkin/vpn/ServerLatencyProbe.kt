@@ -55,10 +55,10 @@ class ServerLatencyProbe(
 
     private suspend fun describedPlans(queue: Collection<Long>?): Plans {
         val inputs = store.load()
-        val byId = inputs.profiles.associateBy { it.id }
-        val queued = queue?.mapNotNull(byId::get) ?: inputs.profiles
-        val plans = queued.mapNotNull { profile ->
-            runCatching { EngineConfigComposer.proxiesFor(profile, inputs.profiles) }.getOrNull()?.let { profile.id to it }
+        val byId = inputs.servers.associateBy { it.id }
+        val queued = queue?.mapNotNull(byId::get) ?: inputs.servers
+        val plans = queued.mapNotNull { server ->
+            runCatching { EngineConfigComposer.proxiesFor(server, inputs.servers) }.getOrNull()?.let { server.id to it }
         }
         return Plans(plans, inputs.settings.networkOptions())
     }
@@ -81,7 +81,7 @@ class ServerLatencyProbe(
         private const val LOADED_PROXY = """{"type":"direct"}"""
 
         fun parse(results: String): Map<Long, ProbeResult> =
-            byTag(results).mapNotNull { (tag, result) -> ProxyTag.profileId(tag)?.let { it to result } }.toMap()
+            byTag(results).mapNotNull { (tag, result) -> ProxyTag.serverId(tag)?.let { it to result } }.toMap()
 
         private fun byTag(results: String): Map<String, ProbeResult> =
             Json.parseToJsonElement(results).jsonObject.mapNotNull { (tag, value) ->

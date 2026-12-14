@@ -1,8 +1,8 @@
 package io.github.yulbax.erkin.vpn.connections
 
-import io.github.yulbax.erkin.data.profile.AppliedSubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRules
+import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionRule
+import io.github.yulbax.erkin.data.server.SubscriptionRules
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetKind

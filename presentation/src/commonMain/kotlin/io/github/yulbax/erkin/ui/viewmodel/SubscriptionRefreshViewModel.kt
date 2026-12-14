@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
+import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch

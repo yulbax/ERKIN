@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.proxy
 
 import io.github.yulbax.erkin.data.AppConfigBackup
 import io.github.yulbax.erkin.data.BackupCodec
-import io.github.yulbax.erkin.data.ProfileBackup
+import io.github.yulbax.erkin.data.ServerBackup
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
 import io.github.yulbax.erkin.vpn.core.EngineRequirement
@@ -124,14 +124,14 @@ class ProtocolContractTest {
 
     @Test
     fun eachParsedSampleSurvivesABackupRoundTrip() {
-        val profiles = parsedSamples().map { (protocol, parsed) ->
-            ProfileBackup(name = parsed.name, type = protocol.wire, link = parsed.link, outboundJson = parsed.proxyJson())
+        val servers = parsedSamples().map { (protocol, parsed) ->
+            ServerBackup(name = parsed.name, type = protocol.wire, link = parsed.link, outboundJson = parsed.proxyJson())
         }
-        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, profiles = profiles)
+        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, servers = servers)
 
         assertTrue(BackupCodec.isValid(backup))
-        profiles.forEach { profile ->
-            assertTrue(profile.type, BackupCodec.isValid(backup.copy(profiles = listOf(profile))))
+        servers.forEach { server ->
+            assertTrue(server.type, BackupCodec.isValid(backup.copy(servers = listOf(server))))
         }
     }
 
@@ -144,7 +144,7 @@ class ProtocolContractTest {
         return documents + links
     }
 
-    private fun parsedSamples(): List<Pair<ProxyProtocol, ParsedProfile>> =
+    private fun parsedSamples(): List<Pair<ProxyProtocol, ParsedServer>> =
         ProxyProtocol.entries.map { it to requireNotNull(LinkParser.parse(SAMPLES.getValue(it))) }
 
     private fun build(proxies: List<EngineProxy>, activeTag: String, options: NetworkOptions = NetworkOptions()): JsonObject =

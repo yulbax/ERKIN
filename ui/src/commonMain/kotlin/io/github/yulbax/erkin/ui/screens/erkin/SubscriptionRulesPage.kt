@@ -34,11 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.SkipReason
-import io.github.yulbax.erkin.data.profile.SkippedRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionTarget
+import io.github.yulbax.erkin.data.server.SkipReason
+import io.github.yulbax.erkin.data.server.SkippedRule
+import io.github.yulbax.erkin.data.server.SubscriptionRule
+import io.github.yulbax.erkin.data.server.SubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionTarget
 import io.github.yulbax.erkin.ui.components.expandedSheetState
 import io.github.yulbax.erkin.ui.components.label
 import io.github.yulbax.erkin.ui.res.*

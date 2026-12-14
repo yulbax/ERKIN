@@ -22,7 +22,7 @@ import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.desktop.WindowMemory.Remember
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.ui.components.StartupMessage
 import io.github.yulbax.erkin.ui.components.StartupMessageContent
 import io.github.yulbax.erkin.ui.components.ExitConfirmDialog
@@ -199,10 +199,10 @@ private fun showStartupMessage(message: StartupMessage) = application {
     }
 }
 
-private fun autoConnect(settings: SettingsRepository, profiles: ProfileRepository, apps: AppDao, launcher: VpnLauncher) {
+private fun autoConnect(settings: SettingsRepository, servers: ServerRepository, apps: AppDao, launcher: VpnLauncher) {
     val shouldConnect = runBlocking {
         settings.settings.first().autoConnect &&
-            (profiles.selected.first() != null || RoutedApps.from(apps.getAllAppsSnapshot()).runsWithoutServer)
+            (servers.selected.first() != null || RoutedApps.from(apps.getAllAppsSnapshot()).runsWithoutServer)
     }
     if (shouldConnect) launcher.start()
 }

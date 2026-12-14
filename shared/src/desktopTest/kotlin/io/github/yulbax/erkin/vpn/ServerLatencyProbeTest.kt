@@ -1,11 +1,11 @@
 package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.data.SettingsEntity
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProfileOperationResult
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerOperationResult
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.vpn.core.BYEDPI_PROXY_TAG
 import io.github.yulbax.erkin.vpn.core.EngineProxy
 import io.github.yulbax.erkin.vpn.core.ProbeResult
@@ -24,7 +24,7 @@ import io.github.yulbax.erkin.vpn.core.ProbeFailure
 class ServerLatencyProbeTest {
 
     @Test
-    fun mapsServerTagsToProfilesAndFailuresToFailed() {
+    fun mapsServerTagsToServersAndFailuresToFailed() {
         val results = ServerLatencyProbe.parse("""{"p1":85,"p2":-1,"p3":0,"health":40}""")
         assertEquals(mapOf(1L to ProbeResult.Answered(85), 2L to ProbeResult.NoAnswer(ProbeFailure.UNKNOWN), 3L to ProbeResult.NoAnswer(ProbeFailure.UNKNOWN)), results)
     }
@@ -96,8 +96,8 @@ class ServerLatencyProbeTest {
 
     @Test
     fun aServerThatKeepsUsWaitingGivesItsSlotToTheNextOne() = runBlocking {
-        val dead = (1L..10L).map { ProfileEntity(id = it, name = "dead $it") }
-        val alive = ProfileEntity(id = 11, name = "alive")
+        val dead = (1L..10L).map { ServerEntity(id = it, name = "dead $it") }
+        val alive = ServerEntity(id = 11, name = "alive")
         val probe = ServerLatencyProbe(Store(dead + alive), { 0 }) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
             if (tag == "p11") """{"p11":40}""" else {
@@ -127,12 +127,12 @@ class ServerLatencyProbeTest {
 
     @Test
     fun theQueueHoldsOnAThreadPool() = runBlocking {
-        val servers = (1L..30L).map { ProfileEntity(id = it, name = "s$it") }
+        val servers = (1L..30L).map { ServerEntity(id = it, name = "s$it") }
         val queue = servers.map { it.id }.reversed()
         val started = java.util.Collections.synchronizedList(mutableListOf<Long>())
         val probe = ServerLatencyProbe(Store(servers), { 0 }) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
-            started += ProxyTag.profileId(tag)!!
+            started += ProxyTag.serverId(tag)!!
             delay(100)
             """{"$tag":10}"""
         }
@@ -166,33 +166,33 @@ class ServerLatencyProbeTest {
     }
 
     private object UnreadableStore : VpnSessionStore {
-        override suspend fun refreshProfiles() = Unit
+        override suspend fun refreshServers() = Unit
         override suspend fun load(): SessionInputs = error("the background check must not read the database")
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = ProfileOperationResult.EmptySubscription
+        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = ServerOperationResult.EmptySubscription
         override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(profile: ProfileEntity) = Unit
+        override suspend fun select(server: ServerEntity) = Unit
     }
 
-    private class Store(private val profiles: List<ProfileEntity>) : VpnSessionStore {
-        override suspend fun refreshProfiles() = Unit
-        override suspend fun load() = SessionInputs(profiles.first(), profiles, SettingsEntity(), emptyList())
+    private class Store(private val servers: List<ServerEntity>) : VpnSessionStore {
+        override suspend fun refreshServers() = Unit
+        override suspend fun load() = SessionInputs(servers.first(), servers, SettingsEntity(), emptyList())
         override fun routingChanges(): Flow<Unit> = emptyFlow()
         override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
         override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(groupId: Long): ProfileOperationResult = ProfileOperationResult.EmptySubscription
+        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = ServerOperationResult.EmptySubscription
         override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(profile: ProfileEntity) = Unit
+        override suspend fun select(server: ServerEntity) = Unit
     }
 
     private companion object {
         val STORE = Store(
             listOf(
-                ProfileEntity(id = 1, name = "a"),
-                ProfileEntity(id = 2, name = "b"),
-                ProfileEntity(id = 9, name = "chain", type = ProxyChain.TYPE, outboundJson = ProxyChain(listOf(ChainEntry.ByeDpi, ChainEntry.Server(1)), 2).encode())
+                ServerEntity(id = 1, name = "a"),
+                ServerEntity(id = 2, name = "b"),
+                ServerEntity(id = 9, name = "chain", type = ProxyChain.TYPE, outboundJson = ProxyChain(listOf(ChainEntry.ByeDpi, ChainEntry.Server(1)), 2).encode())
             )
         )
     }

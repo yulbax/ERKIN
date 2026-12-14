@@ -75,7 +75,7 @@ class VpnSession(
         log.i(TAG, "start requested system=$systemInitiated")
         stateRepository.update(VpnState.Connecting)
         appliedConfig = null
-        store.refreshProfiles()
+        store.refreshServers()
         val inputs = store.load()
         missedChecks.toSwitch = inputs.settings.missesBeforeSwitch()
         byeDpiArgs = ByeDpiArgs.parse(inputs.settings.byeDpiArgs)
@@ -83,7 +83,7 @@ class VpnSession(
         val config = EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists)
         log.i(
             TAG,
-            "config: server='${config.configName}' profiles=${config.engineConfig.proxies.size} " +
+            "config: server='${config.configName}' servers=${config.engineConfig.proxies.size} " +
                 "vpnApps=${config.engineConfig.vpnPackages.size} " +
                 "byedpiApps=${config.engineConfig.byeDpiPackages.size} " +
                 "byedpiPort=$byeDpiPort"
@@ -359,7 +359,7 @@ class VpnSession(
                 byeDpiPort = byeDpiProbePort.takeIf { byeDpi.isRunning },
                 vpnActive = config.vpnActive,
                 activeTag = config.engineConfig.activeProxyTag,
-                activeServer = ProxyTag.profileId(config.engineConfig.activeProxyTag),
+                activeServer = ProxyTag.serverId(config.engineConfig.activeProxyTag),
                 boundServers = config.engineConfig.serverTags.keys,
                 onVpnMissed = { if (missedChecks.missed()) requestWork(Command.ServerFailing) },
                 onVpnDown = { requestWork(Command.Recover) },

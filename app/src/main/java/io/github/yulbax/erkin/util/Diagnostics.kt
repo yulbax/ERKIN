@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.util
 
 import android.content.Context
 import android.os.Build
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -11,7 +11,7 @@ object Diagnostics {
         context: Context,
         erkinLog: ErkinLog,
         versionInfo: VersionInfo,
-        profiles: ProfileRepository
+        servers: ServerRepository
     ): String = withContext(Dispatchers.IO) {
         DiagnosticsReport.build(
             environment = listOf(
@@ -21,7 +21,7 @@ object Diagnostics {
                 "abi" to Build.SUPPORTED_ABIS.joinToString(",")
             ),
             log = erkinLog.dump(),
-            profiles = profiles.profileDiagnostics()
+            servers = servers.serverDiagnostics()
         )
     }
 }

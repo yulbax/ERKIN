@@ -13,7 +13,7 @@ import io.github.yulbax.erkin.data.SettingsDao
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
-import io.github.yulbax.erkin.data.profile.ProfileDao
+import io.github.yulbax.erkin.data.server.ServerDao
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.update.UpdateChecker
@@ -23,11 +23,11 @@ import io.github.yulbax.erkin.update.UpdateDownloader
 import io.github.yulbax.erkin.util.AndroidDeviceIdentity
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.VersionInfo
-import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
-import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
-import io.github.yulbax.erkin.data.profile.HttpSubscriptionProfileSource
+import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
+import io.github.yulbax.erkin.data.server.ServerRepository
+import io.github.yulbax.erkin.data.server.SubscriptionServerSource
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.HttpSubscriptionServerSource
 import io.github.yulbax.erkin.vpn.DownloadRoute
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.ServerChecks
@@ -75,7 +75,7 @@ class AppModule {
     fun settingsDao(database: AppDatabase): SettingsDao = database.settingsDao()
 
     @Single
-    fun profileDao(database: AppDatabase): ProfileDao = database.profileDao()
+    fun serverDao(database: AppDatabase): ServerDao = database.serverDao()
 
     @Single
     fun settingsRepository(database: AppDatabase, settingsDao: SettingsDao): SettingsRepository =
@@ -107,12 +107,12 @@ class AppModule {
     }
 
     @Single
-    fun profileRepository(
+    fun serverRepository(
         database: AppDatabase,
-        profileDao: ProfileDao,
-        subscriptionSource: SubscriptionProfileSource,
+        serverDao: ServerDao,
+        subscriptionSource: SubscriptionServerSource,
         log: AppLog
-    ): ProfileRepository = ProfileRepository(database, profileDao, subscriptionSource, log)
+    ): ServerRepository = ServerRepository(database, serverDao, subscriptionSource, log)
 
     @Single
     fun routingRuleRepository(database: AppDatabase): RoutingRuleRepository = RoutingRuleRepository(database)
@@ -143,31 +143,31 @@ class AppModule {
     fun probeResults(): ProbeResults = ProbeResults()
 
     @Single
-    fun dueSubscriptionRefresher(profileRepository: ProfileRepository, log: AppLog): DueSubscriptionRefresher =
-        DueSubscriptionRefresher(profileRepository, log)
+    fun dueSubscriptionRefresher(serverRepository: ServerRepository, log: AppLog): DueSubscriptionRefresher =
+        DueSubscriptionRefresher(serverRepository, log)
 
     @Single
     fun vpnSessionStore(
         database: AppDatabase,
-        profileRepository: ProfileRepository,
+        serverRepository: ServerRepository,
         dueSubscriptions: DueSubscriptionRefresher
     ): VpnSessionStore =
-        RoomVpnSessionStore(database, profileRepository, dueSubscriptions, platformNewAppsConnectionType)
+        RoomVpnSessionStore(database, serverRepository, dueSubscriptions, platformNewAppsConnectionType)
 
     @Single
     fun configBackupRepository(
         database: AppDatabase,
-        profileRepository: ProfileRepository,
+        serverRepository: ServerRepository,
         siteLists: ByeDpiSiteLists,
         deviceIdentity: DeviceIdentitySource
-    ): ConfigBackupRepository = ConfigBackupRepository(database, profileRepository, siteLists, deviceIdentity, appsCanBypass)
+    ): ConfigBackupRepository = ConfigBackupRepository(database, serverRepository, siteLists, deviceIdentity, appsCanBypass)
 
     @Single
     fun deviceIdentitySource(context: Context): DeviceIdentitySource = AndroidDeviceIdentity.source(context)
 
     @Single
-    fun subscriptionProfileSource(route: DownloadRoute, device: DeviceIdentitySource): SubscriptionProfileSource =
-        HttpSubscriptionProfileSource(route, device::current)
+    fun subscriptionServerSource(route: DownloadRoute, device: DeviceIdentitySource): SubscriptionServerSource =
+        HttpSubscriptionServerSource(route, device::current)
 
     @Single
     fun vpnStateRepository(): VpnStateRepository = VpnStateRepository()
@@ -194,6 +194,6 @@ class AppModule {
     fun incomingServers(): IncomingServers = IncomingServers()
 
     @Single
-    fun storedDataCache(settings: SettingsRepository, apps: AppDao, profiles: ProfileRepository, log: AppLog): StoredDataCache =
-        StoredDataCache(settings, apps, profiles, log)
+    fun storedDataCache(settings: SettingsRepository, apps: AppDao, servers: ServerRepository, log: AppLog): StoredDataCache =
+        StoredDataCache(settings, apps, servers, log)
 }

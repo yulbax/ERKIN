@@ -13,9 +13,9 @@ import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
-import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
-import io.github.yulbax.erkin.data.profile.HttpSubscriptionProfileSource
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
+import io.github.yulbax.erkin.data.server.HttpSubscriptionServerSource
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.cli.text.BYEDPI_STRATEGIES
@@ -32,7 +32,7 @@ import io.github.yulbax.erkin.ui.viewmodel.ByeDpiViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionsViewModel
-import io.github.yulbax.erkin.ui.viewmodel.ProfileViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ServersViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
@@ -90,16 +90,16 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     private val downloadRoute = DownloadRoute()
     private val identity = HostIdentity.source(Path(dataDir))
     private val siteLists = ByeDpiSiteLists(database) { Tr.language }
-    private val profiles = ProfileRepository(
+    private val servers = ServerRepository(
         database,
-        database.profileDao(),
-        HttpSubscriptionProfileSource(downloadRoute) { identity.current },
+        database.serverDao(),
+        HttpSubscriptionServerSource(downloadRoute) { identity.current },
         log
     )
-    private val backups = ConfigBackupRepository(database, profiles, siteLists, identity, APPS_CAN_BYPASS)
+    private val backups = ConfigBackupRepository(database, servers, siteLists, identity, APPS_CAN_BYPASS)
     private val core = CoreService(workDir, log)
     private val siteCheck = ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active)
-    private val store = RoomVpnSessionStore(database, profiles, DueSubscriptionRefresher(profiles, log), NEW_APPS_CHANNEL)
+    private val store = RoomVpnSessionStore(database, servers, DueSubscriptionRefresher(servers, log), NEW_APPS_CHANNEL)
     private val state = VpnStateRepository()
     private val host = CliHost()
     private val commands = VpnCommandBus()
@@ -139,7 +139,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     }
 
     val models: TuiModels by lazy {
-        val stored = StoredDataCache(settings, database.appDao(), profiles, log)
+        val stored = StoredDataCache(settings, database.appDao(), servers, log)
         val installedApps = ProcessInstalledApps(
             database = database,
             own = CliPrograms.own,
@@ -151,12 +151,12 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         val monitor = ConnectionMonitor(ServiceConnectionTable(core), state, log, scope)
         TuiModels(
             connection = ConnectionViewModel(VpnLauncher(::connect), state, stored, settings, commands),
-            servers = ProfileViewModel(profiles, settings, checks, probeResults, log, state, stored, ruleLists) { "Group $it" },
+            servers = ServersViewModel(servers, settings, checks, probeResults, log, state, stored, ruleLists) { "Group $it" },
             apps = AppsViewModel(database.appDao(), installedApps, settings, state, probeResults, stored),
-            connections = ConnectionsViewModel(monitor, database.appDao(), installedApps, settings, profiles, state, routingRules, probeResults, stored),
+            connections = ConnectionsViewModel(monitor, database.appDao(), installedApps, settings, servers, state, routingRules, probeResults, stored),
             rules = RulesViewModel(routingRules, settings, ruleLists, state, database.appDao(), installedApps, probeResults, stored),
             ruleSets = RuleSetsViewModel(ruleLists, routingRules, commands, state, database.appDao(), installedApps, probeResults, stored),
-            chains = ChainsViewModel(profiles, settings, state, probeResults, stored),
+            chains = ChainsViewModel(servers, settings, state, probeResults, stored),
             byeDpi = ByeDpiViewModel(
                 settings,
                 ByeDpiHistory(database, settings),
@@ -171,8 +171,8 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
                 BuiltInStrategies { BYEDPI_STRATEGIES }
             ),
             siteLists = SiteListsViewModel(siteLists),
-            settings = SettingsViewModel(settings, backups, profiles, installedApps, identity, stored),
-            diagnostics = CliDiagnostics(log, core, identity, profiles)
+            settings = SettingsViewModel(settings, backups, servers, installedApps, identity, stored),
+            diagnostics = CliDiagnostics(log, core, identity, servers)
         )
     }
 

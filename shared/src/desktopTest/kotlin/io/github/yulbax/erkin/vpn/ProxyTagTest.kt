@@ -8,10 +8,10 @@ class ProxyTagTest {
 
     @Test
     fun everyTagTheBuilderWritesIsReadBack() {
-        assertEquals(ProxyRef.Profile(5), ProxyTag.parse(ProxyTag.of(5)))
+        assertEquals(ProxyRef.Server(5), ProxyTag.parse(ProxyTag.of(5)))
         assertEquals(ProxyRef.Hop(9, 1), ProxyTag.parse(ProxyTag.hop(9, 1)))
-        assertEquals(5L, ProxyTag.profileId(ProxyTag.of(5)))
-        assertNull(ProxyTag.profileId(ProxyTag.hop(9, 1)))
+        assertEquals(5L, ProxyTag.serverId(ProxyTag.of(5)))
+        assertNull(ProxyTag.serverId(ProxyTag.hop(9, 1)))
     }
 
     @Test

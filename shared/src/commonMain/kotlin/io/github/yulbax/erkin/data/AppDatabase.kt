@@ -17,11 +17,11 @@ import io.github.yulbax.erkin.data.byedpi.ByeDpiHistoryDao
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteResultEntity
 import io.github.yulbax.erkin.data.byedpi.SiteListDao
 import io.github.yulbax.erkin.data.byedpi.SiteListEntity
-import io.github.yulbax.erkin.data.profile.ProfileDao
-import io.github.yulbax.erkin.data.profile.SYNC_REMEMBERED_SQL
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerGroupDao
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerDao
+import io.github.yulbax.erkin.data.server.SYNC_REMEMBERED_SQL
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupDao
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleDao
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RuleListDao
@@ -35,10 +35,10 @@ import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.ServiceDns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import io.github.yulbax.erkin.data.profile.ProxyChain
+import io.github.yulbax.erkin.data.server.ProxyChain
 
 @Database(
-    entities = [App::class, SettingsEntity::class, ProfileEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class],
+    entities = [App::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class],
     version = AppDatabase.VERSION,
     exportSchema = true
 )
@@ -47,7 +47,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun appDao(): AppDao
     abstract fun settingsDao(): SettingsDao
-    abstract fun profileDao(): ProfileDao
+    abstract fun serverDao(): ServerDao
     abstract fun routingRuleDao(): RoutingRuleDao
     abstract fun ruleListDao(): RuleListDao
     abstract fun serverGroupDao(): ServerGroupDao
@@ -59,7 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 42
+        const val VERSION = 43
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -385,12 +385,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val SERVERS_TABLE_MIGRATION = object : Migration(42, 43) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE profiles RENAME TO servers")
+                connection.execSQL("DROP INDEX IF EXISTS `index_profiles_groupId`")
+                connection.execSQL("CREATE INDEX IF NOT EXISTS `index_servers_groupId` ON `servers` (`groupId`)")
+            }
+        }
+
         fun migrations(appsCanBypass: Boolean): Array<Migration> =
             MIGRATIONS + bypassMigration(appsCanBypass) + SERVER_GROUPS_MIGRATION + PENDING_APPS_MIGRATION +
                 HIDDEN_SERVERS_MIGRATION + SERVER_SORT_MIGRATION + HOME_CARD_MIGRATION + SEARCH_SNI_MIGRATION +
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
-                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION
+                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {

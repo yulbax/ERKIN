@@ -46,21 +46,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.res.*
 import org.jetbrains.compose.resources.stringResource
-import io.github.yulbax.erkin.data.profile.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheetMode
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
 
 @Composable
 internal fun ChainDialog(
-    initial: ProfileEntity?,
+    initial: ServerEntity?,
     choices: ServerChoices,
     onDismiss: () -> Unit,
     onSave: (name: String, chain: ProxyChain) -> Unit,
@@ -75,7 +75,7 @@ internal fun ChainDialog(
     val names = serverNames()
     fun nodeLabel(node: ChainEntry): String = when (node) {
         ChainEntry.ByeDpi -> byeDpiLabel
-        is ChainEntry.Server -> servers.firstOrNull { it.id == node.profileId }?.let { names.of(it.name) } ?: "—"
+        is ChainEntry.Server -> servers.firstOrNull { it.id == node.serverId }?.let { names.of(it.name) } ?: "—"
     }
     val chain = draft.chain
     val valid = chain != null && chain.isValid && chain.serverIds.all { id -> servers.any { it.id == id } }
@@ -177,7 +177,7 @@ internal fun ChainDialog(
                 mode = ServerSheetMode.Pick(
                     current = when (node) {
                         ChainEntry.ByeDpi -> CurrentServer.ByeDpi
-                        is ChainEntry.Server -> CurrentServer.Bound(node.profileId)
+                        is ChainEntry.Server -> CurrentServer.Bound(node.serverId)
                     },
                     onPick = { id -> draft = draft.select(index, id?.let(ChainEntry::Server) ?: ChainEntry.ByeDpi) },
                     lead = if (draft.acceptsByeDpi(index)) PickerLead.BYEDPI else PickerLead.NONE
@@ -211,15 +211,15 @@ private fun Modifier.pullStart(pull: Dp): Modifier = layout { measurable, constr
 }
 
 @Composable
-internal fun chainLabel(profile: ProfileEntity, profiles: List<ProfileEntity>): String? {
-    val chain = (profile.kind as? ServerKind.Chain)?.chain ?: return null
+internal fun chainLabel(server: ServerEntity, servers: List<ServerEntity>): String? {
+    val chain = (server.kind as? ServerKind.Chain)?.chain ?: return null
     val names = serverNames()
-    fun nameOf(id: Long) = profiles.firstOrNull { it.id == id }?.let { names.of(it.name) } ?: "—"
+    fun nameOf(id: Long) = servers.firstOrNull { it.id == id }?.let { names.of(it.name) } ?: "—"
     val byeDpi = stringResource(Res.string.chain_byedpi)
     val hops = chain.hops.map { hop ->
         when (hop) {
             ChainEntry.ByeDpi -> byeDpi
-            is ChainEntry.Server -> nameOf(hop.profileId)
+            is ChainEntry.Server -> nameOf(hop.serverId)
         }
     }
     return (hops + nameOf(chain.exitId)).joinToString(" → ")

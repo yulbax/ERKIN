@@ -1,14 +1,14 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.data.profile.ServerFolder
-import io.github.yulbax.erkin.data.profile.ServerTree
+import io.github.yulbax.erkin.data.server.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerTree
 
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,11 +19,11 @@ import org.junit.Test
 class AppsStateTest {
     private val telegram = AppInfo("org.telegram", "Telegram", isSystemApp = false, connectionType = ConnectionType.VPN)
     private val discord = AppInfo("com.discord", "Discord", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
-    private val main = ProfileEntity(id = 1, name = "Main", selected = true)
-    private val helsinki = ProfileEntity(id = 2, name = "Helsinki")
-    private val riga = ProfileEntity(id = 3, name = "Riga", groupId = SUBSCRIPTION)
-    private val oslo = ProfileEntity(id = 4, name = "Oslo", groupId = SUBSCRIPTION)
-    private val chain = ProfileEntity(
+    private val main = ServerEntity(id = 1, name = "Main", selected = true)
+    private val helsinki = ServerEntity(id = 2, name = "Helsinki")
+    private val riga = ServerEntity(id = 3, name = "Riga", groupId = SUBSCRIPTION)
+    private val oslo = ServerEntity(id = 4, name = "Oslo", groupId = SUBSCRIPTION)
+    private val chain = ServerEntity(
         id = 5,
         name = "ByeDPI → Helsinki",
         type = ProxyChain.TYPE,

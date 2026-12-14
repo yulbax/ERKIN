@@ -4,14 +4,14 @@ import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.SettingsEntity
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.AppliedSubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionProvider
-import io.github.yulbax.erkin.data.profile.SubscriptionRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionTarget
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionProvider
+import io.github.yulbax.erkin.data.server.SubscriptionRule
+import io.github.yulbax.erkin.data.server.SubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionTarget
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.rulelist.InstalledRuleList
 import io.github.yulbax.erkin.vpn.core.EngineBalancer
@@ -103,8 +103,8 @@ class EngineConfigComposerTest {
     fun aRuleBoundToAnotherServerAddsItsProxyAndChangesTheRouting() {
         val app = App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN)
         val base = inputs(listOf(app))
-        val other = base.profiles.single().copy(id = 2, selected = false, link = "$VLESS-other")
-        val free = base.copy(profiles = base.profiles + other, rules = listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)))
+        val other = base.servers.single().copy(id = 2, selected = false, link = "$VLESS-other")
+        val free = base.copy(servers = base.servers + other, rules = listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)))
         val bound = free.copy(rules = listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2)))
 
         val before = EngineConfigComposer.compose(free, OWN, BYEDPI_PORT)
@@ -131,7 +131,7 @@ class EngineConfigComposerTest {
     @Test
     fun blockedAppsRunWithoutAServer() {
         val apps = listOf(App("org.example.ads", "Ads", isSystemApp = false, connectionType = ConnectionType.BLOCK))
-        val config = EngineConfigComposer.compose(inputs(apps).copy(selected = null, profiles = emptyList()), OWN, BYEDPI_PORT)
+        val config = EngineConfigComposer.compose(inputs(apps).copy(selected = null, servers = emptyList()), OWN, BYEDPI_PORT)
 
         assertEquals(listOf("org.example.ads"), config.engineConfig.tunneledPackages)
         assertFalse(config.vpnActive)
@@ -239,15 +239,15 @@ class EngineConfigComposerTest {
         val base = inputs(apps)
         val exit = base.selected!!
         val entry = exit.copy(id = 2, name = "Entry", selected = false)
-        fun chainOf(hop: ChainEntry) = ProfileEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(hop, exit.id).encode(), selected = true)
+        fun chainOf(hop: ChainEntry) = ServerEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(hop, exit.id).encode(), selected = true)
 
-        val viaServer = EngineConfigComposer.compose(base.copy(selected = chainOf(ChainEntry.Server(entry.id)), profiles = listOf(exit, entry, chainOf(ChainEntry.Server(entry.id)))), OWN, BYEDPI_PORT)
+        val viaServer = EngineConfigComposer.compose(base.copy(selected = chainOf(ChainEntry.Server(entry.id)), servers = listOf(exit, entry, chainOf(ChainEntry.Server(entry.id)))), OWN, BYEDPI_PORT)
         assertEquals(listOf("p9h0", "p9"), viaServer.engineConfig.proxies.map { it.tag })
         assertEquals("p9h0", viaServer.engineConfig.proxies.last().dialerProxy)
         assertEquals("p9", viaServer.selectedTag)
         assertFalse(viaServer.needsByeDpi)
 
-        val viaByeDpi = EngineConfigComposer.compose(base.copy(selected = chainOf(ChainEntry.ByeDpi), profiles = listOf(exit, chainOf(ChainEntry.ByeDpi))), OWN, BYEDPI_PORT)
+        val viaByeDpi = EngineConfigComposer.compose(base.copy(selected = chainOf(ChainEntry.ByeDpi), servers = listOf(exit, chainOf(ChainEntry.ByeDpi))), OWN, BYEDPI_PORT)
         assertEquals("byedpi", viaByeDpi.engineConfig.proxies.single().dialerProxy)
         assertTrue(viaByeDpi.needsByeDpi)
         assertTrue(viaByeDpi.isStructuralChangeFrom(viaServer))
@@ -260,12 +260,12 @@ class EngineConfigComposerTest {
         val exit = base.selected!!.copy(selected = false)
         val first = exit.copy(id = 2, name = "First")
         val second = exit.copy(id = 3, name = "Second")
-        val chain = ProfileEntity(
+        val chain = ServerEntity(
             id = 9, name = "Chain", type = ProxyChain.TYPE, selected = true,
             outboundJson = ProxyChain(listOf(ChainEntry.ByeDpi, ChainEntry.Server(2), ChainEntry.Server(3)), exit.id).encode()
         )
 
-        val applied = EngineConfigComposer.compose(base.copy(selected = chain, profiles = listOf(exit, first, second, chain)), OWN, BYEDPI_PORT)
+        val applied = EngineConfigComposer.compose(base.copy(selected = chain, servers = listOf(exit, first, second, chain)), OWN, BYEDPI_PORT)
 
         assertEquals(listOf("p9h1" to "byedpi", "p9h2" to "p9h1", "p9" to "p9h2"), applied.engineConfig.proxies.map { it.tag to it.dialerProxy })
         assertTrue(applied.needsByeDpi)
@@ -284,14 +284,14 @@ class EngineConfigComposerTest {
             App("org.example.gone", "Gone", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = gone)
         )
 
-        val applied = EngineConfigComposer.compose(base.copy(selected = main, profiles = listOf(main, other), apps = apps), OWN, BYEDPI_PORT)
+        val applied = EngineConfigComposer.compose(base.copy(selected = main, servers = listOf(main, other), apps = apps), OWN, BYEDPI_PORT)
 
         assertEquals(listOf("p1", "p2"), applied.engineConfig.proxies.map { it.tag })
         assertEquals(mapOf("org.example.other" to "p2"), applied.engineConfig.vpnTargets)
         assertEquals("p1", applied.selectedTag)
 
         val unbound = EngineConfigComposer.compose(
-            base.copy(selected = main, profiles = listOf(main, other), apps = apps.map { it.copy(serverId = null) }),
+            base.copy(selected = main, servers = listOf(main, other), apps = apps.map { it.copy(serverId = null) }),
             OWN, BYEDPI_PORT
         )
         assertTrue(applied.isStructuralChangeFrom(unbound))
@@ -300,8 +300,8 @@ class EngineConfigComposerTest {
     @Test(expected = IllegalStateException::class)
     fun aChainWithoutItsExitCannotStart() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val chain = ProfileEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(ChainEntry.ByeDpi, 42).encode(), selected = true)
-        EngineConfigComposer.compose(inputs(apps).copy(selected = chain, profiles = listOf(chain)), OWN, BYEDPI_PORT)
+        val chain = ServerEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(ChainEntry.ByeDpi, 42).encode(), selected = true)
+        EngineConfigComposer.compose(inputs(apps).copy(selected = chain, servers = listOf(chain)), OWN, BYEDPI_PORT)
     }
 
     @Test
@@ -334,7 +334,7 @@ class EngineConfigComposerTest {
     }
 
     private fun noServers(apps: List<App>) =
-        SessionInputs(selected = null, profiles = emptyList(), settings = SettingsEntity(), apps = apps)
+        SessionInputs(selected = null, servers = emptyList(), settings = SettingsEntity(), apps = apps)
 
     @Test
     fun subscriptionRulesReloadTheConfigAndKeepTheVpnUpWhenTheyTargetIt() {
@@ -435,13 +435,13 @@ class EngineConfigComposerTest {
 
     private fun groupInputs(apps: List<App>, whole: Boolean, mode: BalancerMode = BalancerMode.DEFAULT): SessionInputs {
         val parsed = requireNotNull(LinkParser.parse(VLESS))
-        fun member(id: Long, hidden: Boolean = false) = ProfileEntity(
+        fun member(id: Long, hidden: Boolean = false) = ServerEntity(
             id = id, name = "s$id", type = parsed.protocol.wire, link = VLESS, outboundJson = parsed.proxyJson(), groupId = 9, hidden = hidden
         )
-        val profiles = listOf(member(1).copy(selected = true), member(2), member(3, hidden = true))
+        val servers = listOf(member(1).copy(selected = true), member(2), member(3, hidden = true))
         return SessionInputs(
-            selected = profiles.first(),
-            profiles = profiles,
+            selected = servers.first(),
+            servers = servers,
             settings = SettingsEntity(balancerMode = mode.wire),
             apps = apps,
             wholeGroup = WholeGroup(9, "Timeweb").takeIf { whole }
@@ -450,12 +450,12 @@ class EngineConfigComposerTest {
 
     private fun inputs(apps: List<App>): SessionInputs {
         val parsed = requireNotNull(LinkParser.parse(VLESS))
-        val profile = ProfileEntity(
+        val server = ServerEntity(
             id = 1, name = parsed.name, type = parsed.protocol.wire, link = VLESS, outboundJson = parsed.proxyJson()
         )
         return SessionInputs(
-            selected = profile,
-            profiles = listOf(profile),
+            selected = server,
+            servers = listOf(server),
             settings = SettingsEntity(),
             apps = apps
         )

@@ -9,19 +9,19 @@ class JsonSubscriptionsTest {
 
     @Test
     fun readsASingBoxConfigAndSkipsGroupsAndBuiltins() {
-        val profiles = SubscriptionParser.parseBody(SING_BOX)
+        val servers = SubscriptionParser.parseBody(SING_BOX)
 
         assertEquals(SubscriptionFormat.SING_BOX_JSON, SubscriptionFormat.detect(SING_BOX))
         assertEquals(
             listOf("Reality", "Vmess WS", "Trojan gRPC", "SS Obfs", "Hy2", "Tuic", "WG"),
-            profiles.map { it.name }
+            servers.map { it.name }
         )
         assertEquals(
             listOf(
                 ProxyProtocol.VLESS, ProxyProtocol.VMESS, ProxyProtocol.TROJAN, ProxyProtocol.SHADOWSOCKS,
                 ProxyProtocol.HYSTERIA2, ProxyProtocol.TUIC, ProxyProtocol.WIREGUARD
             ),
-            profiles.map { it.protocol }
+            servers.map { it.protocol }
         )
     }
 
@@ -47,33 +47,33 @@ class JsonSubscriptionsTest {
 
     @Test
     fun readsAnXrayArrayOfFullConfigsNamedByRemarks() {
-        val profiles = SubscriptionParser.parseBody(XRAY_ARRAY)
+        val servers = SubscriptionParser.parseBody(XRAY_ARRAY)
 
         assertEquals(SubscriptionFormat.XRAY_JSON, SubscriptionFormat.detect(XRAY_ARRAY))
-        assertEquals(listOf("Berlin xhttp", "Oslo trojan"), profiles.map { it.name })
-        assertEquals(listOf(ProxyProtocol.VLESS, ProxyProtocol.TROJAN), profiles.map { it.protocol })
+        assertEquals(listOf("Berlin xhttp", "Oslo trojan"), servers.map { it.name })
+        assertEquals(listOf(ProxyProtocol.VLESS, ProxyProtocol.TROJAN), servers.map { it.protocol })
     }
 
     @Test
     fun readsASingleXrayConfigNamedByTag() {
-        val profiles = SubscriptionParser.parseBody(XRAY_SINGLE)
+        val servers = SubscriptionParser.parseBody(XRAY_SINGLE)
 
         assertEquals(SubscriptionFormat.XRAY_JSON, SubscriptionFormat.detect(XRAY_SINGLE))
-        assertEquals(listOf("proxy"), profiles.map { it.name })
-        assertEquals(listOf(ProxyProtocol.VMESS), profiles.map { it.protocol })
+        assertEquals(listOf("proxy"), servers.map { it.name })
+        assertEquals(listOf(ProxyProtocol.VMESS), servers.map { it.protocol })
     }
 
     @Test
     fun readsASip008Document() {
-        val profiles = SubscriptionParser.parseBody(SIP008)
+        val servers = SubscriptionParser.parseBody(SIP008)
 
         assertEquals(SubscriptionFormat.SIP008_JSON, SubscriptionFormat.detect(SIP008))
-        assertEquals(listOf("Plain", "Plugin"), profiles.map { it.name })
-        assertEquals(listOf(ProxyProtocol.SHADOWSOCKS, ProxyProtocol.SHADOWSOCKS), profiles.map { it.protocol })
+        assertEquals(listOf("Plain", "Plugin"), servers.map { it.name })
+        assertEquals(listOf(ProxyProtocol.SHADOWSOCKS, ProxyProtocol.SHADOWSOCKS), servers.map { it.protocol })
     }
 
     @Test
-    fun jsonProfilesMatchTheEquivalentShareLinks() {
+    fun jsonServersMatchTheEquivalentShareLinks() {
         val singBox = SubscriptionParser.parseBody(SING_BOX).associateBy { it.name }
         val xray = SubscriptionParser.parseBody(XRAY_ARRAY).associateBy { it.name }
         val sip = SubscriptionParser.parseBody(SIP008).associateBy { it.name }
@@ -91,12 +91,12 @@ class JsonSubscriptionsTest {
             sip["Plugin"] to "ss://aes-128-gcm:p2@p.example.com:8443?plugin=v2ray-plugin%3Btls%3Bhost%3Dp.example.com#Plugin"
         )
 
-        expected.forEach { (profile, link) ->
+        expected.forEach { (server, link) ->
             val reference = LinkParser.parse(link)
             assertNotNull(link, reference)
-            assertNotNull(profile)
-            assertEquals(link, reference!!.protocol, profile!!.protocol)
-            assertEquals(link, reference.proxy, profile.proxy)
+            assertNotNull(server)
+            assertEquals(link, reference!!.protocol, server!!.protocol)
+            assertEquals(link, reference.proxy, server.proxy)
         }
     }
 

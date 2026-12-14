@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.res.*
-import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.platform.PickedFile
@@ -27,12 +27,12 @@ import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 
 @Composable
 internal fun EditServerDialog(
-    profile: ProfileEntity,
+    server: ServerEntity,
     onDismiss: () -> Unit,
     onSave: (name: String, link: String) -> Unit
 ) {
-    var name by remember { mutableStateOf(profile.name) }
-    var link by remember { mutableStateOf(profile.link) }
+    var name by remember { mutableStateOf(server.name) }
+    var link by remember { mutableStateOf(server.link) }
 
     EditorDialog(
         title = stringResource(Res.string.edit_server),

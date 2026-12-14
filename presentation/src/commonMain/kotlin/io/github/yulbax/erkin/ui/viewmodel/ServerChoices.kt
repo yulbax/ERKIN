@@ -1,16 +1,16 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.ServerTree
-import io.github.yulbax.erkin.data.profile.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.ServerTree
+import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.isLink
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.isLink
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.ProxyRef
 import io.github.yulbax.erkin.vpn.VpnStateRepository
@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal fun ViewModel.serverChoicesOf(stored: StoredDataCache, states: VpnStateRepository, results: ProbeResults): StateFlow<ServerChoices> =
     combine(
-        stored.profiles,
+        stored.servers,
         stored.groups,
         states.stats.map { it.unreachableServers }.distinctUntilChanged(),
         results.results,
@@ -36,11 +36,11 @@ internal fun ViewModel.serverChoicesOf(stored: StoredDataCache, states: VpnState
     ).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT),
-        stored.current.value?.let { serverChoices(it.profiles, it.groups, states.stats.value.unreachableServers, results.results.value) } ?: ServerChoices()
+        stored.current.value?.let { serverChoices(it.servers, it.groups, states.stats.value.unreachableServers, results.results.value) } ?: ServerChoices()
     )
 
 private fun serverChoices(
-    servers: List<ProfileEntity>,
+    servers: List<ServerEntity>,
     groups: List<ServerGroupEntity>,
     down: Set<Long>,
     results: Map<Long, ProbeResult>
@@ -63,9 +63,9 @@ class ServerChoices(
     private val byId = servers.associateBy { it.id }
     private val labels = servers.associate { it.id to labelOf(it) }
 
-    val servers: List<ProfileEntity> get() = tree.profiles
+    val servers: List<ServerEntity> get() = tree.servers
     val groups: Map<Long, ServerGroupEntity> get() = tree.groups
-    val main: ProfileEntity? = servers.firstOrNull { it.selected }
+    val main: ServerEntity? = servers.firstOrNull { it.selected }
     val vpnEnabled: Boolean = servers.isNotEmpty()
     val canChoose: Boolean = servers.size > 1
 
@@ -85,7 +85,7 @@ class ServerChoices(
 
     fun labelOf(server: ProxyRef): ServerLabel? {
         val id = when (server) {
-            is ProxyRef.Profile -> server.id
+            is ProxyRef.Server -> server.id
             is ProxyRef.Hop -> hopServer(server) ?: return null
         }
         return labels[id]?.copy(unreachable = id in unreachable)
@@ -93,7 +93,7 @@ class ServerChoices(
 
     private fun hopServer(hop: ProxyRef.Hop): Long? {
         val chain = (byId[hop.chainId]?.kind as? ServerKind.Chain)?.chain ?: return null
-        return (chain.hops.getOrNull(hop.index) as? ChainEntry.Server)?.profileId
+        return (chain.hops.getOrNull(hop.index) as? ChainEntry.Server)?.serverId
     }
 
     fun groupOf(serverId: Long): Long? = byId[serverId]?.groupId
@@ -104,7 +104,7 @@ class ServerChoices(
 
     fun linksOnly(): ServerChoices = ServerChoices(ServerTree(servers.filter { it.isLink }, groups), unreachable, results)
 
-    private fun labelOf(server: ProfileEntity): ServerLabel = when (val kind = server.kind) {
+    private fun labelOf(server: ServerEntity): ServerLabel = when (val kind = server.kind) {
         is ServerKind.Link -> ServerLabel(server.name, isChain = false)
         is ServerKind.Chain -> ServerLabel(
             name = kind.chain?.let { byId[it.exitId] }?.name?.ifEmpty { null } ?: server.name,
@@ -170,7 +170,7 @@ fun serverPickerPage(
     testing: Set<Long> = emptySet()
 ): ServerPickerPage {
     val tree = choices.tree
-    fun row(server: ProfileEntity, group: String? = null) = ServerPickerRow.Server(
+    fun row(server: ServerEntity, group: String? = null) = ServerPickerRow.Server(
         id = server.id,
         name = server.name,
         checked = current == CurrentServer.Bound(server.id),
@@ -184,8 +184,8 @@ fun serverPickerPage(
         return ServerPickerPage(
             folder = folder,
             group = null,
-            rows = found.map { row(it.profile, it.group?.displayName) },
-            testQueue = tree.testQueue(found.map { it.profile.id })
+            rows = found.map { row(it.server, it.group?.displayName) },
+            testQueue = tree.testQueue(found.map { it.server.id })
         )
     }
     (folder as? ServerFolder.Group)?.let { tree.group(it.id) }?.let { group ->
@@ -193,7 +193,7 @@ fun serverPickerPage(
             folder = folder,
             group = group.name,
             rows = group.members.map { row(it) },
-            testQueue = tree.testQueue(group.profileIds)
+            testQueue = tree.testQueue(group.serverIds)
         )
     }
     val leading = when (lead) {
@@ -206,7 +206,7 @@ fun serverPickerPage(
     }
     val rows = tree.root.map { node ->
         when (node) {
-            is ServerNode.Server -> row(node.profile)
+            is ServerNode.Server -> row(node.server)
             is ServerNode.Group -> ServerPickerRow.Group(
                 id = node.id,
                 kind = node.kind,

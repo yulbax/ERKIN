@@ -13,7 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.lifecycleScope
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.ui.screens.MainScreen
 import io.github.yulbax.erkin.ui.theme.ERKINTheme
 import io.github.yulbax.erkin.ui.theme.rememberDarkTheme
@@ -31,7 +31,7 @@ import org.koin.android.ext.android.inject
 
 class MainActivity : AppCompatActivity() {
     private val incoming: IncomingServers by inject()
-    private val profiles: ProfileRepository by inject()
+    private val servers: ServerRepository by inject()
     private val stored: StoredDataCache by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
         lifecycleScope.launch {
             val opened = withContext(Dispatchers.IO) {
-                profiles.readConfigFile { contentResolver.openInputStream(uri)?.asSource()?.buffered() }?.let { IncomingServer(it, displayName(uri)) }
+                servers.readConfigFile { contentResolver.openInputStream(uri)?.asSource()?.buffered() }?.let { IncomingServer(it, displayName(uri)) }
             }
             opened?.let(incoming::offer)
         }

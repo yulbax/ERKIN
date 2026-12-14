@@ -1,8 +1,8 @@
 package io.github.yulbax.erkin.vpn
 
-import io.github.yulbax.erkin.data.profile.ProfileOperationResult
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.runnableIn
+import io.github.yulbax.erkin.data.server.ServerOperationResult
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.runnableIn
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 
@@ -19,7 +19,7 @@ class ServerFailover(
             log.i(TAG, "server $serverId is not in a group; nothing to switch to")
             return false
         }
-        val candidates = inputs.profiles.runnableIn(group.id).filter { it.id != serverId }
+        val candidates = inputs.servers.runnableIn(group.id).filter { it.id != serverId }
         val target = checks.firstAnswering(candidates.map { it.id })?.let { id -> candidates.first { it.id == id } }
         if (target == null) {
             log.w(TAG, "no other server of group ${group.id} answers; keeping server $serverId")
@@ -45,16 +45,16 @@ class ServerFailover(
     private suspend fun refresh(id: Long) {
         log.i(TAG, "refreshing subscription $id")
         when (val result = store.refreshSubscription(id)) {
-            is ProfileOperationResult.SubscriptionSynced ->
+            is ServerOperationResult.SubscriptionSynced ->
                 log.i(TAG, "subscription refreshed: +${result.added} ~${result.updated} -${result.removed}")
-            is ProfileOperationResult.Success, is ProfileOperationResult.SubscriptionExists -> Unit
-            ProfileOperationResult.EmptySubscription ->
+            is ServerOperationResult.Success, is ServerOperationResult.SubscriptionExists -> Unit
+            ServerOperationResult.EmptySubscription ->
                 log.i(TAG, "subscription refresh returned no servers; keeping the stored list")
-            is ProfileOperationResult.FetchFailed ->
+            is ServerOperationResult.FetchFailed ->
                 log.w(TAG, "subscription refresh failed; keeping the stored list", result.cause)
-            ProfileOperationResult.InvalidLink ->
+            ServerOperationResult.InvalidLink ->
                 log.w(TAG, "subscription refresh rejected an invalid link; keeping the stored list")
-            is ProfileOperationResult.Refused ->
+            is ServerOperationResult.Refused ->
                 log.w(TAG, "subscription refused this device: ${result.refusal}; keeping the stored list")
         }
     }

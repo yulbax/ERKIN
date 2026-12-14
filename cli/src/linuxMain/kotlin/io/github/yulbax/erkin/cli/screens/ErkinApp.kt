@@ -27,7 +27,7 @@ import io.github.yulbax.erkin.ui.viewmodel.ByeDpiViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionsViewModel
-import io.github.yulbax.erkin.ui.viewmodel.ProfileViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ServersViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
@@ -42,7 +42,7 @@ import kotlinx.coroutines.flow.merge
 
 class TuiModels(
     val connection: ConnectionViewModel,
-    val servers: ProfileViewModel,
+    val servers: ServersViewModel,
     val apps: AppsViewModel,
     val connections: ConnectionsViewModel,
     val rules: RulesViewModel,

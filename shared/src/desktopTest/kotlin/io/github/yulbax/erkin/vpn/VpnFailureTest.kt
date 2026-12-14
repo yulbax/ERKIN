@@ -3,9 +3,9 @@ package io.github.yulbax.erkin.vpn
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.SettingsEntity
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,14 +14,14 @@ class VpnFailureTest {
     @Test
     fun startingWithoutServersOrAppsReportsWhatIsMissing() {
         assertEquals(VpnFailure.NoServers, failureOf(SessionInputs(null, emptyList(), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))))
-        val server = ProfileEntity(id = 1, name = "a", selected = true)
+        val server = ServerEntity(id = 1, name = "a", selected = true)
         assertEquals(VpnFailure.NoRoutedApps, failureOf(SessionInputs(server, listOf(server), SettingsEntity(), listOf(App("org.bank", "Bank", false, ConnectionType.BYPASS)))))
         assertEquals(VpnFailure.NoServerSelected, failureOf(SessionInputs(null, listOf(server), SettingsEntity(), emptyList())))
     }
 
     @Test
     fun aChainWhoseServerIsGoneIsNamedInTheFailure() {
-        val chain = ProfileEntity(id = 9, name = "Home", type = ProxyChain.TYPE, selected = true, outboundJson = ProxyChain(ChainEntry.Server(5), 6).encode())
+        val chain = ServerEntity(id = 9, name = "Home", type = ProxyChain.TYPE, selected = true, outboundJson = ProxyChain(ChainEntry.Server(5), 6).encode())
         val apps = listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN))
 
         assertEquals(VpnFailure.ChainServerRemoved("Home"), failureOf(SessionInputs(chain, listOf(chain), SettingsEntity(), apps)))

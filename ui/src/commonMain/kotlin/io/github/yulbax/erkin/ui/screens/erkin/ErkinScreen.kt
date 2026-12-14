@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
 import io.github.yulbax.erkin.ui.components.AppDialog
-import io.github.yulbax.erkin.data.profile.ExistingSubscription
+import io.github.yulbax.erkin.data.server.ExistingSubscription
 import io.github.yulbax.erkin.ui.components.Selection
 import io.github.yulbax.erkin.ui.components.LoginDialog
 import io.github.yulbax.erkin.ui.components.rememberSelection
@@ -60,14 +60,14 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.res.local_network_denied
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.HomeCardPosition
-import io.github.yulbax.erkin.data.profile.canRunWhole
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
-import io.github.yulbax.erkin.data.profile.canJoinGroup
-import io.github.yulbax.erkin.data.profile.SubscriptionRefusal
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.canRunWhole
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.canJoinGroup
+import io.github.yulbax.erkin.data.server.SubscriptionRefusal
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.RenameDialog
 import io.github.yulbax.erkin.ui.components.SubscriptionLinkDialog
@@ -80,12 +80,12 @@ import io.github.yulbax.erkin.ui.viewmodel.ServerError
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ErkinUiState
-import io.github.yulbax.erkin.ui.viewmodel.ProfileViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ServersViewModel
 import io.github.yulbax.erkin.ui.viewmodel.LoginRequest
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import org.koin.compose.koinInject
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.viewmodel.ServersUiState
 import io.github.yulbax.erkin.vpn.ConnectionStats
 import io.github.yulbax.erkin.vpn.VpnState
@@ -108,20 +108,20 @@ fun ErkinScreen(
     onNavigateToApps: () -> Unit = {},
     onNavigateToByeDpi: () -> Unit = {},
     viewModel: ConnectionViewModel = koinViewModel(),
-    profileViewModel: ProfileViewModel = koinViewModel(),
+    serversViewModel: ServersViewModel = koinViewModel(),
     chainsViewModel: ChainsViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    val servers by profileViewModel.uiState.collectAsStateWithLifecycle()
-    val waitingLists by profileViewModel.waitingLists.collectAsStateWithLifecycle()
-    val login by profileViewModel.login.collectAsStateWithLifecycle()
-    val existingSubscription by profileViewModel.existingSubscription.collectAsStateWithLifecycle()
+    val servers by serversViewModel.uiState.collectAsStateWithLifecycle()
+    val waitingLists by serversViewModel.waitingLists.collectAsStateWithLifecycle()
+    val login by serversViewModel.login.collectAsStateWithLifecycle()
+    val existingSubscription by serversViewModel.existingSubscription.collectAsStateWithLifecycle()
     val incoming = koinInject<IncomingServers>()
     val incomingServer by incoming.next.collectAsStateWithLifecycle()
     LaunchedEffect(incomingServer) {
-        incoming.take()?.let { profileViewModel.add(it.raw, it.fileName) }
+        incoming.take()?.let { serversViewModel.add(it.raw, it.fileName) }
     }
     val chainChoices by chainsViewModel.serverChoices.collectAsStateWithLifecycle()
     val sharer = rememberSharer()
@@ -129,13 +129,13 @@ fun ErkinScreen(
 
     var adding by remember { mutableStateOf<AddRequest?>(null) }
     var moving by remember { mutableStateOf<MoveRequest?>(null) }
-    var editing by remember { mutableStateOf<ProfileEntity?>(null) }
-    var editingChain by remember { mutableStateOf<ProfileEntity?>(null) }
-    var deleting by remember { mutableStateOf<List<ProfileEntity>?>(null) }
+    var editing by remember { mutableStateOf<ServerEntity?>(null) }
+    var editingChain by remember { mutableStateOf<ServerEntity?>(null) }
+    var deleting by remember { mutableStateOf<List<ServerEntity>?>(null) }
     var sheetId by remember { mutableStateOf<Long?>(null) }
     var renamingId by remember { mutableStateOf<Long?>(null) }
     var linkingId by remember { mutableStateOf<Long?>(null) }
-    val selection = rememberSelection(servers.profiles.map { it.id })
+    val selection = rememberSelection(servers.servers.map { it.id })
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val found = query?.takeIf { it.isNotBlank() }?.let(servers::search)
     NavigationBackHandler(
@@ -154,31 +154,31 @@ fun ErkinScreen(
     val onConnectClick = { if (ui.bypassLan) requestLocalNetwork() else startVpn() }
     val localServerDenied = stringResource(Res.string.local_network_server_denied)
     val allowLocalNetwork = rememberLocalNetworkRequest { granted -> if (!granted) showMessage(localServerDenied) }
-    val unreachableLocalServers = if (localNetworkAllowed()) emptyList() else servers.profiles.filter { it.id in stats.deniedServers }
+    val unreachableLocalServers = if (localNetworkAllowed()) emptyList() else servers.servers.filter { it.id in stats.deniedServers }
 
     val connected = state.isActive
     val snackbarHostState = remember { SnackbarHostState() }
     val deleteLabel = stringResource(Res.string.delete)
-    LaunchedEffect(profileViewModel) {
-        profileViewModel.unreachable.collect { ids ->
+    LaunchedEffect(serversViewModel) {
+        serversViewModel.unreachable.collect { ids ->
             val message = getPluralString(Res.plurals.unreachable_servers, ids.size, ids.size)
             val result = snackbarHostState.showSnackbar(message, actionLabel = deleteLabel, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) {
-                deleting = profileViewModel.uiState.value.profiles.filter { it.id in ids }.ifEmpty { null }
+                deleting = serversViewModel.uiState.value.servers.filter { it.id in ids }.ifEmpty { null }
             }
         }
     }
 
     val bulk = ServerBulkActions(
-        onSetHidden = profileViewModel::setHidden,
-        onDelete = { ids -> deleting = servers.profiles.filter { it.id in ids } },
-        onRemoveFromGroup = profileViewModel::removeFromGroup,
+        onSetHidden = serversViewModel::setHidden,
+        onDelete = { ids -> deleting = servers.servers.filter { it.id in ids } },
+        onRemoveFromGroup = serversViewModel::removeFromGroup,
         onMove = { ids, done -> moving = MoveRequest(ids, done) },
         canMove = { ids ->
-            servers.profiles.filter { it.id in ids }
+            servers.servers.filter { it.id in ids }
                 .let { picked -> picked.isNotEmpty() && picked.all { it.canJoinGroup(it.groupId?.let(servers.groups::get)) } }
         },
-        onNewGroup = profileViewModel::copyToNewGroup
+        onNewGroup = serversViewModel::copyToNewGroup
     )
 
     val content = ErkinScreenContent(
@@ -197,41 +197,41 @@ fun ErkinScreen(
         onAllowLocalNetwork = allowLocalNetwork,
         onByedpiClick = onNavigateToByeDpi,
         onAddServerClick = { adding = AddRequest(groupId = null) },
-        onTest = profileViewModel::test,
-        onStopTest = profileViewModel::stopTest,
-        onReorder = profileViewModel::reorder,
-        onSelect = { profileViewModel.select(it) },
-        onSelectGroup = profileViewModel::selectGroup,
-        onSelectWholeGroup = profileViewModel::selectWholeGroup,
-        onEdit = { profile ->
-            when (profile.kind) {
-                is ServerKind.Link -> editing = profile
-                is ServerKind.Chain -> editingChain = profile
+        onTest = serversViewModel::test,
+        onStopTest = serversViewModel::stopTest,
+        onReorder = serversViewModel::reorder,
+        onSelect = { serversViewModel.select(it) },
+        onSelectGroup = serversViewModel::selectGroup,
+        onSelectWholeGroup = serversViewModel::selectWholeGroup,
+        onEdit = { server ->
+            when (server.kind) {
+                is ServerKind.Link -> editing = server
+                is ServerKind.Chain -> editingChain = server
             }
         },
-        onShare = { profile -> sharer.shareText(profile.link, shareChooserTitle) },
+        onShare = { server -> sharer.shareText(server.link, shareChooserTitle) },
         onDelete = { deleting = listOf(it) },
         groups = GroupActions(
             refreshing = servers.refreshing,
             waitingLists = waitingLists,
             onOpen = { sheetId = it },
-            onTest = profileViewModel::test,
-            onStopTest = profileViewModel::stopTest,
-            onRefresh = profileViewModel::refreshSubscription,
+            onTest = serversViewModel::test,
+            onStopTest = serversViewModel::stopTest,
+            onRefresh = serversViewModel::refreshSubscription,
             onAdd = { adding = AddRequest(groupId = it) },
             onRename = { renamingId = it },
             onChangeLink = { linkingId = it },
             onShare = { id -> shareText(servers, id)?.let { sharer.shareText(it, shareChooserTitle) } },
-            onUngroup = profileViewModel::dissolveGroup,
-            onDelete = { id -> deleting = servers.profiles.filter { it.groupId == id } },
-            onRulesEnabled = profileViewModel::setSubscriptionRulesEnabled
+            onUngroup = serversViewModel::dissolveGroup,
+            onDelete = { id -> deleting = servers.servers.filter { it.groupId == id } },
+            onRulesEnabled = serversViewModel::setSubscriptionRulesEnabled
         ),
-        onRemoveFromGroup = { profileViewModel.removeFromGroup(listOf(it.id)) },
-        onEditLogin = profileViewModel::editLogin,
+        onRemoveFromGroup = { serversViewModel.removeFromGroup(listOf(it.id)) },
+        onEditLogin = serversViewModel::editLogin,
         snackbarHostState = snackbarHostState,
         selection = selection,
         bulk = bulk,
-        onSetHidden = profileViewModel::setHidden
+        onSetHidden = serversViewModel::setHidden
     )
 
     BoxWithConstraints {
@@ -249,7 +249,7 @@ fun ErkinScreen(
                 mode = ServerSheetMode.Manage(
                     actions = content.groups,
                     servers = bulk,
-                    lead = if (servers.profiles.canRunWhole(item.id)) ({ close: () -> Unit -> WholeGroupRow(content, item, onSelected = close) }) else null
+                    lead = if (servers.servers.canRunWhole(item.id)) ({ close: () -> Unit -> WholeGroupRow(content, item, onSelected = close) }) else null
                 ) { node, check, handle, close ->
                     FolderNodeRow(content, node, check, handle, sheet = item, onSelected = close)
                 },
@@ -261,8 +261,8 @@ fun ErkinScreen(
     adding?.let { request ->
         AddServerDialog(
             onDismiss = { adding = null },
-            onReadFile = { file, onRead -> profileViewModel.readConfigFile(file::open, onRead) },
-            onAdd = { raw, fileName -> profileViewModel.add(raw, fileName, request.groupId); adding = null }
+            onReadFile = { file, onRead -> serversViewModel.readConfigFile(file::open, onRead) },
+            onAdd = { raw, fileName -> serversViewModel.add(raw, fileName, request.groupId); adding = null }
         )
     }
 
@@ -271,12 +271,12 @@ fun ErkinScreen(
             groups = servers.tree.root.filterIsInstance<ServerNode.Group>().filter { it.kind == GroupKind.Local },
             onDismiss = { moving = null },
             onNewGroup = {
-                profileViewModel.moveToNewGroup(request.ids)
+                serversViewModel.moveToNewGroup(request.ids)
                 request.done()
                 moving = null
             },
             onGroup = { groupId ->
-                profileViewModel.moveToGroup(request.ids, groupId)
+                serversViewModel.moveToGroup(request.ids, groupId)
                 request.done()
                 moving = null
             }
@@ -309,7 +309,7 @@ fun ErkinScreen(
                 placeholder = stored.title ?: stored.url?.let(ServerGroupEntity::hostOf) ?: stored.name.orEmpty(),
                 onDismiss = { renamingId = null },
                 onSave = { name ->
-                    profileViewModel.renameGroup(id, name)
+                    serversViewModel.renameGroup(id, name)
                     renamingId = null
                 }
             )
@@ -325,39 +325,39 @@ fun ErkinScreen(
                 current = url,
                 onDismiss = { linkingId = null },
                 onSave = { link ->
-                    profileViewModel.changeSubscriptionUrl(id, link)
+                    serversViewModel.changeSubscriptionUrl(id, link)
                     linkingId = null
                 }
             )
         }
     }
 
-    editing?.let { profile ->
+    editing?.let { server ->
         EditServerDialog(
-            profile = profile,
+            server = server,
             onDismiss = { editing = null },
             onSave = { name, link ->
-                profileViewModel.update(profile, name, link)
+                serversViewModel.update(server, name, link)
                 editing = null
             }
         )
     }
 
-    deleting?.let { profiles ->
+    deleting?.let { targets ->
         DestructiveConfirmDialog(
             onDismiss = { deleting = null },
             onConfirm = {
-                profileViewModel.delete(profiles)
-                selection.forget(profiles.map { it.id })
+                serversViewModel.delete(targets)
+                selection.forget(targets.map { it.id })
                 deleting = null
             },
             title = {
-                val title = if (profiles.size == 1) Res.string.delete_server_title else Res.string.delete_servers_title
+                val title = if (targets.size == 1) Res.string.delete_server_title else Res.string.delete_servers_title
                 Text(stringResource(title))
             },
             text = {
-                val last = profiles.size >= servers.profiles.size && ui.hasVpnApps
-                val single = profiles.singleOrNull()
+                val last = targets.size >= servers.servers.size && ui.hasVpnApps
+                val single = targets.singleOrNull()
                 if (single != null) {
                     val displayName = serverName(single.name)
                     val message = if (last) Res.string.delete_last_server_message else Res.string.delete_server_message
@@ -366,12 +366,12 @@ fun ErkinScreen(
                     val message = if (last) Res.string.delete_all_servers_message else Res.string.delete_servers_message
                     val names = serverNames()
                     Column {
-                        Text(stringResource(message, profiles.size))
+                        Text(stringResource(message, targets.size))
                         Spacer(Modifier.height(12.dp))
                         ScrollableColumn(modifier = Modifier.heightIn(max = 240.dp)) {
-                            profiles.forEach { profile ->
+                            targets.forEach { server ->
                                 Text(
-                                    text = "• ${names.of(profile.name)}",
+                                    text = "• ${names.of(server.name)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -396,20 +396,20 @@ fun ErkinScreen(
             ),
             confirmLabel = stringResource(if (request is LoginRequest.NewServer) Res.string.add else Res.string.save),
             initialUsername = (request as? LoginRequest.Existing)?.username.orEmpty(),
-            onDismiss = profileViewModel::cancelLogin,
-            onSubmit = profileViewModel::submitLogin
+            onDismiss = serversViewModel::cancelLogin,
+            onSubmit = serversViewModel::submitLogin
         )
     }
 
     if (existingSubscription != null) {
         AppDialog(
             title = stringResource(Res.string.subscription_exists_title),
-            onDismiss = profileViewModel::cancelExistingSubscription,
+            onDismiss = serversViewModel::cancelExistingSubscription,
             buttons = {
-                TextButton(onClick = { profileViewModel.addExistingSubscription(ExistingSubscription.COPY) }) {
+                TextButton(onClick = { serversViewModel.addExistingSubscription(ExistingSubscription.COPY) }) {
                     Text(stringResource(Res.string.subscription_add_copy))
                 }
-                TextButton(onClick = { profileViewModel.addExistingSubscription(ExistingSubscription.REFRESH) }) {
+                TextButton(onClick = { serversViewModel.addExistingSubscription(ExistingSubscription.REFRESH) }) {
                     Text(stringResource(Res.string.refresh_subscription))
                 }
             }
@@ -430,9 +430,9 @@ fun ErkinScreen(
             }
         }
         AlertDialog(
-            onDismissRequest = { profileViewModel.clearError() },
+            onDismissRequest = { serversViewModel.clearError() },
             confirmButton = {
-                TextButton(onClick = { profileViewModel.clearError() }) { Text(stringResource(Res.string.ok)) }
+                TextButton(onClick = { serversViewModel.clearError() }) { Text(stringResource(Res.string.ok)) }
             },
             title = { Text(stringResource(Res.string.dialog_error)) },
             text = { Text(message) }
@@ -446,14 +446,14 @@ private class MoveRequest(val ids: List<Long>, val done: () -> Unit)
 
 private fun shareText(servers: ServersUiState, groupId: Long): String? = when (val kind = servers.groups[groupId]?.kind) {
     is GroupKind.Subscription -> kind.url
-    GroupKind.Local -> servers.profiles.filter { it.groupId == groupId }.joinToString("\n") { it.link }
+    GroupKind.Local -> servers.servers.filter { it.groupId == groupId }.joinToString("\n") { it.link }
     null -> null
 }
 
 @Composable
-private fun mainServerLabel(c: ErkinScreenContent, profile: ProfileEntity): String =
-    c.servers.tree.wholeGroupOf(profile)?.let { group -> wholeGroupName(group.displayName) }
-        ?: listOfNotNull(serverName(profile.name), profile.type.takeIf { profile.kind is ServerKind.Link }).joinToString(" · ")
+private fun mainServerLabel(c: ErkinScreenContent, server: ServerEntity): String =
+    c.servers.tree.wholeGroupOf(server)?.let { group -> wholeGroupName(group.displayName) }
+        ?: listOfNotNull(serverName(server.name), server.type.takeIf { server.kind is ServerKind.Link }).joinToString(" · ")
 
 internal class ErkinScreenContent(
     val ui: ErkinUiState,
@@ -474,15 +474,15 @@ internal class ErkinScreenContent(
     val onTest: (servers: List<Long>) -> Deferred<List<Long>?>,
     val onStopTest: () -> Unit,
     val onReorder: (List<Long>) -> Unit,
-    val onSelect: (ProfileEntity) -> Unit,
+    val onSelect: (ServerEntity) -> Unit,
     val onSelectGroup: (groupId: Long) -> Unit,
     val onSelectWholeGroup: (groupId: Long) -> Unit,
-    val onEdit: (ProfileEntity) -> Unit,
-    val onShare: (ProfileEntity) -> Unit,
-    val onDelete: (ProfileEntity) -> Unit,
+    val onEdit: (ServerEntity) -> Unit,
+    val onShare: (ServerEntity) -> Unit,
+    val onDelete: (ServerEntity) -> Unit,
     val groups: GroupActions,
-    val onRemoveFromGroup: (ProfileEntity) -> Unit,
-    val onEditLogin: (ProfileEntity) -> Unit,
+    val onRemoveFromGroup: (ServerEntity) -> Unit,
+    val onEditLogin: (ServerEntity) -> Unit,
     val snackbarHostState: SnackbarHostState,
     val selection: Selection,
     val bulk: ServerBulkActions,
@@ -520,7 +520,7 @@ private fun ErkinScreenPortrait(c: ErkinScreenContent) {
             Spacer(Modifier.height(16.dp))
             ConnectionSection(c, cardBelow = true)
         }
-        if (c.servers.profiles.isNotEmpty() || cardBelow) Spacer(Modifier.height(8.dp))
+        if (c.servers.servers.isNotEmpty() || cardBelow) Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -570,7 +570,7 @@ private fun ColumnScope.Hints(c: ErkinScreenContent) {
 @Composable
 private fun ColumnScope.SetupHint(c: ErkinScreenContent) {
     if (c.ui.homeHintSeen) return
-    val hasServers = c.servers.profiles.isNotEmpty()
+    val hasServers = c.servers.servers.isNotEmpty()
     SetupChecklist(
         done = { step ->
             when (step) {
@@ -605,7 +605,7 @@ private fun ColumnScope.ConnectionSection(c: ErkinScreenContent, cardBelow: Bool
             enabled = enabled,
             onToggle = c.onToggle,
             modifier = Modifier.zIndex(1f),
-            server = c.servers.selected?.takeIf { c.ui.hasVpnApps }?.let { profile -> mainServerLabel(c, profile) }
+            server = c.servers.selected?.takeIf { c.ui.hasVpnApps }?.let { server -> mainServerLabel(c, server) }
         )
     }
 

@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.vpn.core
 
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.AppliedSubscriptionRules
+import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 
 data class EngineConfig(
     val proxies: List<EngineProxy>,

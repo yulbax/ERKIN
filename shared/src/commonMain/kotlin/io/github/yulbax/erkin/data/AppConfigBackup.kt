@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data
 import io.github.yulbax.erkin.data.byedpi.SiteListBackup
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.vpn.core.ServiceDns
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -11,7 +12,7 @@ data class AppConfigBackup(
     val version: Int = MIN_SUPPORTED_VERSION,
     val apps: Map<String, String>? = null,
     val settings: SettingsEntity? = null,
-    val profiles: List<ProfileBackup>? = null,
+    @SerialName("profiles") val servers: List<ServerBackup>? = null,
     val rules: List<RoutingRuleEntity>? = null,
     val appServers: Map<String, Long>? = null,
     val siteLists: List<SiteListBackup>? = null,

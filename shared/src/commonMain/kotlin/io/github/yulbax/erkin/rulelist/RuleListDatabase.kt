@@ -1,6 +1,6 @@
 package io.github.yulbax.erkin.rulelist
 
-import io.github.yulbax.erkin.data.profile.ManagedList
+import io.github.yulbax.erkin.data.server.ManagedList
 import io.github.yulbax.erkin.data.rules.RuleListDao
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.vpn.DownloadRoute

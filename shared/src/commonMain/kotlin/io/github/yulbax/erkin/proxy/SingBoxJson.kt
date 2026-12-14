@@ -39,7 +39,7 @@ internal object SingBoxJsonReader : FormatReader {
 
     override fun detects(text: String): Boolean = outbounds(parseJson(text)) != null
 
-    override fun read(text: String): List<ParsedProfile> =
+    override fun read(text: String): List<ParsedServer> =
         outbounds(parseJson(text)).orEmpty().mapNotNull { item -> link(item)?.let(LinkParser::parse) }
 
     private fun outbounds(root: Any?): List<JsonObject>? = when (root) {

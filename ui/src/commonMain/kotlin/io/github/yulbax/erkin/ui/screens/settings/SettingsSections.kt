@@ -56,7 +56,7 @@ import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.RemoteDns
 import io.github.yulbax.erkin.vpn.core.ServiceDns
-import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.data.server.ServerSort
 import org.jetbrains.compose.resources.StringResource
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import io.github.yulbax.erkin.data.HomeCardPosition
@@ -368,7 +368,7 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
                     val message = if (result.error != null) {
                         importFailedFormat.format(result.error)
                     } else {
-                        importDoneFormat.format(result.applied, result.deferred, result.profilesAdded, result.rulesAdded)
+                        importDoneFormat.format(result.applied, result.deferred, result.serversAdded, result.rulesAdded)
                     }
                     showMessage(message)
                 }
@@ -412,7 +412,7 @@ private val BackupSection.title: StringResource
     get() = when (this) {
         BackupSection.SETTINGS -> Res.string.settings
         BackupSection.APPS -> Res.string.applications
-        BackupSection.PROFILES -> Res.string.backup_servers
+        BackupSection.SERVERS -> Res.string.backup_servers
         BackupSection.RULES -> Res.string.rules_title
         BackupSection.HWID -> Res.string.hwid
     }

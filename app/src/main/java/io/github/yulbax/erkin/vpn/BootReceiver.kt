@@ -31,7 +31,7 @@ class BootReceiver : BroadcastReceiver(), KoinComponent {
             try {
                 withTimeout(RECEIVER_TIMEOUT) {
                     val settings = database.settingsDao().observeSettings().first() ?: SettingsEntity()
-                    val serverSelected = database.profileDao().getSelected() != null
+                    val serverSelected = database.serverDao().getSelected() != null
                     val runsWithoutServer = RoutedApps.from(
                         database.appDao().getAllAppsSnapshot().filter { context.packageManager.isInstalled(it.packageName) }
                     ).runsWithoutServer

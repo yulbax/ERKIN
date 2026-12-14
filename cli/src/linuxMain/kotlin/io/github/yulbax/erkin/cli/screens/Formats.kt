@@ -4,11 +4,11 @@ import io.github.yulbax.erkin.cli.text.Plural
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Theme
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.SubscriptionRefusal
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.SubscriptionRefusal
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.viewmodel.ServerError
 import io.github.yulbax.erkin.vpn.VpnFailure
 import io.github.yulbax.erkin.vpn.core.BalancerMode
@@ -19,7 +19,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
-internal fun serverName(name: String): String = name.ifEmpty { Tr(Text.unnamed_profile) }
+internal fun serverName(name: String): String = name.ifEmpty { Tr(Text.unnamed_server) }
 
 internal fun otherProgramsTitle(): String = "${Tr(Text.apps_other_programs)} (\$PATH)"
 
@@ -121,13 +121,13 @@ internal fun BalancerMode.summary(): String = Tr(
     }
 )
 
-internal fun chainLabel(profile: ProfileEntity, profiles: List<ProfileEntity>): String? {
-    val chain = (profile.kind as? ServerKind.Chain)?.chain ?: return null
-    fun nameOf(id: Long) = profiles.firstOrNull { it.id == id }?.let { serverName(it.name) } ?: MISSING
+internal fun chainLabel(server: ServerEntity, servers: List<ServerEntity>): String? {
+    val chain = (server.kind as? ServerKind.Chain)?.chain ?: return null
+    fun nameOf(id: Long) = servers.firstOrNull { it.id == id }?.let { serverName(it.name) } ?: MISSING
     val hops = chain.hops.map { hop ->
         when (hop) {
             ChainEntry.ByeDpi -> Tr(Text.chain_byedpi)
-            is ChainEntry.Server -> nameOf(hop.profileId)
+            is ChainEntry.Server -> nameOf(hop.serverId)
         }
     }
     return (hops + nameOf(chain.exitId)).joinToString(" → ")

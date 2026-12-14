@@ -63,7 +63,7 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import org.jetbrains.compose.resources.stringResource
-import io.github.yulbax.erkin.data.profile.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheetMode
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
 

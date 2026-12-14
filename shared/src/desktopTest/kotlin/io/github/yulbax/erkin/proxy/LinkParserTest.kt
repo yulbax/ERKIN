@@ -12,7 +12,7 @@ import java.util.Base64
 class LinkParserTest {
 
     @Test
-    fun parsesVlessTlsProfile() {
+    fun parsesVlessTlsServer() {
         val parsed = LinkParser.parse(
             "vless://user-id@example.com:443?security=tls&sni=edge.example.com#Primary"
         )

@@ -7,15 +7,15 @@ object LinkParser {
     internal fun documentOwner(text: String): Pair<ProxyProtocol, DocumentHandler>? =
         documentHandlers.firstOrNull { (_, handler) -> handler.recognizes(text) }
 
-    fun parse(source: String): ParsedProfile? {
+    fun parse(source: String): ParsedServer? {
         val input = source.trim()
         return runCatching { resolve(input) }.getOrNull()
     }
 
-    private fun resolve(input: String): ParsedProfile? {
+    private fun resolve(input: String): ParsedServer? {
         documentOwner(input)?.let { (protocol, handler) ->
             val parsed = handler.parse(input)
-            return ParsedProfile(parsed.name, protocol, parsed.proxy, input)
+            return ParsedServer(parsed.name, protocol, parsed.proxy, input)
         }
         val link = ShareLink.parse(input) ?: return null
         if (link.scheme == CoreProxySource.SCHEME) return resolveCore(link, input)
@@ -24,14 +24,14 @@ object LinkParser {
             handler?.takeIf { it.recognizes(link) }?.let { protocol to it }
         }?.let { (protocol, handler) ->
             val parsed = handler.parse(link)
-            ParsedProfile(parsed.name, protocol, parsed.proxy, input)
+            ParsedServer(parsed.name, protocol, parsed.proxy, input)
         }
     }
 
-    private fun resolveCore(link: ShareLink, input: String): ParsedProfile? {
+    private fun resolveCore(link: ShareLink, input: String): ParsedServer? {
         val proxy = CoreProxySource.decode(link) ?: return null
         val (protocol, normalized) = ProxyProtocol.ofCore(proxy) ?: return null
         val name = link.name ?: protocol.handler.server(normalized)?.host ?: return null
-        return ParsedProfile(name, protocol, normalized, input)
+        return ParsedServer(name, protocol, normalized, input)
     }
 }

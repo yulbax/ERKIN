@@ -5,14 +5,14 @@ import io.github.yulbax.erkin.util.scheme
 import io.github.yulbax.erkin.data.byedpi.SiteHosts
 import io.github.yulbax.erkin.data.byedpi.SiteListBackup
 import io.github.yulbax.erkin.data.byedpi.SiteListDraft
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.DeviceIdentity
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.ServerSort
-import io.github.yulbax.erkin.data.profile.isLink
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.DeviceIdentity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.ServerSort
+import io.github.yulbax.erkin.data.server.isLink
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.util.readBounded
@@ -33,7 +33,7 @@ import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 object BackupCodec {
     private const val MAX_PACKAGE_NAME_LENGTH = 255
-    private const val MAX_PROFILE_NAME_LENGTH = 512
+    private const val MAX_SERVER_NAME_LENGTH = 512
     private const val MAX_LINK_LENGTH = 16 * 1024
     private const val MAX_OUTBOUND_LENGTH = 256 * 1024
     private const val MAX_BYEDPI_ARGS_LENGTH = 16 * 1024
@@ -87,16 +87,16 @@ object BackupCodec {
         if (backup.version !in AppConfigBackup.MIN_SUPPORTED_VERSION..AppConfigBackup.CURRENT_VERSION) {
             return false
         }
-        if (backup.apps == null && backup.settings == null && backup.profiles == null && backup.rules == null && backup.hwid == null) return false
+        if (backup.apps == null && backup.settings == null && backup.servers == null && backup.rules == null && backup.hwid == null) return false
         if (backup.hwid?.let(DeviceIdentity::isValidHwid) == false) return false
         if ((backup.apps?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
-        if ((backup.profiles?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
+        if ((backup.servers?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
         if ((backup.rules?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
         if ((backup.appServers?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
-        if ((backup.profiles?.count { it.selected } ?: 0) > 1) return false
+        if ((backup.servers?.count { it.selected } ?: 0) > 1) return false
         if (backup.apps?.any(::isInvalidAppBackup) == true) return false
         if (backup.settings?.let(::isValidSettingsBackup) == false) return false
-        if (backup.profiles?.let(::isValidProfilesBackup) == false) return false
+        if (backup.servers?.let(::isValidServersBackup) == false) return false
         if (backup.rules?.any { !isValidRuleBackup(it) } == true) return false
         if ((backup.siteLists?.size ?: 0) > MAX_SITE_LISTS) return false
         if (backup.siteLists?.any { !isValidSiteListBackup(it) } == true) return false
@@ -138,32 +138,32 @@ object BackupCodec {
         return match.normalize(rule.value) == rule.value
     }
 
-    private fun isValidProfilesBackup(backups: List<ProfileBackup>): Boolean {
+    private fun isValidServersBackup(backups: List<ServerBackup>): Boolean {
         val linkIds = backups.map { it.toEntity() }.filter { it.isLink && it.id != 0L }.map { it.id }
         if (linkIds.size != linkIds.toSet().size) return false
         return backups.all { backup ->
-            val profile = backup.toEntity()
-            when (val kind = profile.kind) {
-                is ServerKind.Link -> isValidSubscriptionUrl(backup.subscriptionUrl) && isValidProfileBackup(profile)
-                is ServerKind.Chain -> isValidChainBackup(profile, kind.chain, linkIds.toSet())
+            val server = backup.toEntity()
+            when (val kind = server.kind) {
+                is ServerKind.Link -> isValidSubscriptionUrl(backup.subscriptionUrl) && isValidServerBackup(server)
+                is ServerKind.Chain -> isValidChainBackup(server, kind.chain, linkIds.toSet())
             }
         }
     }
 
-    private fun isValidChainBackup(profile: ProfileEntity, chain: ProxyChain?, linkIds: Set<Long>): Boolean {
-        if (chain == null || profile.name.isBlank() || profile.name.length > MAX_PROFILE_NAME_LENGTH) return false
+    private fun isValidChainBackup(server: ServerEntity, chain: ProxyChain?, linkIds: Set<Long>): Boolean {
+        if (chain == null || server.name.isBlank() || server.name.length > MAX_SERVER_NAME_LENGTH) return false
         return chain.isValid && chain.serverIds.all { it in linkIds }
     }
 
-    private fun isValidProfileBackup(profile: ProfileEntity): Boolean {
-        if (profile.name.isBlank() || profile.name.length > MAX_PROFILE_NAME_LENGTH) return false
-        if (profile.link.isBlank() || profile.link.length > MAX_LINK_LENGTH) return false
-        if (profile.outboundJson.isBlank() || profile.outboundJson.length > MAX_OUTBOUND_LENGTH) return false
+    private fun isValidServerBackup(server: ServerEntity): Boolean {
+        if (server.name.isBlank() || server.name.length > MAX_SERVER_NAME_LENGTH) return false
+        if (server.link.isBlank() || server.link.length > MAX_LINK_LENGTH) return false
+        if (server.outboundJson.isBlank() || server.outboundJson.length > MAX_OUTBOUND_LENGTH) return false
 
-        val parsed = LinkParser.parse(profile.link) ?: return false
-        if (parsed.protocol.wire != profile.type) return false
-        val server = parsed.protocol.handler.server(parsed.proxy) ?: return false
-        return server.host.isNotBlank() && server.port in 1..65535
+        val parsed = LinkParser.parse(server.link) ?: return false
+        if (parsed.protocol.wire != server.type) return false
+        val address = parsed.protocol.handler.server(parsed.proxy) ?: return false
+        return address.host.isNotBlank() && address.port in 1..65535
     }
 
     private fun isValidSubscriptionUrl(value: String): Boolean {

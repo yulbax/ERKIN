@@ -20,7 +20,7 @@ class ConnectionLedgerTest {
 
     @Test
     fun theExitOfTheConnectionTellsTheChannel() {
-        assertEquals(ConnectionRoute(ConnectionType.VPN, ProxyRef.Profile(7)), ConnectionRoute.of("p7"))
+        assertEquals(ConnectionRoute(ConnectionType.VPN, ProxyRef.Server(7)), ConnectionRoute.of("p7"))
         assertEquals(ConnectionRoute(ConnectionType.VPN, ProxyRef.Hop(9, 1)), ConnectionRoute.of("p9h1"))
         assertEquals(ConnectionRoute(ConnectionType.BYEDPI), ConnectionRoute.of("byedpi"))
         assertEquals(ConnectionRoute(ConnectionType.DIRECT), ConnectionRoute.of("DIRECT"))

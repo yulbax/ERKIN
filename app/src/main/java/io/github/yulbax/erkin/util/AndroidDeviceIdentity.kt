@@ -5,9 +5,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
-import io.github.yulbax.erkin.data.profile.DeviceIdentity
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
-import io.github.yulbax.erkin.data.profile.HwidStore
+import io.github.yulbax.erkin.data.server.DeviceIdentity
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.HwidStore
 import java.util.UUID
 
 object AndroidDeviceIdentity {

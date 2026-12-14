@@ -15,7 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
-import io.github.yulbax.erkin.data.profile.GroupKind
+import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.vpn.ServerChecks
 import org.koin.compose.koinInject
 import androidx.compose.runtime.Composable
@@ -32,13 +32,13 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
 import io.github.yulbax.erkin.ui.viewmodel.PickerLead
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
-import io.github.yulbax.erkin.data.profile.ServerNode
+import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.ui.viewmodel.ServerPickerRow
-import io.github.yulbax.erkin.data.profile.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.viewmodel.serverPickerPage
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import io.github.yulbax.erkin.data.profile.matching
+import io.github.yulbax.erkin.data.server.matching
 import io.github.yulbax.erkin.ui.components.PickerList
 import io.github.yulbax.erkin.ui.components.rememberSelection
 
@@ -133,10 +133,10 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
     val group = (folder as? ServerFolder.Group)?.let { tree.group(it.id) }
     val nodes = if (query.isBlank()) tree.children(folder) else tree.search(folder, query)
     val hidden = tree.hidden(folder).matching(query)
-    val queue = tree.testQueue(nodes.flatMap { it.profileIds })
+    val queue = tree.testQueue(nodes.flatMap { it.serverIds })
     val test by koinInject<ServerChecks>().testing.collectAsState()
     val listState = rememberLazyListState()
-    val scrollAfterSort = rememberScrollToTopAfterSort(listState, nodes.flatMap { it.profileIds })
+    val scrollAfterSort = rememberScrollToTopAfterSort(listState, nodes.flatMap { it.serverIds })
     val details = group?.takeIf { it.kind is GroupKind.Subscription }?.let { subscriptionDetails(it, mode.actions) }
     val cardShown = details != null && windowHeight() >= SUBSCRIPTION_CARD_MIN_WINDOW_HEIGHT
     var detailsOpen by remember { mutableStateOf(false) }
@@ -177,7 +177,7 @@ private fun ManageSheet(folder: ServerFolder, choices: ServerChoices, mode: Serv
             bulk = mode.servers,
             row = { node, check, handle -> mode.row(node, check, handle) { close {} } },
             hidden = hidden,
-            visibleInFolder = group?.profileIds.orEmpty().toSet(),
+            visibleInFolder = group?.serverIds.orEmpty().toSet(),
             listState = listState,
             sidePadding = 12.dp,
             lead = mode.lead?.takeIf { query.isBlank() }?.let { content -> { content { close {} } } }

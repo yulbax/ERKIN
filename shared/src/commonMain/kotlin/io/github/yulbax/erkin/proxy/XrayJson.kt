@@ -38,7 +38,7 @@ private data class XrayConfig(val remarks: String?, val outbounds: List<JsonObje
 internal object XrayJsonReader : FormatReader {
     override fun detects(text: String): Boolean = configs(parseJson(text)) != null
 
-    override fun read(text: String): List<ParsedProfile> =
+    override fun read(text: String): List<ParsedServer> =
         configs(parseJson(text)).orEmpty().flatMap { config ->
             config.outbounds.mapNotNull { outbound ->
                 link(outbound, config.remarks ?: outbound.text("tag"))?.let(LinkParser::parse)

@@ -26,13 +26,13 @@ class BackupFormatHistoryTest {
     }
 
     @Test
-    fun profilesStoredAsDatabaseRowsInVersionThreeStillImport() {
+    fun serversStoredAsDatabaseRowsInVersionThreeStillImport() {
         val backup = read(3)
         assertEquals(1400, backup.settings?.mtu)
         assertEquals("firefox", backup.settings?.preferredFingerprint)
-        val profile = requireNotNull(backup.profiles).single()
-        assertEquals("Example", profile.name)
-        assertTrue(profile.selected)
+        val server = requireNotNull(backup.servers).single()
+        assertEquals("Example", server.name)
+        assertTrue(server.selected)
     }
 
     @Test
@@ -40,7 +40,7 @@ class BackupFormatHistoryTest {
         val backup = read(4)
         assertEquals(1380, backup.settings?.mtu)
         assertEquals(ConnectionType.VPN, backup.settings?.newAppsConnectionType(ConnectionType.DIRECT))
-        assertEquals("Example", requireNotNull(backup.profiles).single().name)
+        assertEquals("Example", requireNotNull(backup.servers).single().name)
     }
 
     @Test
@@ -54,7 +54,7 @@ class BackupFormatHistoryTest {
     @Test
     fun versionSixBackupsCarryChains() {
         val backup = read(6)
-        val chain = requireNotNull(backup.profiles).single { it.type == "chain" }
+        val chain = requireNotNull(backup.servers).single { it.type == "chain" }
         assertTrue(chain.selected)
         val rule = requireNotNull(backup.rules).single()
         assertEquals(RuleMatch.RULE_SET.wire, rule.type)
@@ -72,7 +72,7 @@ class BackupFormatHistoryTest {
     fun versionSevenBackupsCarryAppServersAndSubscriptionNames() {
         val backup = read(7)
         assertEquals(mapOf("org.telegram.messenger" to 4L), backup.appServers)
-        assertEquals("My home", requireNotNull(backup.profiles).single { it.id == 4L }.subscriptionName)
+        assertEquals("My home", requireNotNull(backup.servers).single { it.id == 4L }.subscriptionName)
     }
 
     @Test

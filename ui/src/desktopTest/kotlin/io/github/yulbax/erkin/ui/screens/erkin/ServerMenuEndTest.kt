@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -45,5 +45,5 @@ class ServerMenuEndTest {
     }
 
     private fun server(id: Long, groupId: Long? = null, hidden: Boolean = false) =
-        ProfileEntity(id = id, name = "s$id", type = "vless", link = "vless://$id", groupId = groupId, hidden = hidden)
+        ServerEntity(id = id, name = "s$id", type = "vless", link = "vless://$id", groupId = groupId, hidden = hidden)
 }

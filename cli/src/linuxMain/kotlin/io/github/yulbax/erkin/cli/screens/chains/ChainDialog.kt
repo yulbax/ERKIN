@@ -13,11 +13,11 @@ import io.github.yulbax.erkin.cli.tui.cursorRow
 import io.github.yulbax.erkin.cli.tui.TuiFrame
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.textField
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.viewmodel.ChainDraft
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
 import io.github.yulbax.erkin.ui.viewmodel.PickerLead
@@ -25,7 +25,7 @@ import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 
 internal class HopPick(val index: Int, val pick: ServerPick)
 
-internal class ChainEditor(val existing: ProfileEntity?, choices: ServerChoices) {
+internal class ChainEditor(val existing: ServerEntity?, choices: ServerChoices) {
     var name: String = existing?.name.orEmpty()
     var draft: ChainDraft = ChainDraft.of((existing?.kind as? ServerKind.Chain)?.chain, choices.linksOnly().servers.firstOrNull()?.id)
     var picking: HopPick? = null
@@ -105,12 +105,12 @@ private fun TuiFrame.picker(editor: ChainEditor, links: ServerChoices) {
 
 private fun currentOf(node: ChainEntry): CurrentServer = when (node) {
     ChainEntry.ByeDpi -> CurrentServer.ByeDpi
-    is ChainEntry.Server -> CurrentServer.Bound(node.profileId)
+    is ChainEntry.Server -> CurrentServer.Bound(node.serverId)
 }
 
 private fun nodeLabel(links: ServerChoices, node: ChainEntry): String = when (node) {
     ChainEntry.ByeDpi -> Tr(Text.chain_byedpi)
-    is ChainEntry.Server -> links.servers.firstOrNull { it.id == node.profileId }?.let { serverName(it.name) } ?: MISSING
+    is ChainEntry.Server -> links.servers.firstOrNull { it.id == node.serverId }?.let { serverName(it.name) } ?: MISSING
 }
 
 private fun hopLabel(index: Int, lastIndex: Int): String = Tr(

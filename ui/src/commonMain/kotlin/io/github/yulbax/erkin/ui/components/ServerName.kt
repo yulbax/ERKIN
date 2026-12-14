@@ -3,7 +3,7 @@ package io.github.yulbax.erkin.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.github.yulbax.erkin.ui.res.Res
-import io.github.yulbax.erkin.ui.res.unnamed_profile
+import io.github.yulbax.erkin.ui.res.unnamed_server
 import org.jetbrains.compose.resources.stringResource
 
 class ServerNames(private val unnamed: String) {
@@ -12,7 +12,7 @@ class ServerNames(private val unnamed: String) {
 
 @Composable
 fun serverNames(): ServerNames {
-    val unnamed = stringResource(Res.string.unnamed_profile)
+    val unnamed = stringResource(Res.string.unnamed_server)
     return remember(unnamed) { ServerNames(unnamed) }
 }
 

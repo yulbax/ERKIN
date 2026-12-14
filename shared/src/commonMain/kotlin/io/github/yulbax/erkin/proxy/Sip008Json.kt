@@ -8,7 +8,7 @@ internal object Sip008JsonReader : FormatReader {
 
     override fun detects(text: String): Boolean = servers(parseJson(text)) != null
 
-    override fun read(text: String): List<ParsedProfile> =
+    override fun read(text: String): List<ParsedServer> =
         servers(parseJson(text)).orEmpty().mapNotNull { server -> link(server)?.let(LinkParser::parse) }
 
     private fun servers(root: Any?): List<JsonObject>? {

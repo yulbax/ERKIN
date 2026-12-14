@@ -41,7 +41,7 @@ data class ConnectionTable(val rows: List<TrafficRow> = emptyList()) {
 }
 
 data class ConnectionRoute(val channel: ConnectionType, val server: ProxyRef? = null) {
-    val serverId: Long? get() = (server as? ProxyRef.Profile)?.id
+    val serverId: Long? get() = (server as? ProxyRef.Server)?.id
 
     companion object {
         val BLOCKED = ConnectionRoute(ConnectionType.BLOCK)

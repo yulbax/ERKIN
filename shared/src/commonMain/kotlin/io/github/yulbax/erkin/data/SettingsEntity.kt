@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns

@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.util
 
 import android.content.Context
 import io.github.yulbax.erkin.BuildConfig
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.vpn.BYEDPI_VERSION
 import io.github.yulbax.erkin.vpn.ErkinVpnService
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +20,11 @@ class AndroidDiagnosticsSource(
     private val context: Context,
     private val erkinLog: ErkinLog,
     private val versionInfo: VersionInfo,
-    private val profiles: ProfileRepository
+    private val servers: ServerRepository
 ) : DiagnosticsSource {
     override val feed: LogFeed get() = erkinLog
 
-    override suspend fun collect(): String = Diagnostics.collect(context, erkinLog, versionInfo, profiles)
+    override suspend fun collect(): String = Diagnostics.collect(context, erkinLog, versionInfo, servers)
 
     override suspend fun clear() = withContext(Dispatchers.IO) {
         erkinLog.clear()

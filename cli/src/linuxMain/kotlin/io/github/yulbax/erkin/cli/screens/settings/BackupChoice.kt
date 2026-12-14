@@ -58,7 +58,7 @@ private val BackupSection.title: Text
     get() = when (this) {
         BackupSection.SETTINGS -> Text.settings
         BackupSection.APPS -> Text.applications
-        BackupSection.PROFILES -> Text.backup_servers
+        BackupSection.SERVERS -> Text.backup_servers
         BackupSection.RULES -> Text.rules_title
         BackupSection.HWID -> Text.hwid
     }

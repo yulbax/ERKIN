@@ -1,14 +1,14 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProxyChain
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ProxyChain
 
 data class ChainDraft(val nodes: List<ChainEntry>) {
 
     val chain: ProxyChain?
         get() {
             val exit = nodes.lastOrNull() as? ChainEntry.Server ?: return null
-            return ProxyChain(nodes.dropLast(1), exit.profileId)
+            return ProxyChain(nodes.dropLast(1), exit.serverId)
         }
 
     val lastIndex: Int get() = nodes.lastIndex

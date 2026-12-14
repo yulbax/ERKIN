@@ -20,12 +20,12 @@ import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.TestNetwork
 import io.github.yulbax.erkin.vpn.core.TestNetworkSource
-import io.github.yulbax.erkin.data.profile.DeviceIdentityFiles
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
-import io.github.yulbax.erkin.data.profile.HttpSubscriptionProfileSource
-import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
-import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.profile.SubscriptionProfileSource
+import io.github.yulbax.erkin.data.server.DeviceIdentityFiles
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.HttpSubscriptionServerSource
+import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
+import io.github.yulbax.erkin.data.server.ServerRepository
+import io.github.yulbax.erkin.data.server.SubscriptionServerSource
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.update.UpdateChecker
@@ -68,7 +68,7 @@ val desktopModule = module {
     single { AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = DesktopPaths.database.absolutePath), appsCanBypass) }
     single { get<AppDatabase>().appDao() }
     single { get<AppDatabase>().settingsDao() }
-    single { get<AppDatabase>().profileDao() }
+    single { get<AppDatabase>().serverDao() }
     single { SettingsRepository(get(), get()) }
     single { ByeDpiHistory(get(), get()) }
     single { TestNetworkSource.fixed(TestNetwork.Unknown) }
@@ -94,8 +94,8 @@ val desktopModule = module {
             model = System.getProperty("os.name").orEmpty()
         )
     }
-    single<SubscriptionProfileSource> { HttpSubscriptionProfileSource(get(), get<DeviceIdentitySource>()::current) }
-    single { ProfileRepository(get(), get(), get(), get()) }
+    single<SubscriptionServerSource> { HttpSubscriptionServerSource(get(), get<DeviceIdentitySource>()::current) }
+    single { ServerRepository(get(), get(), get(), get()) }
     single { ConfigBackupRepository(get(), get(), get(), get(), appsCanBypass) }
     single { RoutingRuleRepository(get()) }
     single { DueSubscriptionRefresher(get(), get()) }

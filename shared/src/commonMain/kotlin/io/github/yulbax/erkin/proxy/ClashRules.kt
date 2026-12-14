@@ -1,12 +1,12 @@
 package io.github.yulbax.erkin.proxy
 
-import io.github.yulbax.erkin.data.profile.GeoList
-import io.github.yulbax.erkin.data.profile.SkipReason
-import io.github.yulbax.erkin.data.profile.SkippedRule
-import io.github.yulbax.erkin.data.profile.SubscriptionProvider
-import io.github.yulbax.erkin.data.profile.SubscriptionRule
-import io.github.yulbax.erkin.data.profile.SubscriptionRules
-import io.github.yulbax.erkin.data.profile.SubscriptionTarget
+import io.github.yulbax.erkin.data.server.GeoList
+import io.github.yulbax.erkin.data.server.SkipReason
+import io.github.yulbax.erkin.data.server.SkippedRule
+import io.github.yulbax.erkin.data.server.SubscriptionProvider
+import io.github.yulbax.erkin.data.server.SubscriptionRule
+import io.github.yulbax.erkin.data.server.SubscriptionRules
+import io.github.yulbax.erkin.data.server.SubscriptionTarget
 import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat

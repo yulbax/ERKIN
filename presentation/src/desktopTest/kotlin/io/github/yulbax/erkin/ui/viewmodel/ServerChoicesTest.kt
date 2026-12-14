@@ -1,25 +1,25 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.data.profile.ServerTree
+import io.github.yulbax.erkin.data.server.ServerTree
 
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.vpn.ProxyRef
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ServerChoicesTest {
 
-    private val entry = ProfileEntity(id = 1, name = "Amazon")
-    private val exit = ProfileEntity(id = 2, name = "Финляндия")
-    private val chain = ProfileEntity(id = 9, name = "Дом", type = ProxyChain.TYPE, outboundJson = ProxyChain(listOf(ChainEntry.ByeDpi, ChainEntry.Server(1)), 2).encode())
+    private val entry = ServerEntity(id = 1, name = "Amazon")
+    private val exit = ServerEntity(id = 2, name = "Финляндия")
+    private val chain = ServerEntity(id = 9, name = "Дом", type = ProxyChain.TYPE, outboundJson = ProxyChain(listOf(ChainEntry.ByeDpi, ChainEntry.Server(1)), 2).encode())
     private val choices = ServerChoices(ServerTree(listOf(entry, exit, chain)), unreachable = setOf(1L))
 
     @Test
     fun aChainIsNamedAfterItsExitEverywhere() {
-        assertEquals(ServerLabel("Финляндия", isChain = true), choices.labelOf(ProxyRef.Profile(9)))
+        assertEquals(ServerLabel("Финляндия", isChain = true), choices.labelOf(ProxyRef.Server(9)))
     }
 
     @Test
@@ -30,7 +30,7 @@ class ServerChoicesTest {
 
     @Test
     fun aServerChosenOnPurposeIsShownByNameEvenWhileItIsTheMainOne() {
-        val main = ProfileEntity(id = 3, name = "Amsterdam", selected = true)
+        val main = ServerEntity(id = 3, name = "Amsterdam", selected = true)
         val withMain = ServerChoices(ServerTree(listOf(main, exit)))
 
         assertEquals(CurrentServer.Bound(3), withMain.current(ConnectionType.VPN, 3))

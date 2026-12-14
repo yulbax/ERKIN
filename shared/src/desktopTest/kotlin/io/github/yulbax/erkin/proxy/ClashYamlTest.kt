@@ -13,16 +13,16 @@ class ClashYamlTest {
 
     @Test
     fun readsOnlyTheSupportedProxiesOfARealisticSubscription() {
-        val profiles = SubscriptionParser.parseBody(SUBSCRIPTION)
+        val servers = SubscriptionParser.parseBody(SUBSCRIPTION)
 
         assertEquals(SubscriptionFormat.CLASH_YAML, SubscriptionFormat.detect(SUBSCRIPTION))
         assertEquals(
             listOf("Amsterdam WS", "Helsinki", "Frankfurt Trojan", "Chained", "Zurich", "🇩🇪 Berlin Fast"),
-            profiles.map { it.name }
+            servers.map { it.name }
         )
         assertEquals(
             listOf(ProxyProtocol.VLESS, ProxyProtocol.HYSTERIA2, ProxyProtocol.TROJAN, ProxyProtocol.TROJAN, ProxyProtocol.SNELL, ProxyProtocol.TROJAN),
-            profiles.map { it.protocol }
+            servers.map { it.protocol }
         )
     }
 
@@ -96,10 +96,10 @@ class ClashYamlTest {
 
     @Test
     fun everyLinkReparsesIntoTheSameDescriptor() {
-        SubscriptionParser.parseBody(SUBSCRIPTION).forEach { profile ->
-            val again = requireNotNull(LinkParser.parse(profile.link)) { profile.name }
-            assertEquals(profile.proxy, again.proxy)
-            assertEquals(profile.name, again.name)
+        SubscriptionParser.parseBody(SUBSCRIPTION).forEach { server ->
+            val again = requireNotNull(LinkParser.parse(server.link)) { server.name }
+            assertEquals(server.proxy, again.proxy)
+            assertEquals(server.name, again.name)
         }
     }
 

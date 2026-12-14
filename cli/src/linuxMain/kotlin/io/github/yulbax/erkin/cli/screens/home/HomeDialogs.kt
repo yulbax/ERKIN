@@ -12,17 +12,17 @@ import io.github.yulbax.erkin.cli.tui.TuiFrame
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.cli.tui.textField
-import io.github.yulbax.erkin.data.profile.ExistingSubscription
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
-import io.github.yulbax.erkin.data.profile.ServerNode
+import io.github.yulbax.erkin.data.server.ExistingSubscription
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.ui.viewmodel.LoginRequest
 
 internal sealed interface HomeDialog {
-    class Edit(val profile: ProfileEntity) : HomeDialog {
-        var name: String = profile.name
-        var link: String = profile.link
+    class Edit(val server: ServerEntity) : HomeDialog {
+        var name: String = server.name
+        var link: String = server.link
     }
 
     class Chain(val editor: ChainEditor) : HomeDialog
@@ -47,7 +47,7 @@ private fun TuiFrame.sessionDialog(session: HomeSession, current: HomeDialog) {
     when (current) {
         is HomeDialog.Edit -> {
             val save = {
-                session.models.servers.update(current.profile, current.name, current.link)
+                session.models.servers.update(current.server, current.name, current.link)
                 close()
             }
             dialog("edit", Tr(Text.edit_server), close, Tr(Text.save) to save, Tr(Text.cancel) to close) {

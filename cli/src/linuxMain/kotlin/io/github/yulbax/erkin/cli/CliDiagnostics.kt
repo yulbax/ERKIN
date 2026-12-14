@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.cli
 
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.util.DiagnosticsReport
 import io.github.yulbax.erkin.util.DiagnosticsSource
 import io.github.yulbax.erkin.util.FileAppLog
@@ -14,7 +14,7 @@ class CliDiagnostics(
     private val log: FileAppLog,
     private val core: CoreService,
     private val identity: DeviceIdentitySource,
-    private val profiles: ProfileRepository
+    private val servers: ServerRepository
 ) : DiagnosticsSource {
     override val feed: LogFeed get() = log
 
@@ -28,7 +28,7 @@ class CliDiagnostics(
                 "core" to hello.core
             ),
             log = log.dump(),
-            profiles = profiles.profileDiagnostics()
+            servers = servers.serverDiagnostics()
         )
     }
 

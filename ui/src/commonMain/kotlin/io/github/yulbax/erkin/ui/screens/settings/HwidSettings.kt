@@ -25,8 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.yulbax.erkin.data.profile.DeviceIdentity
-import io.github.yulbax.erkin.data.profile.Hwid
+import io.github.yulbax.erkin.data.server.DeviceIdentity
+import io.github.yulbax.erkin.data.server.Hwid
 import io.github.yulbax.erkin.ui.components.DialogAction
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.GroupCard

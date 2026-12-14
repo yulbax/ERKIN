@@ -4,14 +4,14 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.carriesTraffic
 import io.github.yulbax.erkin.data.hasOwnChannel
-import io.github.yulbax.erkin.data.profile.ChainEntry
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.SubscriptionTarget
-import io.github.yulbax.erkin.data.profile.isLink
-import io.github.yulbax.erkin.data.profile.kind
-import io.github.yulbax.erkin.data.profile.runnableIn
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.SubscriptionTarget
+import io.github.yulbax.erkin.data.server.isLink
+import io.github.yulbax.erkin.data.server.kind
+import io.github.yulbax.erkin.data.server.runnableIn
 import io.github.yulbax.erkin.rulelist.InstalledRuleList
 import io.github.yulbax.erkin.vpn.core.BYEDPI_PROXY_TAG
 import io.github.yulbax.erkin.vpn.core.EngineBalancer
@@ -22,7 +22,7 @@ import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 
 sealed interface ProxyRef {
-    data class Profile(val id: Long) : ProxyRef
+    data class Server(val id: Long) : ProxyRef
 
     data class Hop(val chainId: Long, val index: Int) : ProxyRef
 }
@@ -32,7 +32,7 @@ object ProxyTag {
     private const val HOP = 'h'
     private const val GROUP = "g"
 
-    fun of(profileId: Long): String = "$PREFIX$profileId"
+    fun of(serverId: Long): String = "$PREFIX$serverId"
 
     fun hop(chainId: Long, index: Int): String = "${of(chainId)}$HOP$index"
 
@@ -40,13 +40,13 @@ object ProxyTag {
 
     fun parse(tag: String): ProxyRef? {
         val body = tag.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX) ?: return null
-        if (HOP !in body) return body.toLongOrNull()?.let(ProxyRef::Profile)
+        if (HOP !in body) return body.toLongOrNull()?.let(ProxyRef::Server)
         val chainId = body.substringBefore(HOP).toLongOrNull() ?: return null
         val index = body.substringAfter(HOP).toIntOrNull() ?: return null
         return ProxyRef.Hop(chainId, index)
     }
 
-    fun profileId(tag: String): Long? = (parse(tag) as? ProxyRef.Profile)?.id
+    fun serverId(tag: String): Long? = (parse(tag) as? ProxyRef.Server)?.id
 }
 
 data class AppliedConfig(
@@ -75,7 +75,7 @@ object EngineConfigComposer {
         ruleLists: (String) -> InstalledRuleList? = { null }
     ): AppliedConfig {
         val selected = inputs.selected
-        if (selected == null && inputs.profiles.isNotEmpty()) fail(VpnFailure.NoServerSelected)
+        if (selected == null && inputs.servers.isNotEmpty()) fail(VpnFailure.NoServerSelected)
         val newApps = inputs.newAppsChannel
         val hasServers = selected != null
         val foreignApps = inputs.apps.filterNot { it.packageName == ownPackage }
@@ -93,16 +93,16 @@ object EngineConfigComposer {
             .mapNotNull { list -> ruleLists(list.url)?.takeIf { list.kind in it.kinds }?.let { list to it } }.toMap()
         val applied = subscription?.available { it in managed }
         val whole = inputs.wholeGroup?.takeIf { hasServers }
-        val members = whole?.let { inputs.profiles.runnableIn(it.id) }
+        val members = whole?.let { inputs.servers.runnableIn(it.id) }
         val balancer = members?.let {
             EngineBalancer(ProxyTag.group(whole.id), it.map { member -> ProxyTag.of(member.id) }, inputs.settings.balancerMode())
         }
-        val mains = members?.map { proxiesFor(it, inputs.profiles) }
-            ?: listOfNotNull(selected?.let { proxiesFor(it, inputs.profiles) })
+        val mains = members?.map { proxiesFor(it, inputs.servers) }
+            ?: listOfNotNull(selected?.let { proxiesFor(it, inputs.servers) })
         val active = mains.flatten()
         val boundIds = foreignApps.filter { it.connectionType == ConnectionType.VPN }.mapNotNull { it.serverId } +
             rules.filter { it.target == RuleTarget.VPN }.mapNotNull { it.serverId }
-        val bound = boundServers(boundIds, selected?.takeIf { balancer == null }, hasServers, inputs.profiles)
+        val bound = boundServers(boundIds, selected?.takeIf { balancer == null }, hasServers, inputs.servers)
         val proxies = (active + bound.values.flatten()).distinctBy { it.tag }
         val vpnTargets = foreignApps.mapNotNull { app ->
             app.serverId?.takeIf { it in bound }?.let { app.packageName to ProxyTag.of(it) }
@@ -153,34 +153,34 @@ object EngineConfigComposer {
 
     private fun boundServers(
         serverIds: List<Long>,
-        main: ProfileEntity?,
+        main: ServerEntity?,
         hasServers: Boolean,
-        profiles: List<ProfileEntity>
+        servers: List<ServerEntity>
     ): Map<Long, List<EngineProxy>> {
         if (!hasServers) return emptyMap()
         return serverIds.asSequence()
             .filter { it != main?.id }
             .distinct()
-            .mapNotNull { id -> profiles.firstOrNull { it.id == id } }
-            .mapNotNull { profile -> runCatching { proxiesFor(profile, profiles) }.getOrNull()?.let { profile.id to it } }
+            .mapNotNull { id -> servers.firstOrNull { it.id == id } }
+            .mapNotNull { server -> runCatching { proxiesFor(server, servers) }.getOrNull()?.let { server.id to it } }
             .toMap()
     }
 
-    fun proxiesFor(selected: ProfileEntity, profiles: List<ProfileEntity>): List<EngineProxy> =
+    fun proxiesFor(selected: ServerEntity, servers: List<ServerEntity>): List<EngineProxy> =
         when (val kind = selected.kind) {
             is ServerKind.Link -> listOf(selected.engineProxy())
-            is ServerKind.Chain -> chainProxies(selected, kind.chain ?: fail(VpnFailure.BrokenChain(selected.name)), profiles)
+            is ServerKind.Chain -> chainProxies(selected, kind.chain ?: fail(VpnFailure.BrokenChain(selected.name)), servers)
         }
 
-    private fun chainProxies(selected: ProfileEntity, chain: ProxyChain, profiles: List<ProfileEntity>): List<EngineProxy> {
+    private fun chainProxies(selected: ServerEntity, chain: ProxyChain, servers: List<ServerEntity>): List<EngineProxy> {
         if (!chain.isValid) fail(VpnFailure.BrokenChain(selected.name))
-        fun server(id: Long) = profiles.firstOrNull { it.id == id && it.isLink } ?: fail(VpnFailure.ChainServerRemoved(selected.name))
+        fun server(id: Long) = servers.firstOrNull { it.id == id && it.isLink } ?: fail(VpnFailure.ChainServerRemoved(selected.name))
         val proxies = mutableListOf<EngineProxy>()
         var dialer: String? = null
         chain.hops.forEachIndexed { index, hop ->
             dialer = when (hop) {
                 ChainEntry.ByeDpi -> BYEDPI_PROXY_TAG
-                is ChainEntry.Server -> server(hop.profileId).engineProxy()
+                is ChainEntry.Server -> server(hop.serverId).engineProxy()
                     .copy(tag = ProxyTag.hop(selected.id, index), dialerProxy = dialer).also(proxies::add).tag
             }
         }
@@ -188,6 +188,6 @@ object EngineConfigComposer {
         return proxies
     }
 
-    fun ProfileEntity.engineProxy(): EngineProxy =
+    fun ServerEntity.engineProxy(): EngineProxy =
         protocol?.engineProxy(ProxyTag.of(id), outboundJson) ?: EngineProxy(ProxyTag.of(id), outboundJson)
 }

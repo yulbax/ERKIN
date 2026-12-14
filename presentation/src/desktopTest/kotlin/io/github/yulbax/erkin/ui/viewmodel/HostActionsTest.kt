@@ -49,7 +49,7 @@ class HostActionsTest {
 
     @Test
     fun aRuleDraftKeepsTheChannelAndServerTheHostWentThrough() {
-        val viaServer = host("example.com", route = ConnectionRoute(ConnectionType.VPN, ProxyRef.Profile(7)))
+        val viaServer = host("example.com", route = ConnectionRoute(ConnectionType.VPN, ProxyRef.Server(7)))
         val blocked = host("ads.example.com", route = ConnectionRoute.BLOCKED)
 
         assertEquals(

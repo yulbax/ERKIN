@@ -5,7 +5,7 @@ import io.github.yulbax.erkin.cli.screens.apps.label
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.profile.ServerSort
+import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.ui.viewmodel.SettingsUiState
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
 import io.github.yulbax.erkin.vpn.ServerProbePolicy

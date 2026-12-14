@@ -22,15 +22,15 @@ internal object AmneziaLink {
 
     fun parse(link: ShareLink): ParsedLink {
         val payload = decode(link.body.trim())
-        return if (WgIni.looksLikeConfig(payload)) configProfile(payload, link.name) else jsonProfile(payload, link.name)
+        return if (WgIni.looksLikeConfig(payload)) configServer(payload, link.name) else jsonServer(payload, link.name)
     }
 
-    private fun configProfile(payload: String, fragmentName: String?): ParsedLink {
+    private fun configServer(payload: String, fragmentName: String?): ParsedLink {
         val config = WgIni.parse(payload)
         return ParsedLink(fragmentName ?: config.host, AmneziaWg.descriptor(config))
     }
 
-    private fun jsonProfile(payload: String, fragmentName: String?): ParsedLink {
+    private fun jsonServer(payload: String, fragmentName: String?): ParsedLink {
         val root = json.parseToJsonElement(payload).jsonObject
         val container = wireguardContainer(root) ?: error("no AmneziaWG container in link")
         val lastConfig = json.parseToJsonElement(

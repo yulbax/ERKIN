@@ -32,8 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.components.ChainIcon
 import io.github.yulbax.erkin.ui.components.SourceIcon
 import io.github.yulbax.erkin.ui.components.AddFab
@@ -55,21 +55,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import io.github.yulbax.erkin.data.profile.chainsInOrder
+import io.github.yulbax.erkin.data.server.chainsInOrder
 
 @Composable
 fun Chains(viewModel: ChainsViewModel = koinViewModel()) {
-    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val servers by viewModel.servers.collectAsStateWithLifecycle()
     val choices by viewModel.serverChoices.collectAsStateWithLifecycle()
     val hintSeen by viewModel.hintSeen.collectAsStateWithLifecycle()
-    val chains = profiles.chainsInOrder()
-    var editing by remember { mutableStateOf<ProfileEntity?>(null) }
+    val chains = servers.chainsInOrder()
+    var editing by remember { mutableStateOf<ServerEntity?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<List<ProfileEntity>?>(null) }
+    var deleting by remember { mutableStateOf<List<ServerEntity>?>(null) }
     val selection = rememberSelection(chains.map { it.id })
     val checked = selection.checked
     val selecting = selection.active
-    val toggle = { chain: ProfileEntity -> selection.toggle(chain.id) }
+    val toggle = { chain: ServerEntity -> selection.toggle(chain.id) }
     val showMessage = rememberShowMessage()
     val invalid = stringResource(Res.string.chain_invalid)
 
@@ -107,7 +107,7 @@ fun Chains(viewModel: ChainsViewModel = koinViewModel()) {
                     ) {
                         ChainRow(
                             chain = chain,
-                            label = chainLabel(chain, profiles).orEmpty(),
+                            label = chainLabel(chain, servers).orEmpty(),
                             selecting = selecting,
                             checked = isChecked,
                             onClick = { if (selecting) toggle(chain) else editing = chain },
@@ -198,7 +198,7 @@ fun Chains(viewModel: ChainsViewModel = koinViewModel()) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChainRow(
-    chain: ProfileEntity,
+    chain: ServerEntity,
     label: String,
     selecting: Boolean,
     checked: Boolean,

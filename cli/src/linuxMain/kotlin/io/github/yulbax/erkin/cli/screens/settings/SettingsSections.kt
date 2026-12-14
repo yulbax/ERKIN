@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.cli.screens.settings
 
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
-import io.github.yulbax.erkin.data.profile.Hwid
+import io.github.yulbax.erkin.data.server.Hwid
 
 internal sealed interface SettingValue {
     class Label(val text: String) : SettingValue

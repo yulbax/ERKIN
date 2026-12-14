@@ -184,7 +184,7 @@
     <string name="byedpi_delete_message">Удалить выбранные стратегии (%1$d)? Активная останется.</string>
     <string name="network_cellular">Мобильная</string>
     <string name="network_unknown">Сеть</string>
-    <string name="unnamed_profile">(без имени)</string>
+    <string name="unnamed_server">(без имени)</string>
     <string name="edit">Изменить</string>
     <string name="more_options_cd">Ещё</string>
     <string name="share">Поделиться</string>

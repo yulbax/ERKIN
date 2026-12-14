@@ -13,7 +13,7 @@ import it.krzeminski.snakeyaml.engine.kmp.schema.CoreSchema
 internal object ClashYamlReader : FormatReader {
     override fun detects(text: String): Boolean = proxyObjects(text) != null
 
-    override fun read(text: String): List<ParsedProfile> =
+    override fun read(text: String): List<ParsedServer> =
         proxyObjects(text).orEmpty().mapNotNull { proxy ->
             val name = (proxy["name"] as? JsonPrimitive)?.contentOrNull
                 ?: (proxy["server"] as? JsonPrimitive)?.contentOrNull.orEmpty()

@@ -46,11 +46,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerFolder
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.ServerTree
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.ServerTree
 import io.github.yulbax.erkin.ui.components.Selection
 import io.github.yulbax.erkin.ui.components.SelectionBar
 import io.github.yulbax.erkin.ui.res.*
@@ -125,8 +125,8 @@ internal class ServerBulkActions(
     }
 }
 
-internal fun selectableIds(nodes: List<ServerNode>, hidden: List<ProfileEntity>, hiddenShown: Boolean): List<Long> =
-    nodes.flatMap { it.profileIds } + if (hiddenShown) hidden.map { it.id } else emptyList()
+internal fun selectableIds(nodes: List<ServerNode>, hidden: List<ServerEntity>, hiddenShown: Boolean): List<Long> =
+    nodes.flatMap { it.serverIds } + if (hiddenShown) hidden.map { it.id } else emptyList()
 
 internal class RowCheck(val selecting: Boolean, val state: ToggleableState, val onToggle: () -> Unit) {
     fun modeWith(handle: @Composable () -> Unit): RowMode = if (selecting) RowMode.Selecting(state, handle) else RowMode.Normal
@@ -140,7 +140,7 @@ internal fun FolderList(
     bulk: ServerBulkActions,
     row: @Composable (node: ServerNode, check: RowCheck, handle: @Composable () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
-    hidden: List<ProfileEntity> = emptyList(),
+    hidden: List<ServerEntity> = emptyList(),
     visibleInFolder: Set<Long> = emptySet(),
     listState: LazyListState = rememberLazyListState(),
     onReorder: ((List<Long>) -> Unit)? = null,
@@ -198,7 +198,7 @@ internal fun FolderList(
                         shadowElevation = elevation,
                         color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
                     ) {
-                        row(node, checkOf(node.profileIds), handle)
+                        row(node, checkOf(node.serverIds), handle)
                     }
                 }
             }
@@ -211,7 +211,7 @@ internal fun FolderList(
                     ) { hiddenShown = !hiddenShown }
                 }
                 if (hiddenShown) {
-                    items(hidden, key = { it.id }) { profile -> row(ServerNode.Server(profile), checkOf(listOf(profile.id))) {} }
+                    items(hidden, key = { it.id }) { server -> row(ServerNode.Server(server), checkOf(listOf(server.id))) {} }
                 }
             }
         }

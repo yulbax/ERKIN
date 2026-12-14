@@ -29,10 +29,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
-import io.github.yulbax.erkin.data.profile.ServerSort
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
-import io.github.yulbax.erkin.data.profile.Hwid
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerSort
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.Hwid
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.data.HomeCardPosition
 import io.github.yulbax.erkin.data.Palette
 import io.github.yulbax.erkin.data.ThemeMode
@@ -42,7 +42,7 @@ import io.github.yulbax.erkin.vpn.core.BalancerMode
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val backupRepository: ConfigBackupRepository,
-    private val profileRepository: ProfileRepository,
+    private val serverRepository: ServerRepository,
     private val installedApps: InstalledAppsSource,
     private val deviceIdentity: DeviceIdentitySource,
     stored: StoredDataCache
@@ -63,7 +63,7 @@ class SettingsViewModel(
     fun setServerSort(value: ServerSort) {
         viewModelScope.launch {
             settingsRepository.update { it.copy(serverSort = value.wire) }
-            profileRepository.applySort()
+            serverRepository.applySort()
         }
     }
     fun setHomeCardPosition(value: HomeCardPosition) = update { it.copy(homeCardPosition = value.wire) }

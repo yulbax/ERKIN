@@ -4,10 +4,10 @@ import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
-import io.github.yulbax.erkin.data.profile.ProxyChain
-import io.github.yulbax.erkin.data.profile.chainsInOrder
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.chainsInOrder
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import java.io.File
@@ -86,12 +86,12 @@ class AppDatabaseUpgradeTest {
 
         open().useDatabase { database ->
             val subscription = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
-            val profiles = database.profileDao().getAll()
-            assertEquals(listOf(null, subscription.id, subscription.id), profiles.map { it.groupId })
+            val servers = database.serverDao().getAll()
+            assertEquals(listOf(null, subscription.id, subscription.id), servers.map { it.groupId })
 
             database.serverGroupDao().deleteEmpty()
             assertEquals(subscription, database.serverGroupDao().get(subscription.id))
-            database.profileDao().deleteMany(profiles.filter { it.groupId != null })
+            database.serverDao().deleteMany(servers.filter { it.groupId != null })
             database.serverGroupDao().deleteEmpty()
             assertNull(database.serverGroupDao().get(subscription.id))
         }
@@ -111,7 +111,7 @@ class AppDatabaseUpgradeTest {
             val groups = database.serverGroupDao()
             val copy = groups.insert(ServerGroupEntity(url = SUBSCRIPTION_URL))
             assertEquals(listOf(1L, copy), groups.findAll(SUBSCRIPTION_URL).map { it.id })
-            assertEquals(listOf(1L), database.profileDao().getAll().map { it.groupId })
+            assertEquals(listOf(1L), database.serverDao().getAll().map { it.groupId })
         }
     }
 
@@ -133,11 +133,11 @@ class AppDatabaseUpgradeTest {
     private suspend fun assertSeededRows(database: AppDatabase) {
         assertEquals(ConnectionType.BYEDPI, database.appDao().getApp("com.example.app")?.connectionType)
         assertNull(database.appDao().getApp("com.example.app")?.path)
-        val profile: ProfileEntity = database.profileDao().observeSelected().first()!!
-        assertEquals(ProxyProtocol.VLESS.wire, profile.type)
-        assertEquals(ProxyProtocol.VLESS, profile.protocol)
-        assertEquals("Example", profile.name)
-        assertEquals(profile.id.toInt(), profile.position)
+        val server: ServerEntity = database.serverDao().observeSelected().first()!!
+        assertEquals(ProxyProtocol.VLESS.wire, server.type)
+        assertEquals(ProxyProtocol.VLESS, server.protocol)
+        assertEquals("Example", server.name)
+        assertEquals(server.id.toInt(), server.position)
     }
 
     @Test
@@ -147,16 +147,16 @@ class AppDatabaseUpgradeTest {
             val forgetful = groups.insert(ServerGroupEntity(name = "Forgetful"))
             val stale = groups.insert(ServerGroupEntity(name = "Stale", currentId = 999))
             val mismatched = groups.insert(ServerGroupEntity(name = "Mismatched"))
-            val profiles = database.profileDao()
-            profiles.insert(ProfileEntity(name = "a", link = "vless://a", groupId = forgetful, position = 1))
-            profiles.insert(ProfileEntity(name = "b", link = "vless://b", groupId = stale, position = 2))
-            val kept = profiles.insert(ProfileEntity(name = "c", link = "vless://c", groupId = mismatched, position = 3))
-            profiles.insert(ProfileEntity(name = "d", link = "vless://d", groupId = mismatched, position = 4, selected = true))
+            val servers = database.serverDao()
+            servers.insert(ServerEntity(name = "a", link = "vless://a", groupId = forgetful, position = 1))
+            servers.insert(ServerEntity(name = "b", link = "vless://b", groupId = stale, position = 2))
+            val kept = servers.insert(ServerEntity(name = "c", link = "vless://c", groupId = mismatched, position = 3))
+            servers.insert(ServerEntity(name = "d", link = "vless://d", groupId = mismatched, position = 4, selected = true))
             groups.updateCurrent(mismatched, kept)
         }
 
         open().useDatabase { database ->
-            val servers = database.profileDao().getAll().associateBy { it.name }
+            val servers = database.serverDao().getAll().associateBy { it.name }
             val remembered = database.serverGroupDao().getAll().associate { it.name to it.currentId }
 
             assertEquals(
@@ -198,12 +198,12 @@ class AppDatabaseUpgradeTest {
         }
 
         open().useDatabase { database ->
-            val profiles = database.profileDao()
-            assertEquals(listOf(3L, 2L), profiles.getAll().chainsInOrder().map { it.id })
-            val added = profiles.appendChain(ProfileEntity(name = "New", type = ProxyChain.TYPE))
-            profiles.reorderChains(listOf(added, 3L, 2L))
-            assertEquals(listOf(added, 3L, 2L), profiles.getAll().chainsInOrder().map { it.id })
-            assertEquals(listOf(1L, 3L, 4L, 2L, added), profiles.getAll().map { it.id })
+            val servers = database.serverDao()
+            assertEquals(listOf(3L, 2L), servers.getAll().chainsInOrder().map { it.id })
+            val added = servers.appendChain(ServerEntity(name = "New", type = ProxyChain.TYPE))
+            servers.reorderChains(listOf(added, 3L, 2L))
+            assertEquals(listOf(added, 3L, 2L), servers.getAll().chainsInOrder().map { it.id })
+            assertEquals(listOf(1L, 3L, 4L, 2L, added), servers.getAll().map { it.id })
         }
     }
 

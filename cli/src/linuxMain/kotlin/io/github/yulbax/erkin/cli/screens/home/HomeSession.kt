@@ -16,13 +16,13 @@ import io.github.yulbax.erkin.cli.screens.serversCount
 import io.github.yulbax.erkin.cli.text.Plural
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
-import io.github.yulbax.erkin.data.profile.GroupKind
-import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.proxy.ProxyProtocol
-import io.github.yulbax.erkin.data.profile.ServerKind
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.canJoinGroup
-import io.github.yulbax.erkin.data.profile.kind
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.canJoinGroup
+import io.github.yulbax.erkin.data.server.kind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,19 +47,19 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         scope.launch {
             servers.unreachable.collect { ids ->
                 val message = Tr.plural(Plural.unreachable_servers, ids.size, ids.size)
-                navigator.show(Snackbar(message, SnackAction(DELETE_UNREACHABLE, Tr(Text.delete)) { confirmDelete(state.profiles.filter { it.id in ids }) }))
+                navigator.show(Snackbar(message, SnackAction(DELETE_UNREACHABLE, Tr(Text.delete)) { confirmDelete(state.servers.filter { it.id in ids }) }))
             }
         }
     }
 
     fun rows(): List<HomeRow> {
-        marks.retain(state.profiles.mapTo(HashSet()) { it.id })
+        marks.retain(state.servers.mapTo(HashSet()) { it.id })
         return HomeRows.of(state, query, expanded)
     }
 
     fun activate(row: HomeRow) {
         when (row) {
-            is HomeRow.Server -> if (!row.profile.hidden) servers.select(row.profile)
+            is HomeRow.Server -> if (!row.server.hidden) servers.select(row.server)
             is HomeRow.Group -> servers.selectGroup(row.node.id)
             is HomeRow.Whole -> servers.selectWholeGroup(row.node.id)
         }
@@ -83,9 +83,9 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
 
     fun edit(row: HomeRow) {
         when (row) {
-            is HomeRow.Server -> dialog = when (row.profile.kind) {
-                is ServerKind.Link -> HomeDialog.Edit(row.profile)
-                is ServerKind.Chain -> HomeDialog.Chain(ChainEditor(row.profile, state.choices))
+            is HomeRow.Server -> dialog = when (row.server.kind) {
+                is ServerKind.Link -> HomeDialog.Edit(row.server)
+                is ServerKind.Chain -> HomeDialog.Chain(ChainEditor(row.server, state.choices))
             }
             is HomeRow.Group -> rename(row.node)
             is HomeRow.Whole -> Unit
@@ -95,7 +95,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
     fun delete(row: HomeRow) {
         val targets = marked() ?: when (row) {
             is HomeRow.Server -> return deleteOrHide(row)
-            is HomeRow.Group -> state.profiles.filter { it.groupId == row.node.id }
+            is HomeRow.Group -> state.servers.filter { it.groupId == row.node.id }
             is HomeRow.Whole -> return
         }
         confirmDelete(targets)
@@ -103,7 +103,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
 
     fun share(row: HomeRow) {
         val text = when (row) {
-            is HomeRow.Server -> row.profile.link.takeIf { row.profile.kind is ServerKind.Link }
+            is HomeRow.Server -> row.server.link.takeIf { row.server.kind is ServerKind.Link }
             is HomeRow.Group -> shareText(row.node.id)
             is HomeRow.Whole -> null
         }
@@ -122,7 +122,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
 
     private fun subscriptionOf(row: HomeRow): Long? {
         val groupId = when (row) {
-            is HomeRow.Server -> row.profile.groupId
+            is HomeRow.Server -> row.server.groupId
             is HomeRow.Group -> row.node.id
             is HomeRow.Whole -> row.node.id
         }
@@ -131,7 +131,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
 
     fun move(row: HomeRow) {
         val ids = marked()?.map { it.id } ?: row.ids
-        val picked = state.profiles.filter { it.id in ids }
+        val picked = state.servers.filter { it.id in ids }
         when {
             picked.isEmpty() -> Unit
             picked.all { it.canJoinGroup(it.groupId?.let(state.groups::get)) } -> askMove(ids)
@@ -143,13 +143,13 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
     }
 
     fun toggleHidden(row: HomeRow) {
-        val picked = (marked() ?: (row as? HomeRow.Server)?.let { listOf(it.profile) } ?: return)
+        val picked = (marked() ?: (row as? HomeRow.Server)?.let { listOf(it.server) } ?: return)
             .filter { it.hidden || state.groups[it.groupId]?.hidesServers == true }
         if (picked.isEmpty()) return
         val hide = picked.any { !it.hidden }
         val targets = picked.filter { it.hidden != hide }.map { it.id }
         val keepsOneVisible = picked.mapNotNullTo(HashSet()) { it.groupId }.all { group ->
-            state.profiles.any { it.groupId == group && !it.hidden && it.id !in targets }
+            state.servers.any { it.groupId == group && !it.hidden && it.id !in targets }
         }
         if (hide && !keepsOneVisible) return
         servers.setHidden(targets, hide)
@@ -161,35 +161,35 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         when {
             marked != null -> servers.removeFromGroup(marked.filter { state.groups[it.groupId]?.kind == GroupKind.Local }.map { it.id })
             row is HomeRow.Group && row.node.kind == GroupKind.Local -> servers.dissolveGroup(row.node.id)
-            row is HomeRow.Server && state.groups[row.profile.groupId]?.kind == GroupKind.Local -> servers.removeFromGroup(listOf(row.profile.id))
+            row is HomeRow.Server && state.groups[row.server.groupId]?.kind == GroupKind.Local -> servers.removeFromGroup(listOf(row.server.id))
             else -> return
         }
         marks.clear()
     }
 
     fun login(row: HomeRow) {
-        val profile = (row as? HomeRow.Server)?.profile?.takeIf { it.protocol == ProxyProtocol.OPENVPN } ?: return
-        servers.editLogin(profile)
+        val server = (row as? HomeRow.Server)?.server?.takeIf { it.protocol == ProxyProtocol.OPENVPN } ?: return
+        servers.editLogin(server)
     }
 
-    fun confirmDelete(profiles: List<ProfileEntity>) {
-        if (profiles.isEmpty()) return
-        val last = profiles.size >= state.profiles.size && models.connection.uiState.value.hasVpnApps
-        val single = profiles.singleOrNull()
+    fun confirmDelete(targets: List<ServerEntity>) {
+        if (targets.isEmpty()) return
+        val last = targets.size >= state.servers.size && models.connection.uiState.value.hasVpnApps
+        val single = targets.singleOrNull()
         val question = when {
             single != null -> Tr(if (last) Text.delete_last_server_message else Text.delete_server_message, serverName(single.name))
-            else -> Tr(if (last) Text.delete_all_servers_message else Text.delete_servers_message, profiles.size)
+            else -> Tr(if (last) Text.delete_all_servers_message else Text.delete_servers_message, targets.size)
         }
         navigator.ask(Ask.Confirm(question) {
-            servers.delete(profiles)
-            marks.forget(profiles.map { it.id })
+            servers.delete(targets)
+            marks.forget(targets.map { it.id })
         })
     }
 
     private fun deleteOrHide(row: HomeRow.Server) {
-        val group = state.groups[row.profile.groupId]
-        val siblings = state.profiles.count { it.groupId != null && it.groupId == row.profile.groupId }
-        if (row.profile.hidden || (group?.hidesServers == true && siblings > 1)) toggleHidden(row) else confirmDelete(listOf(row.profile))
+        val group = state.groups[row.server.groupId]
+        val siblings = state.servers.count { it.groupId != null && it.groupId == row.server.groupId }
+        if (row.server.hidden || (group?.hidesServers == true && siblings > 1)) toggleHidden(row) else confirmDelete(listOf(row.server))
     }
 
     private fun rename(group: ServerNode.Group) {
@@ -204,11 +204,11 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         navigator.ask(Ask.Choice(Tr(Text.move_to_group), options.map { option -> ChoiceOption(option.label, option.note) { option.onPick(); marks.clear() } }))
     }
 
-    private fun marked(): List<ProfileEntity>? = marks.ids.takeIf { it.isNotEmpty() }?.let { ids -> state.profiles.filter { it.id in ids } }
+    private fun marked(): List<ServerEntity>? = marks.ids.takeIf { it.isNotEmpty() }?.let { ids -> state.servers.filter { it.id in ids } }
 
     private fun shareText(groupId: Long): String? = when (val kind = state.groups[groupId]?.kind) {
         is GroupKind.Subscription -> kind.url
-        GroupKind.Local -> state.profiles.filter { it.groupId == groupId }.joinToString("\n") { it.link }
+        GroupKind.Local -> state.servers.filter { it.groupId == groupId }.joinToString("\n") { it.link }
         null -> null
     }
 

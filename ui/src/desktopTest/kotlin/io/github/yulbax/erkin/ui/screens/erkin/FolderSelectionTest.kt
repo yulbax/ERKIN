@@ -2,11 +2,11 @@ package io.github.yulbax.erkin.ui.screens.erkin
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.state.ToggleableState
-import io.github.yulbax.erkin.data.profile.ProfileEntity
-import io.github.yulbax.erkin.data.profile.ServerFolder
-import io.github.yulbax.erkin.data.profile.ServerGroupEntity
-import io.github.yulbax.erkin.data.profile.ServerNode
-import io.github.yulbax.erkin.data.profile.ServerTree
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerFolder
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.data.server.ServerTree
 import io.github.yulbax.erkin.ui.components.Selection
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -91,11 +91,11 @@ class FolderSelectionTest {
         val group = tree.root.filterIsInstance<ServerNode.Group>().single()
         selection().toggle(riga.id)
 
-        assertEquals(ToggleableState.Indeterminate, selection().stateOf(group.profileIds))
-        selection().toggleAll(group.profileIds)
-        assertEquals(ToggleableState.On, selection().stateOf(group.profileIds))
-        selection().toggleAll(group.profileIds)
-        assertEquals(ToggleableState.Off, selection().stateOf(group.profileIds))
+        assertEquals(ToggleableState.Indeterminate, selection().stateOf(group.serverIds))
+        selection().toggleAll(group.serverIds)
+        assertEquals(ToggleableState.On, selection().stateOf(group.serverIds))
+        selection().toggleAll(group.serverIds)
+        assertEquals(ToggleableState.Off, selection().stateOf(group.serverIds))
     }
 
     @Test
@@ -142,10 +142,10 @@ class FolderSelectionTest {
     }
 
 
-    private fun selection() = Selection(saved, tree.profiles.map { it.id })
+    private fun selection() = Selection(saved, tree.servers.map { it.id })
 
     private fun server(id: Long, name: String, groupId: Long? = null, hidden: Boolean = false) =
-        ProfileEntity(id = id, name = name, type = "vless", link = "vless://$id", outboundJson = "{}", groupId = groupId, hidden = hidden)
+        ServerEntity(id = id, name = name, type = "vless", link = "vless://$id", outboundJson = "{}", groupId = groupId, hidden = hidden)
 
     private companion object {
         const val SUBSCRIPTION = 10L

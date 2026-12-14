@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.cli
 
-import io.github.yulbax.erkin.data.profile.DeviceIdentityFiles
-import io.github.yulbax.erkin.data.profile.DeviceIdentitySource
+import io.github.yulbax.erkin.data.server.DeviceIdentityFiles
+import io.github.yulbax.erkin.data.server.DeviceIdentitySource
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped

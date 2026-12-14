@@ -13,7 +13,7 @@ import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.data.AppConfigBackup
 import io.github.yulbax.erkin.data.BackupSection
-import io.github.yulbax.erkin.data.profile.Hwid
+import io.github.yulbax.erkin.data.server.Hwid
 import io.github.yulbax.erkin.ui.viewmodel.SettingsUiState
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import kotlinx.io.IOException
@@ -77,7 +77,7 @@ internal class SettingsSession(private val models: TuiModels, private val naviga
         backupChoice = BackupChoice(Text.backup_import_title, Text.ok, BackupSection.offeredBy(backup)) { selection ->
             viewModel.applyImport(backup, selection) { result ->
                 val message = result.error?.let { Tr(Text.import_failed, it) }
-                    ?: Tr(Text.import_done, result.applied, result.deferred, result.profilesAdded, result.rulesAdded)
+                    ?: Tr(Text.import_done, result.applied, result.deferred, result.serversAdded, result.rulesAdded)
                 navigator.show(Snackbar(message))
             }
         }

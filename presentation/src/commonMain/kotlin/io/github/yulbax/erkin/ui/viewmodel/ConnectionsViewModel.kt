@@ -7,7 +7,7 @@ import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
-import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.vpn.ProbeResults
@@ -50,7 +50,7 @@ data class ConnectionApp(
 
     fun route(choices: ServerChoices): ConnectionRoute? = channel?.let { own ->
         val bound = choices.current(own, serverId) as? CurrentServer.Bound
-        ConnectionRoute(own, bound?.let { ProxyRef.Profile(it.serverId) })
+        ConnectionRoute(own, bound?.let { ProxyRef.Server(it.serverId) })
     }
 
     companion object {
@@ -74,7 +74,7 @@ class ConnectionsViewModel(
     appDao: AppDao,
     installedApps: InstalledAppsSource,
     settings: SettingsRepository,
-    profileRepository: ProfileRepository,
+    serverRepository: ServerRepository,
     vpnStateRepository: VpnStateRepository,
     private val rules: RoutingRuleRepository,
     probeResults: ProbeResults,
@@ -94,7 +94,7 @@ class ConnectionsViewModel(
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
-    val ruleIndex: StateFlow<RuleIndex> = combine(rules.rules, profileRepository.groups) { own, groups ->
+    val ruleIndex: StateFlow<RuleIndex> = combine(rules.rules, serverRepository.groups) { own, groups ->
         RuleIndex(own.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), RuleIndex.EMPTY)
 
