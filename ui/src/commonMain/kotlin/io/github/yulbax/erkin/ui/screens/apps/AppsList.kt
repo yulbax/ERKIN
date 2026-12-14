@@ -100,7 +100,7 @@ internal fun AppsList(
 private const val PROGRAMS_HEADER = "path_programs_header"
 
 @Composable
-private fun ProgramsHeader() {
+internal fun ProgramsHeader() {
     Text(
         text = stringResource(Res.string.apps_other_programs),
         style = MaterialTheme.typography.labelLarge,

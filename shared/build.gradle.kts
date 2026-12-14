@@ -42,6 +42,7 @@ kotlin {
             implementation(libs.cidre)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.snakeyaml.engine.kmp)
+            implementation(libs.sublime.fuzzy)
             implementation(libs.kotlincrypto.hash.sha2)
             implementation(libs.kotlincrypto.random)
             api(libs.ktor.client.core)

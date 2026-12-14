@@ -213,6 +213,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
             ruleSets = states,
             choices = choices,
             apps = apps,
+            appSearch = viewModel.appSearch,
             onDismiss = {
                 draft = null
                 draftCompanions = emptyList()

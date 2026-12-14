@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,5 +31,8 @@ private fun ruleAppChoices(installed: InstalledAppsSource, appDao: AppDao): Flow
         apps.map { RuleAppChoice(it.packageName, it.name, it.path, it.isRegular, it.packageName in bypassed) }
             .sortedBy { it.name.lowercase() }
     }
+
+fun programChoices(found: List<InstalledApp>): List<RuleAppChoice> =
+    found.map { RuleAppChoice(it.packageName, it.name, it.path, regular = true) }
 
 private val STOP_TIMEOUT = 5_000.milliseconds

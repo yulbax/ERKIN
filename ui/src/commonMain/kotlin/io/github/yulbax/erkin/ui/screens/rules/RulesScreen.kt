@@ -205,6 +205,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
             ruleSets = listStates,
             choices = choices,
             apps = apps,
+            appSearch = viewModel.appSearch,
             onOpenRuleSets = {
                 adding = false
                 editing = null

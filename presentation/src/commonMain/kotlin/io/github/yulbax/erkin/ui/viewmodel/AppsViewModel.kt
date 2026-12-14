@@ -1,8 +1,5 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,16 +14,12 @@ import io.github.yulbax.erkin.ui.platform.supportsSystemAppsFilter
 import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.WhileSubscribed
@@ -72,9 +65,6 @@ class AppsViewModel(
     val apps: StateFlow<List<AppInfo>> = appInfosOf(installedAppsRepository, appDao, settingsRepository)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
-    var query by mutableStateOf("")
-        private set
-
     private val _scope = MutableStateFlow(AppScope.ALL)
     val scope: StateFlow<AppScope> = _scope
 
@@ -84,30 +74,25 @@ class AppsViewModel(
     private val _mode = MutableStateFlow<AppsMode>(AppsMode.Browsing)
     val mode: StateFlow<AppsMode> = _mode
 
+    val appSearch = AppSearch(installedAppsRepository, apps.map { listed -> listed.map { it.packageName } }, viewModelScope)
+
     val visibleApps: StateFlow<List<AppInfo>> = combine(
         apps,
-        snapshotFlow { query },
+        snapshotFlow { appSearch.query },
         scope,
         filter,
         ::filterApps
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
-    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val pathPrograms: StateFlow<List<AppInfo>> = combine(
-        snapshotFlow { query }.debounce(PROGRAM_SEARCH_DELAY).mapLatest { installedAppsRepository.programsMatching(it) },
-        apps,
+        appSearch.programs,
         appDao.getAllApps(),
         settingsRepository.settings
-    ) { matches, listed, saved, current ->
-        val shown = listed.mapTo(HashSet()) { it.packageName }
-        appInfos(matches.filterNot { it.packageName in shown }, saved, current.newAppsConnectionType(platformNewAppsConnectionType))
+    ) { programs, saved, current ->
+        appInfos(programs, saved, current.newAppsConnectionType(platformNewAppsConnectionType))
     }.combine(scope) { programs, within -> programs.filter { it in within } }
         .combine(filter) { programs, chosen -> programs.filter { chosen?.matches(it) ?: true } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
-
-    fun updateQuery(value: String) {
-        query = value
-    }
 
     fun selectFilter(filter: AppFilter?) {
         _filter.value = filter
@@ -182,8 +167,6 @@ class AppsViewModel(
         installedAppsRepository.refresh()
     }
 }
-
-private val PROGRAM_SEARCH_DELAY = 250.milliseconds
 
 internal fun appInfosOf(
     installed: InstalledAppsSource,

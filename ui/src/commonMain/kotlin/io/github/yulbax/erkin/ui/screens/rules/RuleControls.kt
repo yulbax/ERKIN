@@ -56,6 +56,7 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.screens.apps.ServerChoiceText
 import io.github.yulbax.erkin.ui.screens.apps.menuServer
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
+import io.github.yulbax.erkin.ui.viewmodel.AppSearch
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -149,6 +150,7 @@ internal fun RuleDialog(
     ruleSets: Map<String, RuleListState>,
     choices: ServerChoices,
     apps: List<RuleAppChoice>,
+    appSearch: AppSearch,
     onDismiss: () -> Unit,
     onSave: (RuleMatch, String, RuleTarget, Long?, String?) -> Unit,
     onDelete: (() -> Unit)?,
@@ -266,7 +268,10 @@ internal fun RuleDialog(
         SectionLabel(stringResource(Res.string.rule_app))
         val chosen = app?.let { id -> apps.firstOrNull { it.packageName == id } }
         Surface(
-            onClick = { pickingApp = true },
+            onClick = {
+                appSearch.search("")
+                pickingApp = true
+            },
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             modifier = Modifier.fillMaxWidth()
@@ -292,7 +297,7 @@ internal fun RuleDialog(
     }
 
     if (pickingApp) {
-        RuleAppPickerSheet(apps = apps, current = app, onPick = { app = it }, onDismiss = { pickingApp = false })
+        RuleAppPickerSheet(apps = apps, appSearch = appSearch, current = app, onPick = { app = it }, onDismiss = { pickingApp = false })
     }
 
     if (pickingServer) {

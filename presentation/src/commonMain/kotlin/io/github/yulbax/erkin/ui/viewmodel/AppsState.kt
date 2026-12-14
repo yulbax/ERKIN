@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.fuzzyScore
 
 sealed interface AppsMode {
     data object Browsing : AppsMode
@@ -47,8 +48,18 @@ fun ServerChoices.boundServers(apps: List<AppInfo>): List<Pair<Long, Int>> =
         .toList()
         .sortedWith(compareByDescending<Pair<Long, Int>> { it.second }.thenBy { it.first })
 
-fun matchesAppQuery(name: String, packageName: String, query: String): Boolean =
-    query.isBlank() || name.contains(query, ignoreCase = true) || packageName.contains(query, ignoreCase = true)
+fun <T> List<T>.matchingAppQuery(query: String, name: (T) -> String, id: (T) -> String): List<T> {
+    val text = query.trim()
+    if (text.isEmpty()) return this
+    return mapNotNull { item -> appQueryScore(text, name(item), id(item))?.let { item to it } }
+        .sortedByDescending { it.second }
+        .map { it.first }
+}
+
+private fun appQueryScore(query: String, name: String, id: String): Int? =
+    fuzzyScore(query, name) ?: ID_ONLY_SCORE.takeIf { id.contains(query, ignoreCase = true) }
+
+private const val ID_ONLY_SCORE = Int.MIN_VALUE
 
 internal fun filterApps(apps: List<AppInfo>, query: String, scope: AppScope, filter: AppFilter?): List<AppInfo> =
-    apps.filter { app -> app in scope && (filter?.matches(app) ?: true) && matchesAppQuery(app.name, app.packageName, query) }
+    apps.filter { app -> app in scope && (filter?.matches(app) ?: true) }.matchingAppQuery(query, AppInfo::name, AppInfo::packageName)

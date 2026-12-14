@@ -47,6 +47,13 @@ class AppsStateTest {
     }
 
     @Test
+    fun lettersOfAnAppNameMayBeSkippedAndTheBestMatchComesFirst() {
+        val gram = discord.copy(packageName = "org.gram", name = "Gram")
+
+        assertEquals(listOf(gram, telegram), filterApps(listOf(telegram, discord, gram), query = "grm", scope = AppScope.ALL, filter = null))
+    }
+
+    @Test
     fun systemAppsLiveInTheirOwnScopeWhereChannelFiltersStillApply() {
         val settings = AppInfo("com.android.settings.intelligence", "Settings Services", isSystemApp = true, isLaunchable = false, connectionType = ConnectionType.DIRECT, listedUnderSystem = true)
         val phone = settings.copy(packageName = "com.android.phone", name = "Phone Services", connectionType = ConnectionType.VPN)

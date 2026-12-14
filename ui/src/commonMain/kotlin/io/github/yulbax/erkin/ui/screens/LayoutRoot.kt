@@ -176,8 +176,8 @@ fun MainScreen(
                         title = {
                             if (onAppsScreen) {
                                 AppSearchBar(
-                                    query = appsViewModel.query,
-                                    onQueryChange = appsViewModel::updateQuery,
+                                    query = appsViewModel.appSearch.query,
+                                    onQueryChange = appsViewModel.appSearch::search,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp),

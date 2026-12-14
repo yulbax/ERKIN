@@ -169,7 +169,7 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when {
-                            visible.isEmpty() && programs.isEmpty() && viewModel.query.isNotBlank() -> NoResultsContent(query = viewModel.query)
+                            visible.isEmpty() && programs.isEmpty() && viewModel.appSearch.query.isNotBlank() -> NoResultsContent(query = viewModel.appSearch.query)
                             visible.isEmpty() && programs.isEmpty() -> EmptyContent()
                             else -> AppsList(
                                 apps = visible,

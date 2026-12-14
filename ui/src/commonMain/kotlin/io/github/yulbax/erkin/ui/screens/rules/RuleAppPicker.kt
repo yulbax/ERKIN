@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -15,7 +14,11 @@ import io.github.yulbax.erkin.ui.components.AllAppsIcon
 import io.github.yulbax.erkin.ui.components.AppIcon
 import io.github.yulbax.erkin.ui.components.PickerSheet
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
-import io.github.yulbax.erkin.ui.viewmodel.matchesAppQuery
+import io.github.yulbax.erkin.ui.viewmodel.AppSearch
+import io.github.yulbax.erkin.ui.viewmodel.programChoices
+import io.github.yulbax.erkin.ui.screens.apps.ProgramsHeader
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yulbax.erkin.ui.viewmodel.matchingAppQuery
 import io.github.yulbax.erkin.ui.res.*
 import org.jetbrains.compose.resources.stringResource
 import io.github.yulbax.erkin.ui.screens.erkin.CollapsibleHeader
@@ -27,14 +30,17 @@ import androidx.compose.foundation.lazy.LazyListScope
 @Composable
 internal fun RuleAppPickerSheet(
     apps: List<RuleAppChoice>,
+    appSearch: AppSearch,
     current: String?,
     onPick: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
+    val query = appSearch.query
+    val found by appSearch.programs.collectAsStateWithLifecycle()
+    val programs = programChoices(found)
     var systemOpened by rememberSaveable { mutableStateOf(apps.any { !it.regular && it.packageName == current }) }
     val (regular, system) = apps
-        .filter { matchesAppQuery(it.name, it.packageName, query) }
+        .matchingAppQuery(query, RuleAppChoice::name, RuleAppChoice::packageName)
         .partition { it.regular }
 
     PickerSheet(
@@ -42,7 +48,7 @@ internal fun RuleAppPickerSheet(
         subtitle = null,
         searchPlaceholder = stringResource(Res.string.rule_app_search),
         query = query,
-        onQueryChange = { query = it },
+        onQueryChange = appSearch::search,
         onDismiss = onDismiss
     ) { close ->
         if (query.isBlank()) {
@@ -68,16 +74,26 @@ internal fun RuleAppPickerSheet(
             }
             if (systemShown) appRows(system, current, close, onPick)
         }
+        if (query.isNotBlank() && programs.isNotEmpty()) {
+            item(key = PROGRAMS_HEADER_KEY) { ProgramsHeader() }
+            appRows(programs, current, close, onPick) { it.path }
+        }
     }
 }
 
-private fun LazyListScope.appRows(apps: List<RuleAppChoice>, current: String?, close: (then: () -> Unit) -> Unit, onPick: (String?) -> Unit) {
+private fun LazyListScope.appRows(
+    apps: List<RuleAppChoice>,
+    current: String?,
+    close: (then: () -> Unit) -> Unit,
+    onPick: (String?) -> Unit,
+    subtitle: @Composable (RuleAppChoice) -> String? = { app -> stringResource(Res.string.rule_app_bypass_hint).takeIf { app.bypassed } }
+) {
     items(apps, key = { it.packageName }) { app ->
         ChoiceRow(
             title = app.name,
             checked = current == app.packageName,
             onClick = { close { onPick(app.packageName) } },
-            subtitle = stringResource(Res.string.rule_app_bypass_hint).takeIf { app.bypassed },
+            subtitle = subtitle(app),
             padding = APP_ROW_PADDING,
             leading = { AppIcon(app.packageName, app.path, app.name, 40.dp, Modifier.padding(end = 12.dp)) }
         )
@@ -87,3 +103,4 @@ private fun LazyListScope.appRows(apps: List<RuleAppChoice>, current: String?, c
 private const val ALL_APPS_KEY = "all"
 private val APP_ROW_PADDING = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 private const val SYSTEM_HEADER_KEY = "system"
+private const val PROGRAMS_HEADER_KEY = "programs"
