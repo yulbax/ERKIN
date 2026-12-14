@@ -277,6 +277,11 @@
     <string name="logs_clear">Temizle</string>
     <string name="logs_clear_title">Günlük temizlensin mi?</string>
     <string name="logs_clear_message">Uygulama ve çekirdek günlük kayıtları silinecek.</string>
+    <string name="logs_search">Günlükte ara</string>
+    <string name="logs_level_cd">Seviyeye göre filtrele</string>
+    <string name="logs_level_all">Tüm kayıtlar</string>
+    <string name="logs_level_warning">Uyarılar ve hatalar</string>
+    <string name="logs_level_error">Yalnızca hatalar</string>
     <string name="update_available_title">ERKIN %1$s kullanılabilir</string>
     <string name="update_available_text">Yüklü sürüm: %1$s.</string>
     <string name="update_download">Güncelle</string>

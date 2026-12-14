@@ -43,6 +43,22 @@ import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.util.DiagnosticsSource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import io.github.yulbax.erkin.ui.components.AppDropdownMenu
+import io.github.yulbax.erkin.ui.components.AppSearchBar
+import io.github.yulbax.erkin.ui.theme.LocalDarkTheme
+import io.github.yulbax.erkin.ui.viewmodel.LogColors
+import io.github.yulbax.erkin.ui.viewmodel.LogLine
+import io.github.yulbax.erkin.ui.viewmodel.LogView
+import io.github.yulbax.erkin.util.LogLevel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -55,6 +71,10 @@ fun Logs() {
     val shareLabel = stringResource(Res.string.export_logs)
 
     val entries by diagnostics.feed.entries.collectAsStateWithLifecycle()
+    val view = remember { LogView() }
+    val visible = remember(entries, view.query, view.minLevel) { view.visible(entries) }
+    val colors = if (LocalDarkTheme.current) LogColors.Dark else LogColors.Light
+    var opened by remember { mutableStateOf(emptySet<Long>()) }
     var confirmClear by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
@@ -62,8 +82,8 @@ fun Logs() {
         snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
             .collect { (scrolling, canScrollForward) -> if (scrolling) following = !canScrollForward }
     }
-    LaunchedEffect(entries.size) {
-        if (following && entries.isNotEmpty()) listState.scrollToItem(entries.lastIndex)
+    LaunchedEffect(visible.lastOrNull()?.sequence) {
+        if (following && visible.isNotEmpty()) listState.scrollToItem(visible.lastIndex)
     }
 
     Column(
@@ -72,6 +92,15 @@ fun Logs() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        AppSearchBar(
+            query = view.query,
+            onQueryChange = view::search,
+            placeholder = stringResource(Res.string.logs_search),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            trailing = { LevelFilter(view.minLevel, view::showFrom) }
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -110,7 +139,7 @@ fun Logs() {
                 .weight(1f)
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (entries.isEmpty()) {
+                if (visible.isEmpty()) {
                     EmptyState(stringResource(Res.string.logs_empty), Modifier.align(Alignment.Center))
                 }
                 SelectionContainer {
@@ -119,13 +148,10 @@ fun Logs() {
                         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 24.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(entries) { entry ->
-                            Text(
-                                text = entry,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        items(visible, key = { it.sequence }) { line ->
+                            LogRow(line, colors, open = line.sequence in opened) {
+                                opened = if (line.sequence in opened) opened - line.sequence else opened + line.sequence
+                            }
                         }
                     }
                 }
@@ -146,3 +172,62 @@ fun Logs() {
         )
     }
 }
+
+@Composable
+private fun LogRow(line: LogLine, colors: LogColors, open: Boolean, onToggle: () -> Unit) {
+    val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (line.multiline) Modifier.clickable(onClick = onToggle) else Modifier)
+    ) {
+        Text(line.level.symbol, style = style, fontWeight = FontWeight.Bold, color = rgb(colors.level(line.level)))
+        Text(line.time, style = style, color = rgb(colors.time))
+        Text(
+            text = if (open) line.full else line.summary,
+            style = style,
+            color = rgb(colors.message(line.level)),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun LevelFilter(level: LogLevel, onSelect: (LogLevel) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) {
+            Icon(
+                Icons.Filled.FilterList,
+                contentDescription = stringResource(Res.string.logs_level_cd),
+                tint = if (level == LogLevel.INFO) LocalContentColor.current else MaterialTheme.colorScheme.primary
+            )
+        }
+        AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            LogLevel.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.filterLabel()) },
+                    trailingIcon = { if (option == level) Icon(Icons.Filled.Check, contentDescription = null) },
+                    onClick = {
+                        menu = false
+                        onSelect(option)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LogLevel.filterLabel(): String = stringResource(
+    when (this) {
+        LogLevel.INFO -> Res.string.logs_level_all
+        LogLevel.WARN -> Res.string.logs_level_warning
+        LogLevel.ERROR -> Res.string.logs_level_error
+    }
+)
+
+private fun rgb(value: Int): Color = Color(OPAQUE or value.toLong())
+
+private const val OPAQUE = 0xFF000000

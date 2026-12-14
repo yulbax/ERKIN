@@ -277,6 +277,11 @@
     <string name="logs_clear">Tozalash</string>
     <string name="logs_clear_title">Jurnal tozalansinmi?</string>
     <string name="logs_clear_message">Ilova va yadro jurnalidagi yozuvlar oʻchiriladi.</string>
+    <string name="logs_search">Jurnaldan qidirish</string>
+    <string name="logs_level_cd">Daraja boʻyicha saralash</string>
+    <string name="logs_level_all">Barcha yozuvlar</string>
+    <string name="logs_level_warning">Ogohlantirish va xatolar</string>
+    <string name="logs_level_error">Faqat xatolar</string>
     <string name="update_available_title">ERKIN %1$s mavjud</string>
     <string name="update_available_text">Oʻrnatilgan versiya: %1$s.</string>
     <string name="update_download">Yangilash</string>

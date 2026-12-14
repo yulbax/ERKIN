@@ -287,6 +287,11 @@
     <string name="logs_clear">Clear</string>
     <string name="logs_clear_title">Clear the log?</string>
     <string name="logs_clear_message">App and core log entries will be deleted.</string>
+    <string name="logs_search">Search the log</string>
+    <string name="logs_level_cd">Filter by level</string>
+    <string name="logs_level_all">All entries</string>
+    <string name="logs_level_warning">Warnings and errors</string>
+    <string name="logs_level_error">Errors only</string>
     <string name="update_available_title">ERKIN %1$s is available</string>
     <string name="update_available_text">Installed version: %1$s.</string>
     <string name="update_download">Update</string>

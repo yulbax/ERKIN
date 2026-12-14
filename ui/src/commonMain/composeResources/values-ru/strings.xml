@@ -283,6 +283,11 @@
     <string name="logs_clear">Очистить</string>
     <string name="logs_clear_title">Очистить журнал?</string>
     <string name="logs_clear_message">Записи приложения и ядра будут удалены.</string>
+    <string name="logs_search">Поиск по логам</string>
+    <string name="logs_level_cd">Фильтр по уровню</string>
+    <string name="logs_level_all">Все записи</string>
+    <string name="logs_level_warning">Предупреждения и ошибки</string>
+    <string name="logs_level_error">Только ошибки</string>
     <string name="update_available_title">Доступна версия ERKIN %1$s</string>
     <string name="update_available_text">Установлена версия %1$s.</string>
     <string name="update_download">Обновить</string>
