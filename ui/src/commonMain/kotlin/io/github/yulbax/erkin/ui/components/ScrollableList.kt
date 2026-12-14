@@ -32,17 +32,18 @@ fun ScrollableLazyColumn(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     sections: List<ScrollbarSection> = emptyList(),
     scrollbarInset: Dp = ScrollbarDefaults.Inset,
+    scrollbar: Boolean = true,
     content: LazyListScope.() -> Unit
 ) {
     Box(modifier, propagateMinConstraints = true) {
         LazyColumn(
             state = state,
-            contentPadding = contentPadding.plusScrollbarGutter(),
+            contentPadding = if (scrollbar) contentPadding.plusScrollbarGutter() else contentPadding,
             verticalArrangement = verticalArrangement,
             horizontalAlignment = horizontalAlignment,
             content = content
         )
-        Box(Modifier.matchParentSize()) {
+        if (scrollbar) Box(Modifier.matchParentSize()) {
             VerticalScrollbar(state, Modifier.align(Alignment.CenterEnd).padding(vertical = scrollbarInset), sections)
         }
     }

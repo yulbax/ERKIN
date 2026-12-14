@@ -75,6 +75,8 @@ expect val scrollbarAlwaysVisible: Boolean
 
 expect val scrollbarEdgeInset: Dp
 
+expect val serverListScrollbar: Boolean
+
 expect val drawerSwipeToOpen: Boolean
 
 expect val supportsAppIcons: Boolean

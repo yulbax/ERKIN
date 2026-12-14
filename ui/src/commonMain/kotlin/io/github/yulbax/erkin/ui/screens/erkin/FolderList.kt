@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import io.github.yulbax.erkin.ui.components.ScrollbarDefaults
+import io.github.yulbax.erkin.ui.platform.serverListScrollbar
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -174,7 +175,8 @@ internal fun FolderList(
                 bottom = if (keepBarRoom || selection.active) BAR_ROOM else LIST_END
             ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            scrollbarInset = scrollbarInset
+            scrollbarInset = scrollbarInset,
+            scrollbar = serverListScrollbar
         ) {
             lead?.let { content -> item(key = LEAD_KEY) { content() } }
             items(order, key = { it.key }) { node ->

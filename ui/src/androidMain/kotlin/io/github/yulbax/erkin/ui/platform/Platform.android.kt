@@ -218,6 +218,8 @@ actual val revealInFolder: ((path: String) -> Unit)? = null
 
 actual val scrollbarAlwaysVisible: Boolean = false
 
+actual val serverListScrollbar: Boolean = false
+
 actual val drawerSwipeToOpen: Boolean = true
 
 actual val supportsAppIcons: Boolean = true

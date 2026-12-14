@@ -42,20 +42,21 @@ fun AppDialog(
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = AlertDialogDefaults.TonalElevation
         ) {
-            Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = if (title == null) 24.dp else 20.dp, bottom = 12.dp)) {
+            Column(modifier = Modifier.padding(start = 24.dp, top = if (title == null) 24.dp else 20.dp, bottom = 12.dp)) {
                 if (title != null) Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier.padding(end = 24.dp, bottom = 16.dp)
                 )
                 ScrollableColumn(
                     modifier = Modifier.weight(1f, fill = false),
+                    contentModifier = Modifier.padding(end = 24.dp),
                     content = content
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 8.dp, end = 24.dp),
                     horizontalArrangement = Arrangement.End,
                     content = buttons
                 )

@@ -245,6 +245,8 @@ actual val revealInFolder: ((path: String) -> Unit)? get() = DesktopShell.reveal
 
 actual val scrollbarAlwaysVisible: Boolean = true
 
+actual val serverListScrollbar: Boolean = true
+
 actual val drawerSwipeToOpen: Boolean = false
 
 actual val supportsAppIcons: Boolean = true
