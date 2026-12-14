@@ -1,20 +1,13 @@
 package io.github.yulbax.erkin.desktop
 
-import io.github.yulbax.erkin.service.HostProcess
+import io.github.yulbax.erkin.data.HostPrograms
+import io.github.yulbax.erkin.data.InstalledApp
+import io.github.yulbax.erkin.ui.platform.DesktopAppIcons
 import java.io.File
 
-data class RunningProcess(
-    val executable: File,
-    val isProgram: Boolean,
-    val owner: String? = null,
-    val flatpak: String? = null
-)
-
-class OwnApp(private val executable: String?, private val flatpak: String?) {
-    fun isOwn(id: String): Boolean = id == flatpak || File(id).name == executable
-}
-
 data class CatalogProgram(val name: String, val id: String, val path: String?, val icon: File? = null) {
+    fun asInstalledApp() = InstalledApp(id, name, isSystemApp = false, isLaunchable = true, path = path)
+
     companion object {
         fun executable(name: String, executable: File, icon: File? = null, id: String = executable.path) =
             CatalogProgram(name, id, executable.path, icon)
@@ -23,14 +16,11 @@ data class CatalogProgram(val name: String, val id: String, val path: String?, v
     }
 }
 
-interface DesktopPrograms {
-    fun catalog(): List<CatalogProgram>
+interface DesktopPrograms : HostPrograms {
+    fun programs(): List<CatalogProgram>
 
-    fun running(hostProcesses: () -> List<HostProcess>): List<RunningProcess>
-
-    fun stableId(path: String): String
-
-    fun isStableId(id: String): Boolean
-
-    fun matching(query: String): List<String>
+    override fun catalog(): List<InstalledApp> = programs().map { program ->
+        program.icon?.let { DesktopAppIcons.remember(program.path ?: program.id, it) }
+        program.asInstalledApp()
+    }
 }

@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.ProcessInstalledApps
+import io.github.yulbax.erkin.data.RunningProcess
 import io.github.yulbax.erkin.service.HostProcess
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.mihomo.DesktopOs
@@ -54,7 +56,7 @@ object WindowsServiceHost : ServiceHost {
 }
 
 object WindowsPrograms : DesktopPrograms {
-    override fun catalog(): List<CatalogProgram> = WindowsStartApps.list()
+    override fun programs(): List<CatalogProgram> = WindowsStartApps.list()
 
     override fun running(hostProcesses: () -> List<HostProcess>): List<RunningProcess> {
         val windowed = WindowsWindows.withWindows()
@@ -64,7 +66,7 @@ object WindowsPrograms : DesktopPrograms {
                 val executable = ProcessInstalledApps.executableOf(command)
                 RunningProcess(
                     executable = executable,
-                    isProgram = process.pid() in windowed && systemRoot?.let { executable.path.startsWith(it, ignoreCase = true) } != true
+                    isProgram = process.pid() in windowed && systemRoot?.let { executable.startsWith(it, ignoreCase = true) } != true
                 )
             }
         }

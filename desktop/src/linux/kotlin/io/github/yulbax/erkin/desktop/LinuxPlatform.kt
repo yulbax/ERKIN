@@ -1,6 +1,10 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.DesktopLaunchers
+import io.github.yulbax.erkin.data.ProgramIds
+import io.github.yulbax.erkin.data.ProgramSearch
+import io.github.yulbax.erkin.data.RunningProcess
 import io.github.yulbax.erkin.service.HostProcess
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.mihomo.DesktopOs
@@ -38,16 +42,14 @@ object LinuxServiceHost : ServiceHost {
     override fun startInstalled(log: AppLog): Boolean = false
 }
 
-object LinuxPrograms : DesktopPrograms {
-    override fun catalog(): List<CatalogProgram> = LinuxApplications.list()
+object LinuxPrograms : DesktopPrograms, ProgramIds by ProgramIds.Paths {
+    private val search = ProgramSearch(HostSystem.current())
+
+    override fun programs(): List<CatalogProgram> = LinuxApplications.list()
 
     override fun running(hostProcesses: () -> List<HostProcess>): List<RunningProcess> = DesktopLaunchers.running(hostProcesses())
 
-    override fun stableId(path: String): String = path
-
-    override fun isStableId(id: String): Boolean = false
-
-    override fun matching(query: String): List<String> = PathPrograms.matching(query)
+    override fun matching(query: String): List<String> = search.matching(query)
 }
 
 object LinuxWindowChrome : WindowChrome {

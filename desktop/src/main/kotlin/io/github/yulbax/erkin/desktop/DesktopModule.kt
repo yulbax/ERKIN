@@ -12,6 +12,7 @@ import androidx.room.Room
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.ConfigBackupRepository
 import io.github.yulbax.erkin.data.InstalledAppsSource
+import io.github.yulbax.erkin.data.ProcessInstalledApps
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory

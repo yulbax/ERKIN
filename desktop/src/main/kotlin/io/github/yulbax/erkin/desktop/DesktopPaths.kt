@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.data.OwnApp
 import io.github.yulbax.erkin.ui.platform.BundledResources
 import java.io.File
 

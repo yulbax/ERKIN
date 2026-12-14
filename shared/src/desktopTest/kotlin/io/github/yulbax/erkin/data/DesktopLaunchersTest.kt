@@ -1,14 +1,12 @@
-package io.github.yulbax.erkin.desktop
+package io.github.yulbax.erkin.data
 
-import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.service.HostProcess
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class LinuxProgramsTest {
+class DesktopLaunchersTest {
 
     @Test
     fun theDesktopStartsProgramsDirectlyOrThroughItsOwnSystemdUnits() {
@@ -23,22 +21,22 @@ class LinuxProgramsTest {
     fun aFlatpakAppIsOneEntryUnderItsIdWhetherOrNotItRuns() {
         val running = ProcessInstalledApps.discover(
             listOf(
-                RunningProcess(File("/usr/bin/bwrap"), isProgram = true, flatpak = "org.telegram.desktop"),
-                RunningProcess(File("/app/bin/Telegram"), isProgram = true, flatpak = "org.telegram.desktop"),
-                RunningProcess(File("/usr/bin/xdg-dbus-proxy"), isProgram = true, flatpak = "org.telegram.desktop")
+                RunningProcess("/usr/bin/bwrap", isProgram = true, flatpak = "org.telegram.desktop"),
+                RunningProcess("/app/bin/Telegram", isProgram = true, flatpak = "org.telegram.desktop"),
+                RunningProcess("/usr/bin/xdg-dbus-proxy", isProgram = true, flatpak = "org.telegram.desktop")
             ),
             saved = emptyList(),
             own = OwnApp("ERKIN", null),
-            programs = LinuxPrograms
+            ids = ProgramIds.Paths
         )
         assertEquals(listOf("org.telegram.desktop"), running.map { it.packageName })
         assertNull(running.single().path)
 
         val catalog = listOf(
-            CatalogProgram.flatpak("Telegram", "org.telegram.desktop"),
-            CatalogProgram.flatpak("Discord", "com.discordapp.Discord")
+            CatalogEntry.flatpak("Telegram", "org.telegram.desktop", null),
+            CatalogEntry.flatpak("Discord", "com.discordapp.Discord", null)
         )
-        val apps = ProcessInstalledApps.listed(running, emptyList(), catalog, ConnectionType.VPN, own = OwnApp("ERKIN", null), programs = LinuxPrograms)
+        val apps = ListedApps.of(running, emptyList(), catalog.map { it.asInstalledApp() }, ConnectionType.VPN, ProgramIds.Paths, OwnApp("ERKIN", null)::isOwn)
         assertEquals(
             listOf("Discord" to "com.discordapp.Discord", "Telegram" to "org.telegram.desktop"),
             apps.map { it.name to it.packageName }.sortedBy { it.first }
@@ -56,7 +54,7 @@ class LinuxProgramsTest {
             HostProcess(45, 10, "/usr/bin/bwrap", "bwrap", "app-flatpak-org.telegram.desktop-1.scope", "org.telegram.desktop"),
             HostProcess(50, 45, "/app/bin/Telegram", "Telegram", "app-flatpak-org.telegram.desktop-1.scope", "org.telegram.desktop")
         )
-        val running = DesktopLaunchers.running(table).associateBy { it.executable.path }
+        val running = DesktopLaunchers.running(table).associateBy { it.executable }
 
         assertEquals(setOf("/usr/bin/Hyprland", "/usr/bin/ghostty", "/usr/bin/fish", "/usr/bin/curl", "/usr/bin/bwrap", "/app/bin/Telegram"), running.keys)
         assertTrue(running.getValue("/usr/bin/ghostty").isProgram)

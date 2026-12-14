@@ -1,33 +1,38 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.data.DesktopEntries
+import io.github.yulbax.erkin.data.HostFiles
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
-
-data class DesktopEntry(
-    val name: String,
-    val command: String,
-    val icon: String?,
-    val hidden: Boolean,
-    val flatpak: String? = null
-)
+import java.util.concurrent.TimeUnit
 
 class HostSystem(
-    val home: String,
-    val dataHome: String,
-    val dataDirs: List<String>,
-    val path: List<String>,
+    override val home: String,
+    override val dataHome: String,
+    override val dataDirs: List<String>,
+    override val path: List<String>,
     private val visible: (String) -> String,
     private val hidden: (String) -> Boolean = { false }
-) {
+) : HostFiles {
     fun file(hostPath: String): File = File(visible(hostPath))
 
-    fun isHidden(hostPath: String): Boolean = hidden(hostPath)
+    override fun entries(dir: String): List<String> = file(dir).list().orEmpty().toList()
 
-    fun isProgram(hostPath: String): Boolean = realPath(hostPath)?.let(::file)?.let { it.isFile && it.canExecute() } == true
+    override fun changedAt(dir: String): Long? =
+        file(dir).takeIf { it.isDirectory }?.let { runCatching { Files.getLastModifiedTime(it.toPath()).to(TimeUnit.NANOSECONDS) }.getOrNull() }
 
-    fun realPath(hostPath: String): String? {
-        val pending = ArrayDeque(components(hostPath))
+    override fun read(path: String, limit: Int): String? =
+        runCatching { file(path).inputStream().use { String(it.readNBytes(limit)) } }.getOrNull()
+
+    override fun isFile(path: String): Boolean = file(path).isFile
+
+    override fun isHidden(path: String): Boolean = hidden(path)
+
+    override fun isProgram(path: String): Boolean = realPath(path)?.let(::file)?.let { it.isFile && it.canExecute() } == true
+
+    override fun realPath(path: String): String? {
+        val pending = ArrayDeque(components(path))
         var resolved = ""
         var links = 0
         while (pending.isNotEmpty()) {
@@ -86,98 +91,12 @@ class HostSystem(
 }
 
 object LinuxApplications {
-    private const val ENTRY_GROUP = "[Desktop Entry]"
-    private const val APPLICATION = "Application"
-    private val FIELD_CODE = Regex("%[a-zA-Z%]")
-    private val ENVIRONMENT_ASSIGNMENT = Regex("^[A-Za-z_][A-Za-z0-9_]*=.*")
-    private val SKIPPED_LAUNCHERS = setOf("env", "flatpak", "snap")
-    private const val SCRIPT_MARK = "#!"
-    private const val SCRIPT_READ_LIMIT = 64 * 1024
-    private val SCRIPT_PATH = Regex("(/[A-Za-z0-9._+@/-]+)")
-
     fun list(host: HostSystem = HostSystem.current()): List<CatalogProgram> {
         val icons = IconThemes(host)
-        return applicationDirs(host)
-            .flatMap { dir -> host.file(dir).listFiles { file -> file.extension == "desktop" }.orEmpty().sortedBy { it.name } }
-            .distinctBy { it.name }
-            .mapNotNull { file -> runCatching { parse(file.readText()) }.getOrNull() }
-            .filterNot { it.hidden }
-            .mapNotNull { entry ->
-                val icon = entry.icon?.let(icons::find)
-                entry.flatpak?.let { CatalogProgram.flatpak(entry.name, it, icon) }
-                    ?: executableOf(entry.command, host)?.let { CatalogProgram.executable(entry.name, File(it), icon) }
-            }
-    }
-
-    fun parse(text: String, language: String = Locale.getDefault().language): DesktopEntry? {
-        val fields = mutableMapOf<String, String>()
-        var inEntry = false
-        text.lineSequence().map { it.trim() }.forEach { line ->
-            when {
-                line.startsWith("[") -> inEntry = line == ENTRY_GROUP
-                inEntry && '=' in line -> fields.putIfAbsent(line.substringBefore('=').trim(), line.substringAfter('=').trim())
-            }
+        return DesktopEntries.catalog(host, Locale.getDefault().language).map { entry ->
+            CatalogProgram(entry.name, entry.id, entry.path, entry.icon?.let(icons::find))
         }
-        if (fields["Type"] != APPLICATION) return null
-        val name = fields["Name[$language]"] ?: fields["Name"] ?: return null
-        val command = fields["Exec"] ?: return null
-        val hidden = fields["NoDisplay"].toBoolean() || fields["Hidden"].toBoolean() || fields["Terminal"].toBoolean()
-        return DesktopEntry(name, command, fields["Icon"]?.ifBlank { null }, hidden, fields["X-Flatpak"]?.ifBlank { null })
     }
-
-    fun programOf(command: String): String? =
-        tokens(command.replace(FIELD_CODE, ""))
-            .dropWhile { ENVIRONMENT_ASSIGNMENT.matches(it) }
-            .firstOrNull()
-            ?.takeUnless { File(it).name in SKIPPED_LAUNCHERS }
-
-    private fun executableOf(command: String, host: HostSystem): String? {
-        val program = programOf(command) ?: return null
-        val located = if (program.startsWith("/")) program else host.path.map { "$it/$program" }.firstOrNull(host::isProgram)
-        val real = located?.let(host::realPath)?.takeIf { host.file(it).isFile }
-            ?: return located?.takeIf { it.startsWith("/") && host.isHidden(it) }
-        return scriptTarget(real, host) ?: real
-    }
-
-    fun scriptTarget(script: String, host: HostSystem): String? {
-        val head = runCatching { host.file(script).inputStream().use { it.readNBytes(SCRIPT_READ_LIMIT) } }.getOrNull() ?: return null
-        val text = String(head)
-        if (!text.startsWith(SCRIPT_MARK)) return null
-        val interpreter = text.lineSequence().first().removePrefix(SCRIPT_MARK).trim().substringBefore(' ')
-        return text.lineSequence().drop(1)
-            .filterNot { it.trimStart().startsWith("#") }
-            .flatMap { line -> SCRIPT_PATH.findAll(line).map { it.value } }
-            .filter { it != interpreter && host.isProgram(it) && !isScript(host.file(checkNotNull(host.realPath(it)))) }
-            .firstOrNull()
-    }
-
-    private fun isScript(file: File): Boolean =
-        runCatching { file.inputStream().use { String(it.readNBytes(2)) == SCRIPT_MARK } }.getOrDefault(false)
-
-    private fun tokens(command: String): List<String> {
-        val result = mutableListOf<String>()
-        val current = StringBuilder()
-        var quote: Char? = null
-        var escaped = false
-        command.forEach { char ->
-            when {
-                escaped -> { current.append(char); escaped = false }
-                char == '\\' -> escaped = true
-                quote != null && char == quote -> quote = null
-                quote == null && (char == '"' || char == '\'') -> quote = char
-                quote == null && char.isWhitespace() -> {
-                    if (current.isNotEmpty()) result += current.toString()
-                    current.clear()
-                }
-                else -> current.append(char)
-            }
-        }
-        if (current.isNotEmpty()) result += current.toString()
-        return result
-    }
-
-    private fun applicationDirs(host: HostSystem): List<String> =
-        (listOf(host.dataHome) + host.dataDirs).filter { it.isNotBlank() }.distinct().map { "$it/applications" }
 }
 
 object IniFiles {
