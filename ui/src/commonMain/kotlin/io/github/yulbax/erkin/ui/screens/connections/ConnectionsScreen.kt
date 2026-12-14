@@ -64,7 +64,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
-import io.github.yulbax.erkin.vpn.core.RuleValues
 import io.github.yulbax.erkin.ui.components.groupItemShape
 import io.github.yulbax.erkin.ui.components.EmptyState
 import io.github.yulbax.erkin.ui.components.AppIcon
@@ -73,14 +72,14 @@ import io.github.yulbax.erkin.ui.components.label
 import io.github.yulbax.erkin.ui.platform.rememberCopyText
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.screens.apps.channelColor
-import io.github.yulbax.erkin.ui.screens.rules.channel
-import io.github.yulbax.erkin.ui.screens.rules.ruleTarget
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionApp
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionsViewModel
-import io.github.yulbax.erkin.vpn.ProxyRef
-import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
+import io.github.yulbax.erkin.ui.viewmodel.HostAction
+import io.github.yulbax.erkin.ui.viewmodel.HostActions
+import io.github.yulbax.erkin.ui.viewmodel.RuleReach
+import io.github.yulbax.erkin.ui.viewmodel.RuleScope
+import io.github.yulbax.erkin.ui.viewmodel.totalTraffic
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
-import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.screens.rules.RuleDialog
 import io.github.yulbax.erkin.ui.components.formatBytes
@@ -91,9 +90,6 @@ import io.github.yulbax.erkin.vpn.core.RuleTarget
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-private const val SERVICE_NAME = "ERKIN"
-private val CHANNEL_ORDER = listOf(ConnectionType.DIRECT, ConnectionType.BYEDPI, ConnectionType.VPN, ConnectionType.BLOCK)
 
 @Composable
 fun Connections(onOpenApp: (String) -> Unit, viewModel: ConnectionsViewModel = koinViewModel()) {
@@ -106,9 +102,7 @@ fun Connections(onOpenApp: (String) -> Unit, viewModel: ConnectionsViewModel = k
         else -> ScrollableLazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 TrafficSummary(
-                    traffic = apps.map { it.activity.traffic }.fold(emptyMap()) { total, part ->
-                        (total.keys + part.keys).associateWith { (total[it] ?: 0) + (part[it] ?: 0) }
-                    },
+                    traffic = apps.totalTraffic(),
                     attempts = apps.sumOf { it.activity.attempts },
                     caption = stringResource(Res.string.connections_summary, apps.size, apps.sumOf { it.activity.active }),
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
@@ -134,7 +128,8 @@ fun AppConnections(
         Placeholder(stringResource(Res.string.connections_empty))
         return
     }
-    val rules by remember(app.ruleApp) { viewModel.rulesOf(app.ruleApp) }.collectAsStateWithLifecycle(emptyList())
+    val rulesByApp by viewModel.rulesByApp.collectAsStateWithLifecycle()
+    val rules = rulesByApp[app.ruleApp].orEmpty()
     var tab by rememberSaveable { mutableStateOf(0) }
     var ruleFor by remember { mutableStateOf<Pair<HostActivity, RuleScope>?>(null) }
     var expanded by remember { mutableStateOf(emptySet<String>()) }
@@ -154,7 +149,7 @@ fun AppConnections(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
-        if (!app.isService) item {
+        if (app.ruleReach == RuleReach.THIS_APP) item {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 listOf(
                     stringResource(Res.string.connections_tab_hosts, app.activity.hosts.size),
@@ -168,14 +163,14 @@ fun AppConnections(
                 }
             }
         }
-        if (tab == 0 || app.isService) {
+        if (tab == 0 || app.ruleReach != RuleReach.THIS_APP) {
             items(app.activity.hosts, key = { it.key }) { host ->
                 HostRow(
                     host = host,
                     servers = servers,
                     expanded = host.key in expanded,
                     onToggle = { expanded = if (host.key in expanded) expanded - host.key else expanded + host.key },
-                    onRule = { scope: RuleScope -> ruleFor = host to scope }.takeUnless { app.isService },
+                    onRule = { scope: RuleScope -> ruleFor = host to scope }.takeIf { app.ruleReach.offersRules },
                     onCopy = copy,
                     ruleName = { address -> matchedRuleName(address.rule?.let { ruleIndex.match(it, app.ruleApp) }, ruleSets) }
                 )
@@ -196,10 +191,11 @@ fun AppConnections(
 
     ruleFor?.let { (host, scope) ->
         RuleDialog(
-            initial = host.ruleDraft(scope, app.ruleApp),
+            initial = HostActions.ruleDraft(host, scope, app),
             ruleSets = ruleSets,
             choices = choices,
             apps = knownApps,
+            appSearch = rulesViewModel.appSearch,
             onDismiss = { ruleFor = null },
             onSave = { match, raw, target, serverId, ruleApp ->
                 ruleFor = null
@@ -247,9 +243,9 @@ private fun AppRow(app: ConnectionApp, servers: ServerChoices, index: Int, lastI
                     }
                 }
             }
-            app.channel?.let { channel ->
+            app.route(servers)?.let { route ->
                 Spacer(Modifier.width(8.dp))
-                RouteChip(app.route(channel, servers), servers)
+                RouteChip(route, servers)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -270,9 +266,9 @@ private fun AppHeader(app: ConnectionApp, servers: ServerChoices) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            app.channel?.let { channel ->
+            app.route(servers)?.let { route ->
                 Text(
-                    stringResource(Res.string.connections_channel, routeLabel(app.route(channel, servers), servers)),
+                    stringResource(Res.string.connections_channel, routeLabel(route, servers)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -306,14 +302,14 @@ private fun TrafficSummary(traffic: Map<ConnectionType, Long>, attempts: Int, ca
                 Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             ) {
-                CHANNEL_ORDER.forEach { channel ->
+                ConnectionApp.TRAFFIC_CHANNELS.forEach { channel ->
                     val bytes = shown[channel] ?: return@forEach
                     Box(Modifier.weight(bytes.toFloat() / total).fillMaxHeight().background(channelColor(channel)))
                 }
             }
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CHANNEL_ORDER.forEach { channel ->
+                ConnectionApp.TRAFFIC_CHANNELS.forEach { channel ->
                     val text = when {
                         channel == ConnectionType.BLOCK && attempts > 0 -> "${channel.label()} $attempts"
                         shown[channel] != null -> "${channel.label()} ${formatBytes(shown.getValue(channel))}"
@@ -339,14 +335,6 @@ private fun Legend(text: String, color: Color) {
     }
 }
 
-private sealed interface RuleScope {
-    val value: String
-
-    data class Address(override val value: String) : RuleScope
-
-    data class Site(override val value: String) : RuleScope
-}
-
 private val HostActivity.key: String get() = "$host|$route|$origin|$purpose"
 
 @Composable
@@ -359,7 +347,6 @@ private fun HostRow(
     onCopy: (String) -> Unit,
     ruleName: @Composable (AddressActivity) -> String?
 ) {
-    val single = host.single
     val many = host.addresses.size > 1
     val color = channelColor(host.route.channel)
     val ruleNames = host.addresses.map { ruleName(it) }
@@ -420,12 +407,7 @@ private fun HostRow(
                     }
                 }
             }
-            HostMenu(
-                address = single?.name,
-                site = host.host.takeUnless { RuleValues.isIpAddress(it) || (single != null && single.name == it) },
-                onRule = onRule,
-                onCopy = onCopy
-            )
+            HostMenu(HostActions.of(host, rules = onRule != null), onRule, onCopy)
         }
         if (many && expanded) {
             host.addresses.forEachIndexed { index, address ->
@@ -443,7 +425,7 @@ private fun HostRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 8.dp)
                     )
-                    HostMenu(address = address.name, site = null, onRule = onRule, onCopy = onCopy)
+                    HostMenu(HostActions.of(address, rules = onRule != null), onRule, onCopy)
                 }
             }
         }
@@ -479,31 +461,35 @@ private fun matchedRuleName(rule: MatchedRule?, ruleSets: Map<String, RuleListSt
 }
 
 @Composable
-private fun HostMenu(address: String?, site: String?, onRule: ((RuleScope) -> Unit)?, onCopy: (String) -> Unit) {
+private fun HostMenu(actions: List<HostAction>, onRule: ((RuleScope) -> Unit)?, onCopy: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.connections_more_cd), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (onRule != null) {
-                address?.let { value ->
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.connections_rule_menu)) }, onClick = { open = false; onRule(RuleScope.Address(value)) })
-                }
-                site?.let { value ->
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.connections_rule_site, value)) }, onClick = { open = false; onRule(RuleScope.Site(value)) })
-                }
-            }
-            address?.let { value ->
-                DropdownMenuItem(text = { Text(stringResource(Res.string.connections_copy)) }, onClick = { open = false; onCopy(value) })
-            }
-            if (address == null) {
-                site?.let { value ->
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.connections_copy_site)) }, onClick = { open = false; onCopy(value) })
-                }
+            actions.forEach { action ->
+                DropdownMenuItem(text = { Text(action.label()) }, onClick = {
+                    open = false
+                    when (action) {
+                        is HostAction.AddRule -> onRule?.invoke(action.scope)
+                        is HostAction.CopyAddress -> onCopy(action.address)
+                        is HostAction.CopySite -> onCopy(action.site)
+                    }
+                })
             }
         }
     }
+}
+
+@Composable
+private fun HostAction.label(): String = when (this) {
+    is HostAction.AddRule -> when (val target = scope) {
+        is RuleScope.Address -> stringResource(Res.string.connections_rule_menu)
+        is RuleScope.Site -> stringResource(Res.string.connections_rule_site, target.value)
+    }
+    is HostAction.CopyAddress -> stringResource(Res.string.connections_copy)
+    is HostAction.CopySite -> stringResource(Res.string.connections_copy_site)
 }
 
 @Composable
@@ -561,22 +547,6 @@ private fun ErkinIcon(size: Dp, modifier: Modifier) {
     }
 }
 
-private fun HostActivity.ruleDraft(scope: RuleScope, app: String): RoutingRuleEntity {
-    val match = when {
-        RuleValues.isIpAddress(scope.value) -> RuleMatch.IP_CIDR
-        scope is RuleScope.Site -> RuleMatch.DOMAIN_SUFFIX
-        else -> RuleMatch.DOMAIN
-    }
-    val target = if (blocked) RuleTarget.DIRECT else route.channel.ruleTarget ?: RuleTarget.DIRECT
-    return RoutingRuleEntity(
-        type = match.wire,
-        value = scope.value,
-        target = target.wire,
-        serverId = route.serverId.takeIf { target == RuleTarget.VPN },
-        app = app
-    )
-}
-
 @Composable
 private fun AppLocationLine(location: String) {
     Text(
@@ -589,13 +559,7 @@ private fun AppLocationLine(location: String) {
 }
 
 @Composable
-private fun ConnectionApp.displayName(): String =
-    if (isService) SERVICE_NAME else shownName.ifEmpty { stringResource(Res.string.connections_unknown_app) }
-
-private fun ConnectionApp.route(channel: ConnectionType, choices: ServerChoices): ConnectionRoute {
-    val bound = choices.current(channel, serverId) as? CurrentServer.Bound
-    return ConnectionRoute(channel, bound?.let { ProxyRef.Profile(it.serverId) })
-}
+private fun ConnectionApp.displayName(): String = knownName ?: stringResource(Res.string.connections_unknown_app)
 
 @Composable
 private fun routeLabel(route: ConnectionRoute, choices: ServerChoices): String {

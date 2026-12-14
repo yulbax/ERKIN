@@ -240,6 +240,28 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
+    fun aRuleForAnUnnamedProgramIsLeftOut() {
+        val engine = engine(
+            listOf(vless), "p1", emptyList(), emptyList(),
+            rules = listOf(
+                RoutingRule(RuleMatch.DOMAIN, "www.gstatic.com", RuleTarget.VPN, app = ""),
+                RoutingRule(RuleMatch.DOMAIN, "example.org", RuleTarget.DIRECT, app = "firefox")
+            )
+        )
+        val platform = MihomoPlatform.Desktop(DesktopOs.LINUX, emptyList())
+        val rules = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, platform)).jsonObject.rules()
+
+        assertEquals(
+            listOf(
+                "IN-NAME,probe-in,p1",
+                "AND,((OR,((PROCESS-NAME,firefox),(PROCESS-NAME,firefox (deleted)))),(DOMAIN,example.org)),DIRECT",
+                "MATCH,DIRECT"
+            ),
+            rules
+        )
+    }
+
+    @Test
     fun windowsKeepsOneRulePerProgram() {
         val engine = engine(listOf(vless), "p1", emptyList(), listOf("C:\\Apps\\app.exe"))
         val platform = MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList())

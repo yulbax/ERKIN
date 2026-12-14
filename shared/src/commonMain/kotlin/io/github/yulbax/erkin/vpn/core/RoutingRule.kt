@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn.core
 
+import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.util.absoluteUrl
 import io.github.yulbax.erkin.util.scheme
 import at.asitplus.cidre.IpAddress
@@ -26,14 +27,16 @@ interface RuleValueFormat {
     fun display(value: String): String = value
 }
 
-enum class RuleTarget(val wire: String) {
-    VPN("VPN"),
-    BYEDPI("BYEDPI"),
-    DIRECT("DIRECT"),
-    BLOCK("BLOCK");
+enum class RuleTarget(val wire: String, val channel: ConnectionType) {
+    VPN("VPN", ConnectionType.VPN),
+    BYEDPI("BYEDPI", ConnectionType.BYEDPI),
+    DIRECT("DIRECT", ConnectionType.DIRECT),
+    BLOCK("BLOCK", ConnectionType.BLOCK);
 
     companion object {
         fun fromWire(value: String): RuleTarget? = entries.firstOrNull { it.wire == value }
+
+        fun of(channel: ConnectionType): RuleTarget? = entries.firstOrNull { it.channel == channel }
     }
 }
 

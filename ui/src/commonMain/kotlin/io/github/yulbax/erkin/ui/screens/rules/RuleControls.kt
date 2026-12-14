@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.rulelist.RuleListError
@@ -427,19 +426,3 @@ private fun RuleMatch.example(): String = stringResource(ui.example)
 @Composable
 private fun RuleTarget.label(): String = channel.label()
 
-internal val RuleTarget.channel: ConnectionType
-    get() = when (this) {
-        RuleTarget.VPN -> ConnectionType.VPN
-        RuleTarget.BYEDPI -> ConnectionType.BYEDPI
-        RuleTarget.DIRECT -> ConnectionType.DIRECT
-        RuleTarget.BLOCK -> ConnectionType.BLOCK
-    }
-
-internal val ConnectionType.ruleTarget: RuleTarget?
-    get() = when (this) {
-        ConnectionType.VPN -> RuleTarget.VPN
-        ConnectionType.BYEDPI -> RuleTarget.BYEDPI
-        ConnectionType.DIRECT -> RuleTarget.DIRECT
-        ConnectionType.BLOCK -> RuleTarget.BLOCK
-        ConnectionType.BYPASS -> null
-    }

@@ -101,7 +101,7 @@ object MihomoConfigBuilder {
         val byeDpiPort = engine.byeDpiSocksPort
         val options = engine.network
         val directPaths = engine.directPaths
-        val rules = engine.rules
+        val rules = engine.rules.filterNot { it.app?.isBlank() == true }
         val probePort = probe.port
         val probeUser = probe.username
         val probePass = probe.password

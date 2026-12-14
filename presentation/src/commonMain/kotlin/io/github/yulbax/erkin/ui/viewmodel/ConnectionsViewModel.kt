@@ -11,13 +11,14 @@ import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.vpn.ProbeResults
+import io.github.yulbax.erkin.vpn.ProxyRef
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.vpn.connections.AppActivity
 import io.github.yulbax.erkin.vpn.connections.ConnectionMonitor
+import io.github.yulbax.erkin.vpn.connections.ConnectionRoute
 import io.github.yulbax.erkin.vpn.connections.RuleIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,12 +39,34 @@ data class ConnectionApp(
     val location: String? = null
 ) {
     val isService: Boolean get() = activity.isService
-    val shownName: String get() = name ?: executableName(id)
+
+    val ruleReach: RuleReach get() = when {
+        isService -> RuleReach.NONE
+        ruleApp.isBlank() -> RuleReach.ALL_APPS
+        else -> RuleReach.THIS_APP
+    }
+
+    val knownName: String? get() = if (isService) SERVICE_NAME else name ?: executableName(id).ifEmpty { null }
+
+    fun route(choices: ServerChoices): ConnectionRoute? = channel?.let { own ->
+        val bound = choices.current(own, serverId) as? CurrentServer.Bound
+        ConnectionRoute(own, bound?.let { ProxyRef.Profile(it.serverId) })
+    }
+
+    companion object {
+        const val SERVICE_NAME = "ERKIN"
+        val TRAFFIC_CHANNELS = listOf(ConnectionType.DIRECT, ConnectionType.BYEDPI, ConnectionType.VPN, ConnectionType.BLOCK)
+    }
 }
 
 internal fun List<ConnectionApp>.withNamesakesLocated(): List<ConnectionApp> {
-    val namesakes = groupBy { it.shownName }.values.filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.id }
+    val namesakes = filter { it.knownName != null }.groupBy { it.knownName }.values.filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.id }
     return map { app -> if (app.id in namesakes) app.copy(location = app.path) else app }
+}
+
+fun List<ConnectionApp>.totalTraffic(): Map<ConnectionType, Long> = fold(emptyMap()) { total, app ->
+    val part = app.activity.traffic
+    (total.keys + part.keys).associateWith { (total[it] ?: 0) + (part[it] ?: 0) }
 }
 
 class ConnectionsViewModel(
@@ -75,7 +98,9 @@ class ConnectionsViewModel(
         RuleIndex(own.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), RuleIndex.EMPTY)
 
-    fun rulesOf(app: String): Flow<List<RoutingRuleEntity>> = rules.rules.map { list -> list.filter { it.app == app } }
+    val rulesByApp: StateFlow<Map<String, List<RoutingRuleEntity>>> = rules.rules
+        .map { list -> list.mapNotNull { rule -> rule.app?.let { it to rule } }.groupBy({ it.first }, { it.second }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
     fun deleteRule(rule: RoutingRuleEntity) {
         viewModelScope.launch(Dispatchers.IO) { rules.delete(listOf(rule)) }

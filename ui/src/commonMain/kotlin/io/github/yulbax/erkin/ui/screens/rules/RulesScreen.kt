@@ -325,7 +325,7 @@ private fun RuleRow(
                     onDismiss = { menuOpen = false },
                     onSelect = { type ->
                         menuOpen = false
-                        if (type != target.channel) type.ruleTarget?.let(onTargetChange)
+                        if (type != target.channel) RuleTarget.of(type)?.let(onTargetChange)
                     },
                     onChooseServer = {
                         menuOpen = false

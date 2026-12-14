@@ -453,7 +453,7 @@
     <string name="connections_title">Connections</string>
     <string name="connections_off">Connect ERKIN to see where your apps go</string>
     <string name="connections_empty">No connections yet</string>
-    <string name="connections_summary">%1$d apps · %2$d active connections</string>
+    <string name="connections_summary">Apps: %1$d · active connections: %2$d</string>
     <string name="connections_app_line">%1$d active · %2$s</string>
     <string name="connections_blocked_badge">%1$d blocked</string>
     <string name="connections_session">this session</string>
