@@ -36,6 +36,9 @@ import io.github.yulbax.erkin.ui.theme.ERKINTheme
 import io.github.yulbax.erkin.ui.theme.rememberDarkTheme
 import io.github.yulbax.erkin.ui.theme.rememberPalette
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
+import io.github.yulbax.erkin.util.CrashLog
+import io.github.yulbax.erkin.util.FileAppLog
+import io.github.yulbax.erkin.util.catchUncaught
 import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.VpnController
 import io.github.yulbax.erkin.vpn.VpnStateRepository
@@ -66,6 +69,7 @@ fun main() {
     val upgrading = DesktopPaths.database.isFile
 
     val koin = startKoin { modules(desktopModule, uiModule) }.koin
+    CrashLog(koin.get<FileAppLog>()).catchUncaught()
     runBlocking { koin.get<SettingsRepository>().update { NewAppsChannelPin.pinned(it, upgrading, desktopSystem.newAppsChannel) } }
     thread(isDaemon = true, name = "erkin-service-start") { koin.get<DesktopService>().connectAtLaunch() }
     val tray = koin.get<TrayHost>()

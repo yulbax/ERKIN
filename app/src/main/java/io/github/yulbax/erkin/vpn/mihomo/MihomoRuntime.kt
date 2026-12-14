@@ -22,12 +22,16 @@ object MihomoRuntime {
     private const val DNS_PORT = 53
     private const val LEGACY_GEOIP = "geoip.metadb"
     private const val LEGACY_CORE_LOG = "core.log"
+    private const val CORE_CRASH = "core-crash.txt"
+    private const val TAG = "MihomoRuntime"
 
     @Volatile private var ready = false
     @Volatile private var privateDnsHost: String? = null
     @Volatile private var systemDnsServers = ""
 
     fun workDir(context: Context): File = File(context.filesDir, "work")
+
+    fun crashFile(context: Context): File = File(context.filesDir, CORE_CRASH)
 
     fun systemDns(): SystemDns = privateDnsHost?.let { SystemDns.Tls(it) } ?: SystemDns.Local
 
@@ -42,6 +46,7 @@ object MihomoRuntime {
         File(workDir, LEGACY_GEOIP).delete()
         File(workDir, LEGACY_CORE_LOG).delete()
         Mihomocore.setup(workDir.absolutePath, TimeZone.getDefault().id) { level, message -> log.core(level, message) }
+        runCatching { Mihomocore.recordCrashes(crashFile(appContext).path) }.onFailure { log.w(TAG, "core crashes will not be recorded", it) }
         observeSystemDns(appContext)
         ready = true
     }
