@@ -86,7 +86,7 @@ internal fun channelStates(models: TuiModels): List<ChannelState> {
         noServers = servers.noServers,
         latencyMs = stats.vpnLatencyMs,
         country = stats.vpnCountry,
-        wholeGroup = servers.tree.wholeGroupOf(servers.selected) != null,
+        wholeGroup = servers.tree.wholeGroup != null,
         groupHealth = stats.groupHealth
     )
     val byedpi = ChannelState(

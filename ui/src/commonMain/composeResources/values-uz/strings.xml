@@ -67,7 +67,7 @@
     <string name="export_logs">Jurnalni eksport qilish</string>
     <string name="export_app_config">Ilova sozlamalarini eksport qilish</string>
     <string name="import_app_config">Ilova sozlamalarini import qilish</string>
-    <string name="import_done">Ilovalar: %1$d qoʻllandi, %2$d oʻrnatilganda qoʻllanadi · Serverlar: %3$d qoʻshildi · Qoidalar: %4$d qoʻshildi</string>
+    <string name="import_done">Profillar: %1$d qoʻshildi, %2$d allaqachon bor · Serverlar: %3$d qoʻshildi</string>
     <string name="import_failed">Import qilib boʻlmadi: %1$s</string>
     <string name="import_invalid_file">Fayl notoʻgʻri yoki oʻqib boʻlmaydi</string>
     <string name="backup_export_title">Nimalarni eksport qilish</string>
@@ -179,7 +179,7 @@
     <string name="byedpi_pin">Mahkamlash</string>
     <string name="byedpi_unpin">Mahkamlashni bekor qilish</string>
     <string name="byedpi_delete_title">Strategiyalar oʻchirilsinmi?</string>
-    <string name="byedpi_delete_message">Tanlangan %1$d ta strategiya oʻchirilsinmi? Faol strategiya qoladi.</string>
+    <string name="byedpi_delete_message">Tanlangan %1$d ta strategiya oʻchirilsinmi? Profillarda ishlatilayotganlari qoladi.</string>
     <string name="network_cellular">Mobil</string>
     <string name="network_unknown">Tarmoq</string>
     <string name="unnamed_server">(nomsiz)</string>
@@ -347,7 +347,7 @@
     <string name="rename">Nomini oʻzgartirish</string>
     <string name="rule_set_delete_title">Toʻplam oʻchirilsinmi?</string>
     <string name="rule_set_delete_message">“%1$s” oʻchiriladi.</string>
-    <string name="rule_set_delete_rules">Undan foydalanuvchi qoidalar (%1$d) ham oʻchiriladi.</string>
+    <string name="rule_set_delete_rules">Barcha profillardagi shu toʻplamli qoidalar (%1$d) ham oʻchiriladi.</string>
     <string name="rule_list_entries">%1$s ta yozuv, %2$s yangilangan</string>
     <string name="rule_list_downloading">Yuklab olinmoqda…</string>
     <string name="rule_list_missing">Yuklab olinmagan</string>
@@ -492,4 +492,22 @@
     <string name="palette">Palitra</string>
     <string name="palette_system">Tizim</string>
     <string name="palette_neon_sunset">Neon shafaq</string>
+    <string name="profiles_title">Profillar</string>
+    <string name="profiles_frame">Profillar · %1$d</string>
+    <string name="profile_default_name">Asosiy</string>
+    <string name="profile_contents">«%1$s» profilida</string>
+    <plurals name="profile_apps">
+        <item quantity="one">%1$d ta ilova</item>
+        <item quantity="other">%1$d ta ilova</item>
+    </plurals>
+    <string name="profile_summary">%1$s · %2$s</string>
+    <string name="profile_fact_apps">Oʻz kanalidagi ilovalar</string>
+    <string name="profile_fact_server">Server</string>
+    <string name="profile_no_server">Tanlanmagan</string>
+    <string name="profile_shared_note">Serverlar va obunalar barcha profillar uchun umumiy.</string>
+    <string name="profile_new">Yangi profil</string>
+    <string name="profile_new_hint">Yangi profil joriy profil nusxasidan boshlanadi va darhol faol boʻladi.</string>
+    <string name="profile_delete_title">Profil oʻchirilsinmi?</string>
+    <string name="profile_delete_message">«%1$s» profili ilova kanallari va qoidalari bilan birga oʻchiriladi. Serverlar qoladi.</string>
+    <string name="backup_settings">Umumiy sozlamalar</string>
 </resources>

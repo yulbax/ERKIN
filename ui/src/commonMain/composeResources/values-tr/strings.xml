@@ -67,7 +67,7 @@
     <string name="export_logs">Günlüğü dışa aktar</string>
     <string name="export_app_config">Uygulama ayarlarını dışa aktar</string>
     <string name="import_app_config">Uygulama ayarlarını içe aktar</string>
-    <string name="import_done">Uygulamalar: %1$d uygulandı, %2$d kurulunca uygulanacak · Sunucular: %3$d eklendi · Kurallar: %4$d eklendi</string>
+    <string name="import_done">Profiller: %1$d eklendi, %2$d zaten vardı · Sunucular: %3$d eklendi</string>
     <string name="import_failed">İçe aktarma başarısız: %1$s</string>
     <string name="import_invalid_file">Dosya geçersiz veya okunamıyor</string>
     <string name="backup_export_title">Neler dışa aktarılsın</string>
@@ -179,7 +179,7 @@
     <string name="byedpi_pin">Sabitle</string>
     <string name="byedpi_unpin">Sabitlemeyi kaldır</string>
     <string name="byedpi_delete_title">Stratejiler silinsin mi?</string>
-    <string name="byedpi_delete_message">Seçilen %1$d strateji silinsin mi? Etkin olan korunur.</string>
+    <string name="byedpi_delete_message">Seçilen %1$d strateji silinsin mi? Profillerin kullandıkları korunur.</string>
     <string name="network_cellular">Mobil</string>
     <string name="network_unknown">Ağ</string>
     <string name="unnamed_server">(adsız)</string>
@@ -347,7 +347,7 @@
     <string name="rename">Yeniden adlandır</string>
     <string name="rule_set_delete_title">Kural seti silinsin mi?</string>
     <string name="rule_set_delete_message">“%1$s” silinecek.</string>
-    <string name="rule_set_delete_rules">Onu kullanan kurallar (%1$d) da silinecek.</string>
+    <string name="rule_set_delete_rules">Tüm profillerdeki bu setli kurallar (%1$d) da silinecek.</string>
     <string name="rule_list_entries">%1$s kayıt, %2$s güncellendi</string>
     <string name="rule_list_downloading">İndiriliyor…</string>
     <string name="rule_list_missing">İndirilmedi</string>
@@ -492,4 +492,22 @@
     <string name="palette">Palet</string>
     <string name="palette_system">Sistem</string>
     <string name="palette_neon_sunset">Neon gün batımı</string>
+    <string name="profiles_title">Profiller</string>
+    <string name="profiles_frame">Profiller · %1$d</string>
+    <string name="profile_default_name">Ana</string>
+    <string name="profile_contents">“%1$s” profilinde</string>
+    <plurals name="profile_apps">
+        <item quantity="one">%1$d uygulama</item>
+        <item quantity="other">%1$d uygulama</item>
+    </plurals>
+    <string name="profile_summary">%1$s · %2$s</string>
+    <string name="profile_fact_apps">Kendi kanalındaki uygulamalar</string>
+    <string name="profile_fact_server">Sunucu</string>
+    <string name="profile_no_server">Seçilmedi</string>
+    <string name="profile_shared_note">Sunucular ve abonelikler tüm profiller için ortaktır.</string>
+    <string name="profile_new">Yeni profil</string>
+    <string name="profile_new_hint">Yeni profil, geçerli profilin bir kopyası olarak başlar ve hemen etkinleşir.</string>
+    <string name="profile_delete_title">Profil silinsin mi?</string>
+    <string name="profile_delete_message">“%1$s” profili uygulama kanalları ve kurallarıyla birlikte silinecek. Sunucular kalır.</string>
+    <string name="backup_settings">Genel ayarlar</string>
 </resources>

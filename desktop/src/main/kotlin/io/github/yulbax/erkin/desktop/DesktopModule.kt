@@ -15,6 +15,8 @@ import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.ProcessInstalledApps
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.vpn.core.RuleLists
@@ -55,7 +57,6 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.io.files.Path
 import org.koin.dsl.module
 import java.util.Locale
@@ -66,7 +67,6 @@ val desktopModule = module {
     single<AppLog> { get<FileAppLog>() }
 
     single { AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = DesktopPaths.database.absolutePath), appsCanBypass) }
-    single { get<AppDatabase>().appDao() }
     single { get<AppDatabase>().settingsDao() }
     single { get<AppDatabase>().serverDao() }
     single { SettingsRepository(get(), get()) }
@@ -96,10 +96,11 @@ val desktopModule = module {
     }
     single<SubscriptionServerSource> { HttpSubscriptionServerSource(get(), get<DeviceIdentitySource>()::current) }
     single { ServerRepository(get(), get(), get(), get()) }
-    single { ConfigBackupRepository(get(), get(), get(), get(), appsCanBypass) }
+    single { ProfileRepository(get(), PlatformChannels(get<DesktopSystem>().newAppsChannel)) }
+    single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass) }
     single { RoutingRuleRepository(get()) }
     single { DueSubscriptionRefresher(get(), get()) }
-    single<VpnSessionStore> { RoomVpnSessionStore(get(), get(), get(), get<DesktopSystem>().newAppsChannel) }
+    single<VpnSessionStore> { RoomVpnSessionStore(get(), get(), get(), get(), get()) }
 
     single { VpnStateRepository() }
     single { IncomingServers() }
@@ -125,16 +126,13 @@ val desktopModule = module {
     single { ServerLatencyProbe(get(), { get<VpnStateRepository>().stats.value.byeDpiPort }, ServiceLatencyTester(get<DesktopService>())) }
     single { ConnectionMonitor(ServiceConnectionTable(get<DesktopService>()), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<InstalledAppsSource>(createdAtStart = true) {
-        val settings = get<SettingsRepository>()
         ProcessInstalledApps(
-            database = get(),
+            profiles = get(),
             own = DesktopPaths.ownApp,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             hostProcesses = { ruled -> get<DesktopService>().running()?.processes(ruled).orEmpty() },
             programs = get()
-        ) {
-            settings.settings.first().newAppsConnectionType(get<DesktopSystem>().newAppsChannel)
-        }
+        )
     }
 
     single { ProbeResults() }

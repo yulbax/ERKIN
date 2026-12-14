@@ -1,10 +1,11 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.profile.Channel
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ChannelUseTest {
-    private val none = RoutedApps.from(emptyList())
+    private val none = RoutedApps.from(emptyMap())
 
     @Test
     fun aFreshInstallWhereNewAppsGoThroughTheVpnCanConnect() {
@@ -23,7 +24,7 @@ class ChannelUseTest {
 
     @Test
     fun savedAppsCountWhateverTheNewAppsChannel() {
-        val routed = RoutedApps.from(listOf(App("org.example", "Example", isSystemApp = false, connectionType = ConnectionType.VPN)))
+        val routed = RoutedApps.from(mapOf("org.example" to Channel(ConnectionType.VPN)))
         assertEquals(ChannelUse(any = true, vpn = true, byeDpi = false, withoutServer = false), ChannelUse.of(routed, ConnectionType.DIRECT))
     }
 }

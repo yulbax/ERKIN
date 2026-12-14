@@ -11,7 +11,6 @@ data class ServerBackup(
     val type: String = "",
     val link: String = "",
     val outboundJson: String = "",
-    val selected: Boolean = false,
     val subscriptionUrl: String = "",
     val subscriptionName: String? = null,
     val groupId: Long? = null,
@@ -25,7 +24,6 @@ data class ServerBackup(
         type = type,
         link = link,
         outboundJson = outboundJson,
-        selected = selected,
         groupId = groupId,
         hidden = hidden
     )
@@ -37,7 +35,6 @@ data class ServerBackup(
             type = server.type,
             link = server.link,
             outboundJson = server.outboundJson,
-            selected = server.selected,
             subscriptionUrl = group?.url.orEmpty(),
             subscriptionName = group?.name,
             groupId = group?.id,

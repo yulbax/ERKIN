@@ -4,7 +4,11 @@ import androidx.room.Room
 import io.github.yulbax.erkin.data.AppConfigBackup
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.BackupCodec
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.ProfileBackup
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.util.inflateZlib
 import io.github.yulbax.erkin.vpn.core.RuleValues
 import io.github.yulbax.erkin.vpn.core.freeLoopbackPort
@@ -62,13 +66,17 @@ class NativePlatformTest {
     fun theDatabaseRunsInMemoryAndBackupsDecode() = runBlocking {
         val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
-            database.settingsDao().upsertSettings(SettingsEntity(mtu = 1280))
-            assertEquals(1280, database.settingsDao().getSettings()?.mtu)
+            val profiles = ProfileRepository(database, PlatformChannels(ConnectionType.VPN))
+            profiles.create(profiles.active().id, "Work")
+            assertEquals(listOf("" to false, "Work" to true), profiles.all().map { it.name to it.active })
         } finally {
             database.close()
         }
-        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity(mtu = 1400))
-        assertEquals(1400, BackupCodec.decode(BackupCodec.encode(backup))?.settings?.mtu)
+        val backup = AppConfigBackup(
+            version = AppConfigBackup.CURRENT_VERSION,
+            profiles = listOf(ProfileBackup(uid = "a", settings = ProfileSettings(mtu = 1400)))
+        )
+        assertEquals(backup, BackupCodec.decode(BackupCodec.encode(backup), appsCanBypass = true))
     }
 
     @OptIn(ExperimentalForeignApi::class)

@@ -2,12 +2,12 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -25,23 +25,23 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class RulesViewModel(
     private val repository: RoutingRuleRepository,
+    private val profiles: ProfileRepository,
     private val settingsRepository: SettingsRepository,
     ruleListDatabase: RuleListDatabase,
     vpnStateRepository: VpnStateRepository,
-    appDao: AppDao,
     installedApps: InstalledAppsSource,
     probeResults: ProbeResults,
     stored: StoredDataCache
 ) : ViewModel() {
 
-    val apps: StateFlow<List<RuleAppChoice>> = ruleAppChoicesOf(installedApps, appDao)
+    val apps: StateFlow<List<RuleAppChoice>> = ruleAppChoicesOf(installedApps, stored)
 
     val appSearch = AppSearch(installedApps, apps.map { choices -> choices.map { it.packageName } }, viewModelScope)
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
     val rules: StateFlow<List<RoutingRuleEntity>> =
-        repository.rules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+        stored.profile.map { it.rules }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     val listStates: StateFlow<Map<String, RuleListState>> =
         ruleListDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
@@ -59,7 +59,7 @@ class RulesViewModel(
     fun save(existing: RoutingRuleEntity?, match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?) {
         viewModelScope.launch(Dispatchers.IO) {
             if (existing == null) {
-                repository.add(match, raw, target, serverId, app)
+                repository.add(profiles.active().id, match, raw, target, serverId, app)
             } else {
                 repository.update(existing, match, raw, target, serverId, app)
             }

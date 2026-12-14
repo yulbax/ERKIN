@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,7 @@ fun LabeledFrame(label: String, modifier: Modifier = Modifier, content: @Composa
     Box(modifier) {
         Box(
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(top = half)
                 .drawBehind {
                     val stroke = STROKE.toPx()
@@ -53,15 +54,16 @@ fun LabeledFrame(label: String, modifier: Modifier = Modifier, content: @Composa
                 }
                 .clip(RoundedCornerShape(LabeledFrameDefaults.Corner))
         ) {
-            Box(Modifier.fillMaxSize().padding(top = half).clipToBounds(), content = content)
+            Box(Modifier.fillMaxWidth().padding(top = half).clipToBounds(), content = content)
         }
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(start = LABEL_START)
+                .padding(horizontal = LABEL_START)
                 .onSizeChanged { notch = it }
                 .padding(horizontal = LABEL_GAP)
         )

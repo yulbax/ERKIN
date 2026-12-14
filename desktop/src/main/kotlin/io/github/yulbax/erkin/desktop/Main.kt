@@ -17,12 +17,12 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberDialogState
 import dev.nucleusframework.composenativetray.tray.api.Tray
-import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.desktop.WindowMemory.Remember
-import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.ui.components.StartupMessage
 import io.github.yulbax.erkin.ui.components.StartupMessageContent
 import io.github.yulbax.erkin.ui.components.ExitConfirmDialog
@@ -52,7 +52,7 @@ import kotlin.concurrent.thread
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    DesktopShell.install(desktopSystem.newAppsChannel, fileShell.executableIcon, fileShell.revealInFolder)
+    DesktopShell.install(fileShell.executableIcon, fileShell.revealInFolder)
     val activations = Channel<Unit>(Channel.CONFLATED)
     val instance = SingleInstance(DesktopPaths.dataDir, DesktopPaths.instanceSocket)
     when (instance.claim { activations.trySend(Unit) }) {
@@ -70,13 +70,13 @@ fun main() {
 
     val koin = startKoin { modules(desktopModule, uiModule) }.koin
     CrashLog(koin.get<FileAppLog>()).catchUncaught()
-    runBlocking { koin.get<SettingsRepository>().update { NewAppsChannelPin.pinned(it, upgrading, desktopSystem.newAppsChannel) } }
+    runBlocking { koin.get<ProfileRepository>().fixNewApps(NewAppsChannelPin.channelFor(upgrading, desktopSystem.newAppsChannel)) }
     thread(isDaemon = true, name = "erkin-service-start") { koin.get<DesktopService>().connectAtLaunch() }
     val tray = koin.get<TrayHost>()
     val chrome = koin.get<WindowChrome>()
     val controller = koin.get<VpnController>()
     controller.launch()
-    autoConnect(koin.get(), koin.get(), koin.get(), koin.get())
+    autoConnect(koin.get(), koin.get(), koin.get())
 
     val vpnState = koin.get<VpnStateRepository>().state
     runBlocking { koin.get<StoredDataCache>().awaitLoaded() }
@@ -199,10 +199,11 @@ private fun showStartupMessage(message: StartupMessage) = application {
     }
 }
 
-private fun autoConnect(settings: SettingsRepository, servers: ServerRepository, apps: AppDao, launcher: VpnLauncher) {
+private fun autoConnect(settings: SettingsRepository, profiles: ProfileRepository, launcher: VpnLauncher) {
     val shouldConnect = runBlocking {
+        val profile = profiles.active()
         settings.settings.first().autoConnect &&
-            (servers.selected.first() != null || RoutedApps.from(apps.getAllAppsSnapshot()).runsWithoutServer)
+            (profile.main != MainRoute.None || RoutedApps.from(profile.channels).runsWithoutServer)
     }
     if (shouldConnect) launcher.start()
 }

@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
@@ -12,80 +13,110 @@ class BackupFormatHistoryTest {
 
     @Test
     fun appsOnlyBackupsFromVersionOneStillImport() {
-        val backup = read(1)
-        assertEquals(mapOf("org.telegram.messenger" to "VPN", "com.discord" to "BYEDPI"), backup.apps)
+        assertEquals(mapOf("org.telegram.messenger" to "VPN", "com.discord" to "BYEDPI"), active(1).apps)
     }
 
     @Test
     fun settingsStoredAsDatabaseRowsInVersionTwoStillImport() {
-        val settings = requireNotNull(read(2).settings)
+        val settings = active(2).settings
         assertEquals(1500, settings.mtu)
         assertEquals("8.8.8.8", settings.dnsRemote)
-        assertEquals(Ipv6Mode.ENABLE, settings.networkOptions().ipv6Mode)
-        assertEquals(SettingsEntity().tunStack, settings.tunStack)
+        assertEquals(Ipv6Mode.ENABLE, settings.network().ipv6Mode)
+        assertEquals(SettingsEntity().tunStack, read(2).settings?.tunStack)
     }
 
     @Test
     fun serversStoredAsDatabaseRowsInVersionThreeStillImport() {
         val backup = read(3)
-        assertEquals(1400, backup.settings?.mtu)
-        assertEquals("firefox", backup.settings?.preferredFingerprint)
+        assertEquals(1400, active(3).settings.mtu)
+        assertEquals("firefox", active(3).settings.preferredFingerprint)
         val server = requireNotNull(backup.servers).single()
         assertEquals("Example", server.name)
-        assertTrue(server.selected)
+        assertEquals(server.id, active(3).mainServer)
     }
 
     @Test
     fun versionFourBackupsStillImport() {
-        val backup = read(4)
-        assertEquals(1380, backup.settings?.mtu)
-        assertEquals(ConnectionType.VPN, backup.settings?.newAppsConnectionType(ConnectionType.DIRECT))
-        assertEquals("Example", requireNotNull(backup.servers).single().name)
+        assertEquals(1380, active(4).settings.mtu)
+        assertEquals(ConnectionType.VPN, active(4).settings.newApps(ConnectionType.DIRECT))
+        assertEquals("Example", requireNotNull(read(4).servers).single().name)
     }
 
     @Test
-    fun versionFiveBackupsStillImport() {
-        val backup = read(5)
-        assertEquals(1360, backup.settings?.mtu)
-        assertTrue(backup.settings?.blockQuic == true)
-        assertEquals("ru", requireNotNull(backup.rules).single().value)
+    fun versionFiveBackupsStillImportAndFindTheirServerWithoutAnId() {
+        assertEquals(1360, active(5).settings.mtu)
+        assertTrue(active(5).settings.blockQuic)
+        assertEquals("ru", active(5).rules.single().value)
+        assertEquals(requireNotNull(read(5).servers).single().id, active(5).mainServer)
     }
 
     @Test
     fun versionSixBackupsCarryChains() {
-        val backup = read(6)
-        val chain = requireNotNull(backup.servers).single { it.type == "chain" }
-        assertTrue(chain.selected)
-        val rule = requireNotNull(backup.rules).single()
+        val chain = requireNotNull(read(6).servers).single { it.type == "chain" }
+        assertEquals(chain.id, active(6).mainServer)
+        val rule = active(6).rules.single()
         assertEquals(RuleMatch.RULE_SET.wire, rule.type)
         assertEquals(RuleLists.country("RU").url, rule.value)
     }
 
     @Test
-    fun exportedSettingsLeaveOutDatabaseOnlyColumns() {
-        val encoded = BackupCodec.encode(AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity(mtu = 1500)))
-        assertTrue(encoded.contains("\"mtu\""))
-        assertTrue(!encoded.contains("\"id\"") && !encoded.contains("\"tunStack\""))
+    fun versionSevenBackupsCarryAppServersAndSubscriptionNames() {
+        assertEquals(mapOf("org.telegram.messenger" to 4L), active(7).appServers)
+        assertEquals("My home", requireNotNull(read(7).servers).single { it.id == 4L }.subscriptionName)
     }
 
     @Test
-    fun versionSevenBackupsCarryAppServersAndSubscriptionNames() {
-        val backup = read(7)
-        assertEquals(mapOf("org.telegram.messenger" to 4L), backup.appServers)
-        assertEquals("My home", requireNotNull(backup.servers).single { it.id == 4L }.subscriptionName)
+    fun versionTenBackupsBringTheOtherProfilesToo() {
+        val backup = read(10)
+        val (current, home, work) = requireNotNull(backup.profiles)
+
+        assertEquals(listOf(true, false, false), listOf(current, home, work).map { it.active })
+        assertEquals(listOf("", "", "Work"), listOf(current, home, work).map { it.name })
+        assertEquals(listOf(2L, null, null), listOf(current, home, work).map { it.mainGroup })
+        assertEquals(listOf(null, 6L, null), listOf(current, home, work).map { it.mainServer })
+        assertEquals(listOf(1400, 1300, 9000), listOf(current, home, work).map { it.settings.mtu })
+        assertEquals("-o1", current.settings.byeDpiArgs)
+        assertEquals(mapOf("org.telegram.messenger" to 6L), current.appServers)
+        assertEquals(mapOf("com.discord" to 5L), work.appServers)
+        assertEquals(listOf(5L), work.rules.map { it.serverId })
+        assertEquals(ServerSort.NAME, backup.settings?.serverSort())
+        assertEquals(true, backup.settings?.autoConnect)
+    }
+
+    @Test
+    fun versionElevenBackupsListTheirProfiles() {
+        val backup = read(11)
+        val (home, work) = requireNotNull(backup.profiles)
+
+        assertEquals(listOf("0c8f2a", "91be07"), listOf(home, work).map { it.uid })
+        assertEquals(listOf(6L to null, null to 2L), listOf(home, work).map { it.mainServer to it.mainGroup })
+        assertEquals(work, active(11))
+        assertEquals(backup, BackupCodec.decode(BackupCodec.encode(backup), appsCanBypass = true))
+    }
+
+    @Test
+    fun exportsLeaveOutDatabaseOnlyColumns() {
+        val encoded = BackupCodec.encode(
+            AppConfigBackup(AppConfigBackup.CURRENT_VERSION, profiles = listOf(active(5)), settings = SettingsEntity(autoConnect = true))
+        )
+        assertTrue(encoded.contains("\"autoConnect\"") && encoded.contains("\"mtu\""))
+        assertTrue(listOf("id", "tunStack", "profileId", "position").none { encoded.contains("\"$it\"") })
     }
 
     @Test
     fun anOlderBackupGetsTheSystemResolverForServerAddresses() {
-        val older = AppConfigBackup(version = 9, settings = SettingsEntity(dnsDirect = "8.8.8.8"))
-        val current = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity(dnsDirect = "8.8.8.8"))
+        fun dnsOf(version: Int) = requireNotNull(
+            BackupCodec.decode("""{"version":$version,"settings":{"dnsDirect":"8.8.8.8"}}""", appsCanBypass = true)?.profiles
+        ).single().settings.network().serviceDns
 
-        assertEquals(ServiceDns(listOf("8.8.8.8"), system = true), older.adaptedTo(appsCanBypass = true).settings?.networkOptions()?.serviceDns)
-        assertEquals(ServiceDns(listOf("8.8.8.8"), system = false), current.adaptedTo(appsCanBypass = true).settings?.networkOptions()?.serviceDns)
+        assertEquals(ServiceDns(listOf("8.8.8.8"), system = true), dnsOf(9))
+        assertEquals(ServiceDns(listOf("8.8.8.8"), system = false), dnsOf(10))
     }
+
+    private fun active(version: Int): ProfileBackup = requireNotNull(read(version).profiles).single { it.active }
 
     private fun read(version: Int): AppConfigBackup {
         val text = requireNotNull(javaClass.getResource("/backups/v$version.json")) { "missing v$version fixture" }.readText()
-        return requireNotNull(BackupCodec.decode(text)) { "v$version backup no longer imports" }
+        return requireNotNull(BackupCodec.decode(text, appsCanBypass = true)) { "v$version backup no longer imports" }
     }
 }

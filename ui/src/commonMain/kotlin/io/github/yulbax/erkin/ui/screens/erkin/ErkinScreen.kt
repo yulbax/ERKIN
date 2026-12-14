@@ -452,7 +452,7 @@ private fun shareText(servers: ServersUiState, groupId: Long): String? = when (v
 
 @Composable
 private fun mainServerLabel(c: ErkinScreenContent, server: ServerEntity): String =
-    c.servers.tree.wholeGroupOf(server)?.let { group -> wholeGroupName(group.displayName) }
+    c.servers.tree.wholeGroup?.let { group -> wholeGroupName(group.displayName) }
         ?: listOfNotNull(serverName(server.name), server.type.takeIf { server.kind is ServerKind.Link }).joinToString(" · ")
 
 internal class ErkinScreenContent(
@@ -648,7 +648,7 @@ private fun ChannelsRow(c: ErkinScreenContent, cardBelow: Boolean = false) {
             noServers = c.servers.noServers,
             latencyMs = c.stats.vpnLatencyMs,
             country = c.stats.vpnCountry,
-            wholeGroup = c.servers.tree.wholeGroupOf(c.servers.selected) != null,
+            wholeGroup = c.servers.tree.wholeGroup != null,
             groupHealth = c.stats.groupHealth,
             shape = if (cardBelow) RoundedCornerShape(topStart = corner) else RoundedCornerShape(bottomStart = corner),
             topInset = topInset,

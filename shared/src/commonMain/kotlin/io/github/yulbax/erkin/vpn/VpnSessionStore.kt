@@ -1,42 +1,40 @@
 package io.github.yulbax.erkin.vpn
 
-import io.github.yulbax.erkin.data.App
-import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
+import io.github.yulbax.erkin.data.server.MainServer
 import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.data.server.ServerOperationResult
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
-import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.data.server.ServerOperationResult
+import io.github.yulbax.erkin.data.server.resolve
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 import kotlinx.coroutines.flow.Flow
 
 data class SessionInputs(
-    val selected: ServerEntity?,
+    val profile: Profile,
     val servers: List<ServerEntity>,
-    val settings: SettingsEntity,
-    val apps: List<App>,
-    val rules: List<RoutingRule> = emptyList(),
-    val newAppsChannel: ConnectionType = ConnectionType.BYPASS,
-    val subscriptionRules: AppliedSubscriptionRules? = null,
-    val wholeGroup: WholeGroup? = null
-)
+    val groups: List<ServerGroupEntity> = emptyList(),
+    val balancerMode: BalancerMode = BalancerMode.DEFAULT,
+    val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH
+) {
+    val main: MainServer = profile.main.resolve(servers, groups.associateBy { it.id })
 
-data class WholeGroup(val id: Long, val name: String)
+    val mainGroup: ServerGroupEntity? get() = main.server?.groupId?.let { id -> groups.firstOrNull { it.id == id } }
+
+    val subscriptionRules: AppliedSubscriptionRules? get() = mainGroup?.appliedRules
+}
 
 interface VpnSessionStore {
-    suspend fun refreshServers()
+    fun inputs(): Flow<SessionInputs>
 
     suspend fun load(): SessionInputs
 
-    fun routingChanges(): Flow<Unit>
-
-    fun byeDpiArgsChanges(): Flow<String>
-
-    suspend fun selectedGroup(): ServerGroupEntity?
+    suspend fun refreshServers()
 
     suspend fun refreshSubscription(groupId: Long): ServerOperationResult
 
     suspend fun refreshDueSubscriptions()
 
-    suspend fun select(server: ServerEntity)
+    suspend fun select(profile: ProfileId, server: ServerEntity)
 }

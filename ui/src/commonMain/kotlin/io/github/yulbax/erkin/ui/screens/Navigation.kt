@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import io.github.yulbax.erkin.ui.screens.connections.AppConnections
@@ -37,6 +38,7 @@ import io.github.yulbax.erkin.ui.screens.docs.DocArticle
 import io.github.yulbax.erkin.ui.screens.docs.DocPage
 import io.github.yulbax.erkin.ui.screens.docs.Docs
 import io.github.yulbax.erkin.ui.screens.erkin.ErkinScreen
+import io.github.yulbax.erkin.ui.screens.profiles.Profiles
 import io.github.yulbax.erkin.ui.screens.rules.RuleSets
 import io.github.yulbax.erkin.ui.screens.rules.Rules
 import io.github.yulbax.erkin.ui.screens.settings.Settings
@@ -103,6 +105,12 @@ sealed class Screen(
         icon = IconSource.Vector(Icons.Filled.Settings)
     )
 
+    object Profiles : Screen(
+        route = "profiles",
+        title = Res.string.profiles_title,
+        icon = IconSource.Vector(Icons.Filled.Layers)
+    )
+
     object Chains : Screen(
         route = "chains",
         title = Res.string.chains_title,
@@ -164,6 +172,7 @@ val primaryNavPages = listOf(
     Screen.Rules,
     Screen.Chains,
     Screen.ByeDpi,
+    Screen.Profiles,
     Screen.Settings,
     Screen.Logs
 )
@@ -219,6 +228,7 @@ fun ErkinNavHost(
         composable(Screen.Rules.route) { Rules(onOpenRuleSets = { navController.navigate(Screen.RuleSets.route) }) }
         composable(Screen.RuleSets.route) { RuleSets() }
         composable(Screen.Chains.route) { Chains() }
+        composable(Screen.Profiles.route) { Profiles() }
         composable(Screen.Settings.route) { Settings(updates = updates) }
         composable(Screen.Logs.route) { Logs() }
         composable(Screen.Support.route) { Support() }

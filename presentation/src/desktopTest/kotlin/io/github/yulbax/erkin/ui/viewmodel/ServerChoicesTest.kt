@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.ui.viewmodel
 import io.github.yulbax.erkin.data.server.ServerTree
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.profile.MainRoute
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ProxyChain
@@ -30,8 +31,8 @@ class ServerChoicesTest {
 
     @Test
     fun aServerChosenOnPurposeIsShownByNameEvenWhileItIsTheMainOne() {
-        val main = ServerEntity(id = 3, name = "Amsterdam", selected = true)
-        val withMain = ServerChoices(ServerTree(listOf(main, exit)))
+        val main = ServerEntity(id = 3, name = "Amsterdam")
+        val withMain = ServerChoices(ServerTree(listOf(main, exit), route = MainRoute.Server(main.id)))
 
         assertEquals(CurrentServer.Bound(3), withMain.current(ConnectionType.VPN, 3))
         assertEquals(ServerLabel("Amsterdam", isChain = false), withMain.label(ConnectionType.VPN, 3))

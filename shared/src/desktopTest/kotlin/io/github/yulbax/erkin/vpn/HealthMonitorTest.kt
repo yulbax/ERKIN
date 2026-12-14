@@ -1,9 +1,6 @@
 package io.github.yulbax.erkin.vpn
 
-import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.data.server.ServerOperationResult
-import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.ProbeFailure
@@ -15,8 +12,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
@@ -229,9 +224,10 @@ class HealthMonitorTest {
         val runningOnlyFlags = ConcurrentLinkedQueue<Boolean>()
         val countryAsked = AtomicInteger()
         val measured = ConcurrentHashMap<Long, AtomicInteger>().apply { (1L..3L).forEach { put(it, AtomicInteger()) } }
+        private val store = FixedStore(sessionInputs(servers = (1L..3L).map { ServerEntity(id = it, name = "s$it") }))
 
         suspend fun watch(timeoutMs: Long = 2_000, until: () -> Boolean): Boolean {
-            val latency = ServerLatencyProbe(Store) { proxies, _, _, _, _, runningOnly ->
+            val latency = ServerLatencyProbe(store) { proxies, _, _, _, _, runningOnly ->
                 runningOnlyFlags += runningOnly
                 val tag = proxies.single().tag
                 val id = checkNotNull(ProxyTag.serverId(tag))
@@ -280,18 +276,6 @@ class HealthMonitorTest {
     private class Channels(private val byeDpiUp: Boolean, private val lookUp: suspend () -> String?) : ChannelProbe {
         override suspend fun byeDpiReachable(port: Int): Boolean = byeDpiUp
         override suspend fun country(engine: VpnEngine): String? = lookUp()
-    }
-
-    private object Store : VpnSessionStore {
-        private val servers = (1L..3L).map { ServerEntity(id = it, name = "s$it") }
-        override suspend fun refreshServers() = Unit
-        override suspend fun load() = SessionInputs(servers.first(), servers, SettingsEntity(), emptyList())
-        override fun routingChanges(): Flow<Unit> = emptyFlow()
-        override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
-        override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = ServerOperationResult.EmptySubscription
-        override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(server: ServerEntity) = Unit
     }
 
     private object FakeEngine : VpnEngine {

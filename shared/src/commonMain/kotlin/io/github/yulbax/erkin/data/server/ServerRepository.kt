@@ -4,6 +4,8 @@ import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.BackupCodec
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.proxy.ParsedServer
 import io.github.yulbax.erkin.proxy.SubscriptionParser
@@ -27,8 +29,8 @@ class ServerRepository(
     private val log: AppLog
 ) {
     val servers: Flow<List<ServerEntity>> = serverDao.observeAll()
-    val selected: Flow<ServerEntity?> = serverDao.observeSelected()
     val groups: Flow<List<ServerGroupEntity>> = database.serverGroupDao().observeAll()
+    private val profileDao = database.profileDao()
 
     suspend fun add(
         raw: String,
@@ -160,7 +162,7 @@ class ServerRepository(
             val members = all.filter { it.groupId == source.id }
             val copyId = groups.insert(source.copy(id = 0, name = copyName(groups.findAll(url)), currentId = null))
             val copied = serverDao.insertAll(
-                members.map { it.copy(id = 0, groupId = copyId, selected = false, hidden = it.id !in ids) }
+                members.map { it.copy(id = 0, groupId = copyId, hidden = it.id !in ids) }
             )
             val order = all.map { it.id }
             val after = all.indexOfLast { it.groupId == source.id } + 1
@@ -198,10 +200,8 @@ class ServerRepository(
 
     suspend fun dissolveGroup(id: Long) {
         reshape {
-            val groups = database.serverGroupDao()
-            if (groups.get(id)?.kind != GroupKind.Local) return@reshape
+            if (database.serverGroupDao().get(id)?.kind != GroupKind.Local) return@reshape
             serverDao.moveToGroup(serverDao.getAll().filter { it.groupId == id }.map { it.id }, null)
-            groups.delete(id)
         }
     }
 
@@ -244,9 +244,11 @@ class ServerRepository(
             }
         }
         val chained = all.mapNotNull { (it.kind as? ServerKind.Chain)?.chain }
-        val (kept, stale) = unmatched.partition { server -> server.selected || chained.any { it.uses(server.id) } }
-        serverDao.deleteMany(stale)
-        clearServers(stale)
+        val running = profileDao.rows().firstOrNull { it.active }?.main
+        val (kept, stale) = unmatched.partition { server ->
+            running == MainRoute.Server(server.id) || chained.any { it.uses(server.id) }
+        }
+        remove(stale)
 
         val listed = orderedIds + kept.map { it.id }
         val groupIds = if (keepsOwnOrder()) {
@@ -259,7 +261,6 @@ class ServerRepository(
         val anchor = all.indexOfFirst { it.groupId == stored.id }
             .let { first -> if (first < 0) others.size else all.take(first).count { it.id in others } }
         serverDao.reorder(others.take(anchor) + groupIds + others.drop(anchor))
-        pickSelection(preferredId = orderedIds.firstOrNull())
 
         val usage = subscription.info.usage
         subscriptions.update(
@@ -281,7 +282,7 @@ class ServerRepository(
             added = matches.count { it == null },
             updated = updated,
             removed = stale.size,
-            selectedDropped = kept.any { it.selected }
+            selectedDropped = kept.any { running == MainRoute.Server(it.id) }
         )
     }
 
@@ -299,29 +300,34 @@ class ServerRepository(
 
     suspend fun applySort() = reshape {}
 
-    suspend fun select(server: ServerEntity) {
+    suspend fun select(profile: ProfileId, server: ServerEntity) {
         change {
-            serverDao.selectExclusive(server.id)
+            setMain(profile, MainRoute.Server(server.id))
             server.groupId?.let { database.serverGroupDao().setWholeGroup(it, false) }
         }
     }
 
-    suspend fun selectGroup(groupId: Long) {
-        change { selectShownServer(groupId) }
-    }
-
-    suspend fun selectWholeGroup(groupId: Long) {
+    suspend fun selectGroup(profile: ProfileId, groupId: Long) {
         change {
-            if (selectShownServer(groupId)) database.serverGroupDao().setWholeGroup(groupId, true)
+            val group = database.serverGroupDao().get(groupId) ?: return@change
+            val shown = serverDao.getAll().filter { it.groupId == groupId }.offered().ifEmpty { return@change }
+            setMain(profile, if (group.wholeGroup) MainRoute.WholeGroup(groupId) else MainRoute.Server(shown.shownServer(group.currentId).id))
         }
     }
 
-    private suspend fun selectShownServer(groupId: Long): Boolean {
-        val group = database.serverGroupDao().get(groupId) ?: return false
-        val shown = serverDao.getAll().filter { it.groupId == groupId }.offered().ifEmpty { return false }
-        serverDao.selectExclusive(shown.shownServer(group.currentId).id)
-        return true
+    suspend fun selectWholeGroup(profile: ProfileId, groupId: Long) {
+        change {
+            if (serverDao.getAll().offered().none { it.groupId == groupId }) return@change
+            setMain(profile, MainRoute.WholeGroup(groupId))
+            database.serverGroupDao().setWholeGroup(groupId, true)
+        }
     }
+
+    private suspend fun setMain(profile: ProfileId, route: MainRoute) = profileDao.setMain(
+        profileId = profile.value,
+        serverId = (route as? MainRoute.Server)?.id,
+        groupId = (route as? MainRoute.WholeGroup)?.groupId
+    )
 
     suspend fun saveChain(existing: ServerEntity?, name: String, chain: ProxyChain): Boolean {
         val servers = serverDao.getAll().filter { it.isLink }.associateBy { it.id }
@@ -335,10 +341,9 @@ class ServerRepository(
         val title = name.trim().ifBlank { (hopNames + servers.getValue(chain.exitId).name).joinToString(" → ") }
         reshape {
             if (existing == null) {
-                val id = serverDao.appendChain(
+                serverDao.appendChain(
                     ServerEntity(name = title, type = ProxyChain.TYPE, link = "", outboundJson = chain.encode())
                 )
-                pickSelection(preferredId = id)
             } else {
                 serverDao.updateConfig(existing.id, title, ProxyChain.TYPE, "", chain.encode())
             }
@@ -352,11 +357,9 @@ class ServerRepository(
             val orphanedChains = serverDao.getAll().filter { server ->
                 server.id !in ids && (server.kind as? ServerKind.Chain)?.chain?.let { chain -> ids.any(chain::uses) } == true
             }
-            serverDao.deleteMany(servers + orphanedChains)
-            clearServers(servers + orphanedChains)
-            pickSelection()
+            remove(servers + orphanedChains)
             if (serverDao.getAll().isEmpty()) {
-                database.appDao().reassignConnectionType(ConnectionType.VPN, ConnectionType.DIRECT)
+                profileDao.rows().forEach { profileDao.reassign(it.id, ConnectionType.VPN, ConnectionType.DIRECT) }
             }
         }
     }
@@ -368,25 +371,33 @@ class ServerRepository(
             val changing = all.filter { it.id in ids && it.hidden != hidden && it.groupId?.let(groups::get)?.hidesServers == true }
             if (changing.isEmpty()) return@reshape
             val changingIds = changing.mapTo(HashSet()) { it.id }
+            if (hidden) handOver(changingIds)
             serverDao.setHidden(changingIds.toList(), hidden)
-            val selected = all.firstOrNull { it.selected }
-            if (hidden && selected != null && selected.id in changingIds) {
-                val visible = all.filter { !it.hidden && it.id !in changingIds }
-                (visible.firstOrNull { it.groupId == selected.groupId } ?: visible.firstOrNull())?.let { serverDao.selectExclusive(it.id) }
-            }
         }
     }
 
-    suspend fun unbindServers(ids: Collection<Long>) {
-        if (ids.isEmpty()) return
-        database.transaction { clearServerIds(ids.toList()) }
+    private suspend fun remove(servers: List<ServerEntity>) {
+        if (servers.isEmpty()) return
+        handOver(servers.mapTo(HashSet()) { it.id })
+        serverDao.deleteMany(servers)
     }
 
-    private suspend fun clearServers(servers: List<ServerEntity>) = clearServerIds(servers.map { it.id })
-
-    private suspend fun clearServerIds(ids: List<Long>) {
-        database.appDao().clearServers(ids)
-        database.routingRuleDao().clearServers(ids)
+    private suspend fun handOver(leaving: Set<Long>) {
+        val all = serverDao.getAll()
+        val staying = all.offered().filterNot { it.id in leaving }
+        if (staying.isEmpty()) return
+        profileDao.rows().forEach { profile ->
+            val neighbour = when (val main = profile.main) {
+                MainRoute.None -> return@forEach
+                is MainRoute.WholeGroup -> if (staying.any { it.groupId == main.groupId }) return@forEach else null
+                is MainRoute.Server -> {
+                    if (main.id !in leaving) return@forEach
+                    val group = all.first { it.id == main.id }.groupId
+                    staying.firstOrNull { group != null && it.groupId == group }
+                }
+            }
+            setMain(ProfileId(profile.id), neighbour?.let { MainRoute.Server(it.id) } ?: MainRoute.None)
+        }
     }
 
     suspend fun refreshDescriptors() {
@@ -417,29 +428,29 @@ class ServerRepository(
         }
     }
 
-    suspend fun serverDiagnostics(): List<String> = serverDao.getAll().map { server ->
+    suspend fun serverDiagnostics(): List<String> {
+        val running = profileDao.rows().firstOrNull { it.active }?.main
+        return serverDao.getAll().map { describe(it, selected = running == MainRoute.Server(it.id)) }
+    }
+
+    private fun describe(server: ServerEntity, selected: Boolean): String {
         when (server.kind) {
-            is ServerKind.Chain -> return@map "id=${server.id} type=chain chain=${server.outboundJson} selected=${server.selected}"
+            is ServerKind.Chain -> return "id=${server.id} type=chain chain=${server.outboundJson} selected=$selected"
             is ServerKind.Link -> Unit
         }
         val parsed = LinkParser.parse(server.link)
-        buildString {
+        return buildString {
             append("id=").append(server.id)
             append(" type=").append(server.type)
             if (server.protocol == null) append(" (unknown to this build)")
             append(" parses=").append(parsed != null)
             if (parsed != null) append(" fresh=").append(parsed.proxyJson() == server.outboundJson)
-            append(" selected=").append(server.selected)
+            append(" selected=").append(selected)
             append(" group=").append(server.groupId != null)
         }
     }
 
-    suspend fun ensureSelection(preferredId: Long? = null) {
-        pickSelection(preferredId)
-        settleGroups()
-    }
-
-    private suspend fun <T> change(block: suspend () -> T): T = database.transaction { block().also { settleGroups() } }
+    private suspend fun <T> change(block: suspend () -> T): T = database.transaction { block().also { settle() } }
 
     private suspend fun <T> reshape(block: suspend () -> T): T = change { block().also { settleOrder() } }
 
@@ -450,23 +461,12 @@ class ServerRepository(
         if (order != all.map { it.id }) serverDao.reorder(order)
     }
 
-    private suspend fun settleGroups() {
+    suspend fun settle() {
         val groups = database.serverGroupDao()
+        profileDao.leaveEmptiedGroups()
         groups.deleteEmpty()
         groups.syncRemembered()
-    }
-
-    private suspend fun pickSelection(preferredId: Long? = null) {
-        if (serverDao.getSelected() != null) return
-        val id = preferredId ?: firstRowServer()?.id ?: return
-        serverDao.selectExclusive(id)
-    }
-
-    private suspend fun firstRowServer(): ServerEntity? {
-        val all = serverDao.getAll()
-        val first = all.firstOrNull() ?: return null
-        val group = first.groupId?.let { database.serverGroupDao().get(it) } ?: return first
-        return all.filter { it.groupId == group.id }.shownServer(group.currentId)
+        profileDao.settleMains()
     }
 
     private fun AddTarget.named(name: String): AddTarget = when (this) {
@@ -482,8 +482,7 @@ class ServerRepository(
                 is AddTarget.Group -> target.id.takeIf { groups.get(it)?.kind?.acceptsServers == true }
                 is AddTarget.Main -> if (servers.size > 1) groups.insert(ServerGroupEntity(name = target.newGroupName)) else null
             }
-            val ids = serverDao.appendAll(servers.map { it.toEntity(groupId) })
-            pickSelection(preferredId = ids.firstOrNull())
+            serverDao.appendAll(servers.map { it.toEntity(groupId) })
         }
         return ServerOperationResult.Success(affected = servers.size)
     }

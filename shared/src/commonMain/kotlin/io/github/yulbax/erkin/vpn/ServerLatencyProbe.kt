@@ -60,7 +60,7 @@ class ServerLatencyProbe(
         val plans = queued.mapNotNull { server ->
             runCatching { EngineConfigComposer.proxiesFor(server, inputs.servers) }.getOrNull()?.let { server.id to it }
         }
-        return Plans(plans, inputs.settings.networkOptions())
+        return Plans(plans, inputs.profile.network)
     }
 
     private data class Plans(val proxies: List<Pair<Long, List<EngineProxy>>>, val options: NetworkOptions)

@@ -11,6 +11,7 @@ import io.github.yulbax.erkin.cli.screens.TuiModels
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Glyph
+import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListException
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -33,7 +34,7 @@ internal class RuleSetEntry(val url: String, val name: String, val state: RuleLi
 
 internal class RuleSetsView(
     val states: Map<String, RuleListState>,
-    val usage: Map<String, Int>,
+    val usage: Map<String, List<RoutingRuleEntity>>,
     val choices: ServerChoices,
     val apps: List<RuleAppChoice>,
     appSearch: AppSearch
@@ -89,9 +90,9 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
 
     fun delete(view: RuleSetsView, entry: RuleSetEntry) {
         val message = Tr(Text.rule_set_delete_message, entry.name)
-        val used = view.usage[entry.url] ?: 0
-        val question = if (used > 0) "$message ${Tr(Text.rule_set_delete_rules, used)}" else message
-        navigator.ask(Ask.Confirm(question) { viewModel.delete(entry.url) })
+        val using = view.usage[entry.url].orEmpty()
+        val question = if (using.isNotEmpty()) "$message ${Tr(Text.rule_set_delete_rules, using.size)}" else message
+        navigator.ask(Ask.Confirm(question) { viewModel.delete(entry.url, using) })
     }
 
     fun update(entry: RuleSetEntry) {

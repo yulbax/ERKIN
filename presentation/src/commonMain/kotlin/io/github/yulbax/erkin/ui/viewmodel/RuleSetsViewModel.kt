@@ -2,8 +2,9 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.InstalledAppsSource
+import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -11,7 +12,6 @@ import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnCommandBus
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.vpn.core.RuleListSource
-import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
@@ -28,15 +28,15 @@ import kotlin.time.Duration.Companion.milliseconds
 class RuleSetsViewModel(
     private val ruleListDatabase: RuleListDatabase,
     private val ruleRepository: RoutingRuleRepository,
+    private val profiles: ProfileRepository,
     private val commandBus: VpnCommandBus,
     vpnStateRepository: VpnStateRepository,
-    appDao: AppDao,
     installedApps: InstalledAppsSource,
     probeResults: ProbeResults,
     stored: StoredDataCache
 ) : ViewModel() {
 
-    val apps: StateFlow<List<RuleAppChoice>> = ruleAppChoicesOf(installedApps, appDao)
+    val apps: StateFlow<List<RuleAppChoice>> = ruleAppChoicesOf(installedApps, stored)
 
     val appSearch = AppSearch(installedApps, apps.map { choices -> choices.map { it.packageName } }, viewModelScope)
 
@@ -45,8 +45,7 @@ class RuleSetsViewModel(
     val states: StateFlow<Map<String, RuleListState>> =
         ruleListDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
-    val usage: StateFlow<Map<String, Int>> = ruleRepository.rules
-        .map { rules -> rules.mapNotNull { it.toRule()?.let(RuleLists::url) }.groupingBy { it }.eachCount() }
+    val usage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byRuleSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
     fun normalizeLink(raw: String): String? = RuleValues.Link.normalize(raw)
@@ -79,9 +78,9 @@ class RuleSetsViewModel(
         viewModelScope.launch { ruleListDatabase.rename(url, name) }
     }
 
-    fun delete(url: String) {
+    fun delete(url: String, rules: List<RoutingRuleEntity>) {
         viewModelScope.launch(Dispatchers.IO) {
-            ruleRepository.deleteUsing(url)
+            ruleRepository.delete(rules)
             ruleListDatabase.delete(url)
             commandBus.reload()
         }
@@ -89,8 +88,9 @@ class RuleSetsViewModel(
 
     fun createRule(match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?, companions: List<String> = emptyList()) {
         viewModelScope.launch(Dispatchers.IO) {
-            ruleRepository.add(match, raw, target, serverId, app)
-            companions.forEach { url -> ruleRepository.add(RuleMatch.RULE_SET, url, target, serverId, app) }
+            val profile = profiles.active().id
+            ruleRepository.add(profile, match, raw, target, serverId, app)
+            companions.forEach { url -> ruleRepository.add(profile, RuleMatch.RULE_SET, url, target, serverId, app) }
         }
     }
 }

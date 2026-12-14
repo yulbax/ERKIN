@@ -67,7 +67,7 @@
     <string name="export_logs">Экспорт логов</string>
     <string name="export_app_config">Экспорт настроек приложений</string>
     <string name="import_app_config">Импорт настроек приложений</string>
-    <string name="import_done">Приложения: %1$d применено, %2$d после установки · Серверы: %3$d добавлено · Правила: %4$d добавлено</string>
+    <string name="import_done">Профили: %1$d добавлено, %2$d уже были · Серверы: %3$d добавлено</string>
     <string name="import_failed">Не удалось импортировать: %1$s</string>
     <string name="import_invalid_file">Неверный или нечитаемый файл</string>
     <string name="backup_export_title">Что экспортировать</string>
@@ -181,7 +181,7 @@
     <string name="byedpi_pin">Закрепить</string>
     <string name="byedpi_unpin">Открепить</string>
     <string name="byedpi_delete_title">Удалить стратегии?</string>
-    <string name="byedpi_delete_message">Удалить выбранные стратегии (%1$d)? Активная останется.</string>
+    <string name="byedpi_delete_message">Удалить выбранные стратегии (%1$d)? Те, что используются в профилях, останутся.</string>
     <string name="network_cellular">Мобильная</string>
     <string name="network_unknown">Сеть</string>
     <string name="unnamed_server">(без имени)</string>
@@ -353,7 +353,7 @@
     <string name="rename">Переименовать</string>
     <string name="rule_set_delete_title">Удалить набор?</string>
     <string name="rule_set_delete_message">Набор «%1$s» будет удалён.</string>
-    <string name="rule_set_delete_rules">Правила с этим набором (%1$d) тоже будут удалены.</string>
+    <string name="rule_set_delete_rules">Правила с этим набором во всех профилях (%1$d) тоже будут удалены.</string>
     <string name="rule_list_entries">Записей: %1$s, обновлён %2$s</string>
     <string name="rule_list_downloading">Загрузка…</string>
     <string name="rule_list_missing">Не загружен</string>
@@ -510,4 +510,24 @@
     <string name="palette">Палитра</string>
     <string name="palette_system">Системная</string>
     <string name="palette_neon_sunset">Неоновый закат</string>
+    <string name="profiles_title">Профили</string>
+    <string name="profiles_frame">Профили · %1$d</string>
+    <string name="profile_default_name">Основной</string>
+    <string name="profile_contents">В профиле «%1$s»</string>
+    <plurals name="profile_apps">
+        <item quantity="one">%1$d приложение</item>
+        <item quantity="few">%1$d приложения</item>
+        <item quantity="many">%1$d приложений</item>
+        <item quantity="other">%1$d приложения</item>
+    </plurals>
+    <string name="profile_summary">%1$s · %2$s</string>
+    <string name="profile_fact_apps">Приложения со своим каналом</string>
+    <string name="profile_fact_server">Сервер</string>
+    <string name="profile_no_server">Не выбран</string>
+    <string name="profile_shared_note">Серверы и подписки общие для всех профилей.</string>
+    <string name="profile_new">Новый профиль</string>
+    <string name="profile_new_hint">Новый профиль начинается с копии текущего и сразу становится активным.</string>
+    <string name="profile_delete_title">Удалить профиль?</string>
+    <string name="profile_delete_message">Профиль «%1$s» будет удалён вместе с каналами приложений и правилами. Серверы останутся.</string>
+    <string name="backup_settings">Общие настройки</string>
 </resources>

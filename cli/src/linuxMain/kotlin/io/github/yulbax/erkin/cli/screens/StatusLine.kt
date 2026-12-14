@@ -105,7 +105,7 @@ private fun TuiFrame.rateBlock(arrow: String, rate: Long) {
 }
 
 internal fun ServersUiState.mainServerLabel(): String? = selected?.let { server ->
-    tree.wholeGroupOf(server)?.let { wholeGroupName(it.displayName) } ?: serverName(server.name)
+    tree.wholeGroup?.let { wholeGroupName(it.displayName) } ?: serverName(server.name)
 }
 
 private fun VpnState.title(): String = Tr(

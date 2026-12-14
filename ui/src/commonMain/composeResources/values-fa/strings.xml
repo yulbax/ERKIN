@@ -67,7 +67,7 @@
     <string name="export_logs">خروجی گرفتن گزارش‌ها</string>
     <string name="export_app_config">خروجی پیکربندی برنامه‌ها</string>
     <string name="import_app_config">ورود پیکربندی برنامه‌ها</string>
-    <string name="import_done">برنامه‌ها: %1$d اعمال، %2$d پس از نصب · سرورها: %3$d افزوده · قوانین: %4$d افزوده</string>
+    <string name="import_done">پروفایل‌ها: %1$d افزوده شد، %2$d از قبل بود · سرورها: %3$d افزوده شد</string>
     <string name="import_failed">ورود ناموفق بود: %1$s</string>
     <string name="import_invalid_file">فایل نامعتبر یا غیرقابل‌خواندن</string>
     <string name="backup_export_title">چه چیزی صادر شود</string>
@@ -179,7 +179,7 @@
     <string name="byedpi_pin">سنجاق کردن</string>
     <string name="byedpi_unpin">برداشتن سنجاق</string>
     <string name="byedpi_delete_title">استراتژی‌ها حذف شوند؟</string>
-    <string name="byedpi_delete_message">%1$d استراتژی انتخاب‌شده حذف شوند؟ استراتژی فعال باقی می‌ماند.</string>
+    <string name="byedpi_delete_message">%1$d استراتژی انتخاب‌شده حذف شوند؟ آن‌هایی که در پروفایل‌ها استفاده می‌شوند باقی می‌مانند.</string>
     <string name="network_cellular">موبایل</string>
     <string name="network_unknown">شبکه</string>
     <string name="unnamed_server">(بدون نام)</string>
@@ -347,7 +347,7 @@
     <string name="rename">تغییر نام</string>
     <string name="rule_set_delete_title">مجموعه حذف شود؟</string>
     <string name="rule_set_delete_message">«%1$s» حذف خواهد شد.</string>
-    <string name="rule_set_delete_rules">قوانینی که از آن استفاده می‌کنند (%1$d) نیز حذف خواهند شد.</string>
+    <string name="rule_set_delete_rules">قوانین دارای این مجموعه در همهٔ پروفایل‌ها (%1$d) نیز حذف خواهند شد.</string>
     <string name="rule_list_entries">%1$s مورد، به‌روزرسانی %2$s</string>
     <string name="rule_list_downloading">در حال دانلود…</string>
     <string name="rule_list_missing">دانلود نشده</string>
@@ -492,4 +492,22 @@
     <string name="palette">پالت</string>
     <string name="palette_system">سیستم</string>
     <string name="palette_neon_sunset">غروب نئونی</string>
+    <string name="profiles_title">پروفایل‌ها</string>
+    <string name="profiles_frame">پروفایل‌ها · %1$d</string>
+    <string name="profile_default_name">اصلی</string>
+    <string name="profile_contents">در پروفایل «%1$s»</string>
+    <plurals name="profile_apps">
+        <item quantity="one">%1$d برنامه</item>
+        <item quantity="other">%1$d برنامه</item>
+    </plurals>
+    <string name="profile_summary">%1$s · %2$s</string>
+    <string name="profile_fact_apps">برنامه‌ها با کانال خودشان</string>
+    <string name="profile_fact_server">سرور</string>
+    <string name="profile_no_server">انتخاب نشده</string>
+    <string name="profile_shared_note">سرورها و اشتراک‌ها بین همهٔ پروفایل‌ها مشترک‌اند.</string>
+    <string name="profile_new">پروفایل جدید</string>
+    <string name="profile_new_hint">پروفایل جدید با یک کپی از پروفایل فعلی شروع می‌شود و بلافاصله فعال می‌شود.</string>
+    <string name="profile_delete_title">پروفایل حذف شود؟</string>
+    <string name="profile_delete_message">پروفایل «%1$s» همراه با کانال‌های برنامه‌ها و قوانینش حذف می‌شود. سرورها می‌مانند.</string>
+    <string name="backup_settings">تنظیمات عمومی</string>
 </resources>

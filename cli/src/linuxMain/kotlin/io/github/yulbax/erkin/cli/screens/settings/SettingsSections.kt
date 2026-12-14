@@ -72,7 +72,7 @@ internal fun settingSections(session: SettingsSession, view: SettingsView): List
     )
 }
 
-private fun dnsSummary(addresses: List<String>): String {
+internal fun dnsSummary(addresses: List<String>): String {
     val rest = addresses.size - 1
     return if (rest > 0) Tr(Text.dns_summary_more, addresses.first(), rest) else addresses.firstOrNull().orEmpty()
 }

@@ -368,7 +368,7 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
                     val message = if (result.error != null) {
                         importFailedFormat.format(result.error)
                     } else {
-                        importDoneFormat.format(result.applied, result.deferred, result.serversAdded, result.rulesAdded)
+                        importDoneFormat.format(result.profilesAdded, result.profilesSkipped, result.serversAdded)
                     }
                     showMessage(message)
                 }
@@ -410,10 +410,9 @@ private fun BackupSelectionDialog(
 
 private val BackupSection.title: StringResource
     get() = when (this) {
-        BackupSection.SETTINGS -> Res.string.settings
-        BackupSection.APPS -> Res.string.applications
+        BackupSection.PROFILES -> Res.string.profiles_title
         BackupSection.SERVERS -> Res.string.backup_servers
-        BackupSection.RULES -> Res.string.rules_title
+        BackupSection.SETTINGS -> Res.string.backup_settings
         BackupSection.HWID -> Res.string.hwid
     }
 

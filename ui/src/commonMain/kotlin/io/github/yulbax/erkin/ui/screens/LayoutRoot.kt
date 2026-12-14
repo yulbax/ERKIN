@@ -68,7 +68,7 @@ import io.github.yulbax.erkin.ui.viewmodel.UpdateViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
-import io.github.yulbax.erkin.data.server.ServerRepository
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import androidx.compose.material3.SnackbarResult
 import org.koin.compose.koinInject
 import kotlinx.coroutines.flow.map
@@ -303,7 +303,7 @@ private const val REPOSITORY_URL = "https://github.com/yulbax/ERKIN"
 @Composable
 private fun UnreachableServersMessage(snackbarHostState: SnackbarHostState) {
     val states = koinInject<VpnStateRepository>()
-    val servers = koinInject<ServerRepository>()
+    val profiles = koinInject<ProfileRepository>()
     val message = stringResource(Res.string.servers_unreachable_message)
     val useMain = stringResource(Res.string.servers_use_main)
     LaunchedEffect(states, message, useMain) {
@@ -312,8 +312,9 @@ private fun UnreachableServersMessage(snackbarHostState: SnackbarHostState) {
             .distinctUntilChanged { old, new -> old.isNotEmpty() == new.isNotEmpty() }
             .filter { it.isNotEmpty() }
             .collectLatest { down ->
+                val profile = profiles.active().id
                 val result = snackbarHostState.showSnackbar(message, actionLabel = useMain, duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) servers.unbindServers(down)
+                if (result == SnackbarResult.ActionPerformed) profiles.useMainServer(profile, insteadOf = down)
             }
     }
 }

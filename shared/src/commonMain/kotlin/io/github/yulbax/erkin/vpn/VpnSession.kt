@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.data.server.MainServer
 import io.github.yulbax.erkin.rulelist.InstalledRuleList
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ByeDpiArgs
@@ -15,6 +16,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -77,8 +80,8 @@ class VpnSession(
         appliedConfig = null
         store.refreshServers()
         val inputs = store.load()
-        missedChecks.toSwitch = inputs.settings.missesBeforeSwitch()
-        byeDpiArgs = ByeDpiArgs.parse(inputs.settings.byeDpiArgs)
+        missedChecks.toSwitch = inputs.missesToSwitch
+        byeDpiArgs = ByeDpiArgs.parse(inputs.profile.byeDpiArgs)
         byeDpiPort = freeLoopbackPort()
         val config = EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists)
         log.i(
@@ -102,22 +105,21 @@ class VpnSession(
     suspend fun reload(): ReloadOutcome {
         if (!isRunning) return ReloadOutcome.Done
         val inputs = store.load()
-        missedChecks.toSwitch = inputs.settings.missesBeforeSwitch()
+        missedChecks.toSwitch = inputs.missesToSwitch
         val current = checkNotNull(appliedConfig) { "VPN has no applied config" }
         val desired = runCatching { EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists) }.getOrElse { error ->
-            if (inputs.selected == null) {
+            if (inputs.main == MainServer.None) {
                 log.i(TAG, "selected server removed and nothing else to run; stopping")
                 return ReloadOutcome.SelectionRemoved
             }
             throw error
         }
-        val serverSwitched = desired.selectedTag != current.selectedTag
-        if (!desired.isStructuralChangeFrom(current) && !serverSwitched) {
+        if (!desired.runsDifferentlyFrom(current)) {
             if (desired.configName != current.configName) commit(desired)
             return ReloadOutcome.Done
         }
 
-        if (serverSwitched) {
+        if (desired.selectedTag != current.selectedTag) {
             recovery.reset()
             serverAnswered = false
             missedChecks.reset()
@@ -220,7 +222,7 @@ class VpnSession(
 
     suspend fun restartByeDpi() {
         if (!isRunning) return
-        val args = ByeDpiArgs.parse(store.load().settings.byeDpiArgs)
+        val args = ByeDpiArgs.parse(store.load().profile.byeDpiArgs)
         if (args == byeDpiArgs) return
         byeDpiArgs = args
         if (!byeDpi.isRunning) return
@@ -338,15 +340,16 @@ class VpnSession(
         routeWatchJob?.cancel()
         routeWatchJob = scope.launch {
             launch {
-                store.routingChanges()
+                store.inputs()
                     .debounce(300.milliseconds)
                     .collect { requestWork(Command.Reload) }
             }
             launch {
-                store.byeDpiArgsChanges()
+                store.inputs()
+                    .map { it.profile.byeDpiArgs }
+                    .distinctUntilChanged()
                     .collect { requestWork(Command.RestartByeDpi) }
             }
-
         }
     }
 

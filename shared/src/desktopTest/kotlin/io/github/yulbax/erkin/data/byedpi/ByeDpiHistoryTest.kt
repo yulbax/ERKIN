@@ -1,8 +1,7 @@
 package io.github.yulbax.erkin.data.byedpi
 
-import androidx.room.Room
-import io.github.yulbax.erkin.data.AppDatabase
-import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.testDatabase
+import io.github.yulbax.erkin.data.testProfiles
 import io.github.yulbax.erkin.vpn.SiteResult
 import io.github.yulbax.erkin.vpn.core.ByeDpiArgs
 import io.github.yulbax.erkin.vpn.core.TestNetwork
@@ -14,20 +13,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ByeDpiHistoryTest {
-    private val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-    private val settings = SettingsRepository(database, database.settingsDao())
+    private val database = testDatabase()
+    private val profiles = testProfiles(database)
     private var clock = 0L
-    private val history = ByeDpiHistory(database, settings) { ++clock }
+    private val history = ByeDpiHistory(database, profiles) { ++clock }
 
     @After
     fun close() = database.close()
 
+    private suspend fun use(args: String) = history.apply(profiles.active().id, args)
+
     @Test
     fun applyingArgumentsStoresThemAndRecordsTheEffectiveLine() = runBlocking {
-        history.apply("  -d1 -s1  ")
-        history.apply("")
+        use("  -d1 -s1  ")
+        use("")
 
-        assertEquals("", settings.settings.first().byeDpiArgs)
+        assertEquals("", profiles.active().byeDpiArgs)
         assertEquals(
             listOf(ByeDpiArgs.effective(""), "-d1 -s1"),
             history.entries.first().map { it.args }
@@ -36,18 +37,18 @@ class ByeDpiHistoryTest {
 
     @Test
     fun reusingArgumentsKeepsTheirPlaceInsteadOfDuplicating() = runBlocking {
-        history.apply("-a")
-        history.apply("-b")
-        history.apply("-a")
+        use("-a")
+        use("-b")
+        use("-a")
 
         assertEquals(listOf("-b", "-a"), history.entries.first().map { it.args })
     }
 
     @Test
     fun onlyRecentUnpinnedArgumentsAreKept() = runBlocking {
-        history.apply("-pinned")
+        use("-pinned")
         history.setPinned(history.entries.first().single().id, true)
-        repeat(ByeDpiHistory.MAX_UNPINNED + 5) { history.apply("-s$it") }
+        repeat(ByeDpiHistory.MAX_UNPINNED + 5) { use("-s$it") }
 
         val entries = history.entries.first()
         assertEquals(ByeDpiHistory.MAX_UNPINNED + 1, entries.size)
@@ -57,7 +58,7 @@ class ByeDpiHistoryTest {
 
     @Test
     fun trimmingNeverDropsTheActiveArguments() = runBlocking {
-        history.apply("-active")
+        use("-active")
         repeat(ByeDpiHistory.MAX_UNPINNED + 5) { history.remember("-s$it") }
 
         val entries = history.entries.first().map { it.args }
@@ -67,7 +68,7 @@ class ByeDpiHistoryTest {
 
     @Test
     fun aNewTestReplacesTheOldOneOnTheSameNetworkOnly() = runBlocking {
-        history.apply("-d1")
+        use("-d1")
         history.saveResults("-d1", TestNetwork.Wifi, listOf(SiteResult("a.test", "Quick", true), SiteResult("b.test", "Quick", false)))
         history.saveResults("-d1", TestNetwork.Cellular("Op"), listOf(SiteResult("a.test", "Quick", false)))
         history.saveResults("-d1", TestNetwork.Wifi, listOf(SiteResult("c.test", "Quick", true)))
@@ -75,8 +76,26 @@ class ByeDpiHistoryTest {
         val byNetwork = history.results.first().groupBy { it.network }.mapValues { (_, rows) -> rows.map { it.host } }
         assertEquals(mapOf("wifi" to listOf("c.test"), "cellular:Op" to listOf("a.test")), byNetwork)
 
-        history.delete(history.entries.first().single().id)
+        val tested = history.entries.first().single().id
+        use("-d2")
+        history.delete(tested)
         assertTrue(history.results.first().isEmpty())
+    }
+
+    @Test
+    fun aStrategyStaysListedWhileAnyProfileUsesIt() = runBlocking {
+        use("-shared")
+        val home = profiles.active().id
+        profiles.create(home, "Work")
+        val shared = history.entries.first().single { it.args == "-shared" }.id
+
+        use("-own")
+        history.delete(shared)
+        repeat(ByeDpiHistory.MAX_UNPINNED + 5) { history.remember("-s$it") }
+
+        assertTrue(history.entries.first().any { it.args == "-shared" })
+        profiles.activate(home)
+        assertEquals("-shared", profiles.active().byeDpiArgs)
     }
 
     @Test

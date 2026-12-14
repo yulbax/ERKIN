@@ -24,7 +24,6 @@ data class ServerEntity(
     val type: String = "",
     val link: String = "",
     val outboundJson: String = "",
-    val selected: Boolean = false,
     val groupId: Long? = null,
     val position: Int = 0,
     val hidden: Boolean = false,

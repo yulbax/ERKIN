@@ -17,11 +17,8 @@ interface ServerDao {
     @Query("SELECT * FROM servers ORDER BY position, id")
     suspend fun getAll(): List<ServerEntity>
 
-    @Query("SELECT * FROM servers WHERE selected = 1 ORDER BY id LIMIT 1")
-    fun observeSelected(): Flow<ServerEntity?>
-
-    @Query("SELECT * FROM servers WHERE selected = 1 ORDER BY id LIMIT 1")
-    suspend fun getSelected(): ServerEntity?
+    @Query("SELECT id FROM servers WHERE id IN (:ids)")
+    suspend fun existing(ids: List<Long>): List<Long>
 
     @Insert
     suspend fun insert(server: ServerEntity): Long
@@ -87,16 +84,4 @@ interface ServerDao {
 
     @Query("DELETE FROM servers")
     suspend fun deleteAll()
-
-    @Query("UPDATE servers SET selected = 0")
-    suspend fun clearSelection()
-
-    @Query("UPDATE servers SET selected = 1 WHERE id = :id")
-    suspend fun markSelected(id: Long)
-
-    @Transaction
-    suspend fun selectExclusive(id: Long) {
-        clearSelection()
-        markSelected(id)
-    }
 }

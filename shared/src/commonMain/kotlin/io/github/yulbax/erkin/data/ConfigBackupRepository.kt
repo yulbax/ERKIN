@@ -7,7 +7,13 @@ import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.server.ServerKind
 import io.github.yulbax.erkin.data.server.isLink
 import io.github.yulbax.erkin.data.server.kind
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -19,18 +25,16 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.Source
 
 data class BackupSelection(
-    val settings: Boolean,
-    val apps: Boolean,
-    val servers: Boolean,
-    val rules: Boolean,
+    val profiles: Boolean = false,
+    val servers: Boolean = false,
+    val settings: Boolean = false,
     val hwid: Boolean = false
 ) {
     companion object {
         fun of(sections: Collection<BackupSection>) = BackupSelection(
-            settings = BackupSection.SETTINGS in sections,
-            apps = BackupSection.APPS in sections,
+            profiles = BackupSection.PROFILES in sections,
             servers = BackupSection.SERVERS in sections,
-            rules = BackupSection.RULES in sections,
+            settings = BackupSection.SETTINGS in sections,
             hwid = BackupSection.HWID in sections
         )
 
@@ -39,17 +43,15 @@ data class BackupSelection(
 }
 
 enum class BackupSection(private val checkedByDefault: Boolean = true) {
-    SETTINGS,
-    APPS,
+    PROFILES,
     SERVERS,
-    RULES,
+    SETTINGS,
     HWID(checkedByDefault = false);
 
     fun isIn(backup: AppConfigBackup): Boolean = when (this) {
-        SETTINGS -> backup.settings != null
-        APPS -> backup.apps != null
+        PROFILES -> backup.profiles != null
         SERVERS -> backup.servers != null
-        RULES -> backup.rules != null
+        SETTINGS -> backup.settings != null
         HWID -> backup.hwid != null
     }
 
@@ -61,69 +63,63 @@ enum class BackupSection(private val checkedByDefault: Boolean = true) {
 }
 
 data class ImportResult(
-    val applied: Int = 0,
-    val deferred: Int = 0,
-    val settingsApplied: Boolean = false,
+    val profilesAdded: Int = 0,
+    val profilesSkipped: Int = 0,
     val serversAdded: Int = 0,
     val serversSkipped: Int = 0,
-    val rulesAdded: Int = 0,
-    val rulesSkipped: Int = 0,
     val error: String? = null
 )
 
 private data class SectionResult(val applied: Int, val skipped: Int)
 
-private data class ServersImport(val result: SectionResult, val ids: Map<Long, Long>)
+private class ServersImport(val result: SectionResult, val servers: Map<Long, Long>, val groups: Map<Long, Long>) {
+    companion object {
+        val NONE = ServersImport(SectionResult(0, 0), emptyMap(), emptyMap())
+    }
+}
 
 class ConfigBackupRepository(
     private val database: AppDatabase,
+    private val profiles: ProfileRepository,
     private val serverRepository: ServerRepository,
     private val siteLists: ByeDpiSiteLists,
     private val deviceIdentity: DeviceIdentitySource,
     private val appsCanBypass: Boolean
 ) {
-
     suspend fun export(selection: BackupSelection): String = withContext(Dispatchers.IO) {
         val backup = database.transaction {
-            val apps = database.appDao().getAllAppsSnapshot().sortedBy { it.packageName }
             AppConfigBackup(
                 version = AppConfigBackup.CURRENT_VERSION,
-                apps = if (selection.apps) {
-                    apps.associate { it.packageName to it.connectionType.wire }
-                } else {
-                    null
-                },
-                appServers = if (selection.apps && selection.servers) {
-                    apps.mapNotNull { app -> app.serverId?.let { app.packageName to it } }.toMap().ifEmpty { null }
-                } else {
-                    null
-                },
-                settings = if (selection.settings) {
-                    database.settingsDao().getSettings() ?: SettingsEntity()
-                } else {
-                    null
-                },
-                siteLists = if (selection.settings) siteLists.backup() else null,
+                profiles = if (selection.profiles) profiles.all().map { backupOf(it, withServers = selection.servers) } else null,
                 servers = if (selection.servers) {
                     val groups = database.serverGroupDao().getAll().associateBy { it.id }
                     database.serverDao().getAll().map { ServerBackup.of(it, it.groupId?.let(groups::get)) }
                 } else {
                     null
                 },
-                rules = if (selection.rules) {
-                    database.routingRuleDao().getAll().map { rule -> if (selection.servers) rule else rule.copy(serverId = null) }
-                } else {
-                    null
-                },
+                settings = if (selection.settings) database.settingsDao().getSettings() ?: SettingsEntity() else null,
+                siteLists = if (selection.settings) siteLists.backup() else null,
                 hwid = if (selection.hwid) deviceIdentity.current.hwid else null
             )
         }
         BackupCodec.encode(backup)
     }
 
+    private fun backupOf(profile: Profile, withServers: Boolean) = ProfileBackup(
+        uid = profile.uid,
+        name = profile.name,
+        active = profile.active,
+        mainServer = (profile.main as? MainRoute.Server)?.id?.takeIf { withServers },
+        mainGroup = (profile.main as? MainRoute.WholeGroup)?.groupId?.takeIf { withServers },
+        settings = ProfileSettings.of(profile),
+        apps = profile.channels.mapValues { it.value.type.wire },
+        appServers = if (withServers) profile.channels.mapNotNull { (app, channel) -> channel.serverId?.let { app to it } }.toMap() else emptyMap(),
+        rules = if (withServers) profile.rules else profile.rules.map { it.copy(serverId = null) }
+    )
+
     suspend fun inspect(open: () -> Source?): AppConfigBackup? = withContext(Dispatchers.IO) {
         try {
-            open()?.use(BackupCodec::read)
+            open()?.use { BackupCodec.read(it, appsCanBypass) }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -131,11 +127,11 @@ class ConfigBackupRepository(
         }
     }
 
-    suspend fun apply(backup: AppConfigBackup, selection: BackupSelection): ImportResult =
+    suspend fun apply(backup: AppConfigBackup, selection: BackupSelection, activate: Boolean = false): ImportResult =
         withContext(Dispatchers.IO) {
             if (!BackupCodec.isValid(backup)) return@withContext ImportResult(error = "Invalid backup")
             try {
-                database.transaction { applyInTransaction(backup.adaptedTo(appsCanBypass), selection) }
+                database.transaction { applyInTransaction(backup, selection, activate) }
                     .also { backup.hwid?.takeIf { selection.hwid }?.let(deviceIdentity::replace) }
             } catch (error: CancellationException) {
                 throw error
@@ -144,70 +140,68 @@ class ConfigBackupRepository(
             }
         }
 
-    private suspend fun applyInTransaction(
-        backup: AppConfigBackup,
-        selection: BackupSelection
-    ): ImportResult {
-        val servers = backup.servers?.let { applyServers(it, insert = selection.servers) }
-        val apps = backup.apps?.takeIf { selection.apps }?.let { applyApps(it, backup.appServers.orEmpty(), servers?.ids.orEmpty()) }
-        val settings = backup.settings?.takeIf { selection.settings }
-        settings?.let { database.settingsDao().upsertSettings(it) }
-        backup.siteLists?.takeIf { selection.settings }?.let { siteLists.restoreWithinTransaction(it) }
-        val added = servers?.result?.takeIf { selection.servers }
-        val rules = backup.rules?.takeIf { selection.rules }?.let { applyRules(it, servers?.ids.orEmpty()) }
+    private suspend fun applyInTransaction(backup: AppConfigBackup, selection: BackupSelection, activate: Boolean): ImportResult {
+        val servers = backup.servers?.let { applyServers(it, insert = selection.servers) } ?: ServersImport.NONE
+        if (selection.settings) {
+            backup.settings?.let { database.settingsDao().upsertSettings(it) }
+            backup.siteLists?.let { siteLists.restoreWithinTransaction(it) }
+        }
+        val added = backup.profiles?.takeIf { selection.profiles }?.let { addProfiles(it, servers, activate) }
+        serverRepository.settle()
         return ImportResult(
-            applied = apps?.applied ?: 0,
-            deferred = apps?.skipped ?: 0,
-            settingsApplied = settings != null,
-            serversAdded = added?.applied ?: 0,
-            serversSkipped = added?.skipped ?: 0,
-            rulesAdded = rules?.applied ?: 0,
-            rulesSkipped = rules?.skipped ?: 0
+            profilesAdded = added?.applied ?: 0,
+            profilesSkipped = added?.skipped ?: 0,
+            serversAdded = if (selection.servers) servers.result.applied else 0,
+            serversSkipped = if (selection.servers) servers.result.skipped else 0
         )
     }
 
-    private suspend fun applyApps(apps: Map<String, String>, servers: Map<String, Long>, ids: Map<Long, Long>): SectionResult {
-        val appDao = database.appDao()
-        val existing = appDao.getAllAppsSnapshot().associateBy { it.packageName }
-        val updates = mutableListOf<App>()
-        val created = mutableListOf<App>()
-        var applied = 0
-        for ((packageName, typeWire) in apps) {
-            val type = ConnectionType.fromWire(typeWire) ?: continue
-            val serverId = servers[packageName]?.let(ids::get)?.takeIf { type == ConnectionType.VPN }
-            val app = existing[packageName]
-            if (app == null) {
-                created.add(App(packageName, name = packageName, isSystemApp = false, connectionType = type, serverId = serverId))
-                continue
-            }
-            if (app.connectionType != type || app.serverId != serverId) {
-                updates.add(app.copy(connectionType = type, serverId = serverId))
-            }
-            applied++
+    private suspend fun addProfiles(backups: List<ProfileBackup>, imported: ServersImport, activate: Boolean): SectionResult {
+        val stored = profiles.all()
+        val current = stored.first { it.active }
+        val clean = stored.singleOrNull()?.takeIf { it.isUntouched(profiles.platform) }
+        val matched = HashSet<ProfileId>()
+        val added = mutableListOf<ProfileId>()
+        var chosen: ProfileId? = null
+        for (backup in backups) {
+            val incoming = backup.importedWith(imported)
+            val same = stored.firstOrNull { it.holdsTheSameAs(incoming) }
+            val id = same?.id?.also(matched::add) ?: add(
+                if (incoming.main == MainRoute.None) incoming.copy(main = current.main) else incoming,
+                taken = stored.any { it.uid == incoming.uid }
+            ).also(added::add)
+            if (backup.active) chosen = id
         }
-        if (updates.isNotEmpty()) appDao.upsertApps(updates)
-        if (created.isNotEmpty()) appDao.addApps(created)
-        return SectionResult(applied, created.size)
+        if (activate || clean != null) (chosen ?: added.firstOrNull())?.let { profiles.activate(it) }
+        if (clean != null && clean.id !in matched && added.isNotEmpty()) profiles.delete(clean.id)
+        return SectionResult(added.size, backups.size - added.size)
     }
 
-    private suspend fun applyRules(rules: List<RoutingRuleEntity>, ids: Map<Long, Long>): SectionResult {
-        val dao = database.routingRuleDao()
-        val existing = dao.getAll().mapTo(HashSet()) { it.identity() }
-        var added = 0
-        var skipped = 0
-        for (rule in rules) {
-            if (!existing.add(rule.identity())) {
-                skipped++
-                continue
-            }
-            dao.append(rule.copy(id = 0, serverId = rule.serverId?.let(ids::get)))
-            rule.toRule()?.let(RuleLists::url)?.let { url ->
-                val kind = RuleLists.countryOf(url)?.let { RuleSetKind.IPCIDR.behavior }
-                database.ruleListDao().insertIfAbsent(RuleListEntity(source = url, kind = kind))
-            }
-            added++
+    private fun ProfileBackup.importedWith(imported: ServersImport) = Profile(
+        id = ProfileId(0),
+        uid = uid,
+        name = name,
+        active = false,
+        main = mainGroup?.let(imported.groups::get)?.let(MainRoute::WholeGroup)
+            ?: mainServer?.let(imported.servers::get)?.let(MainRoute::Server)
+            ?: MainRoute.None,
+        newApps = settings.newApps(profiles.platform.newApps),
+        channels = apps.mapNotNull { (app, wire) ->
+            val type = ConnectionType.fromWire(wire) ?: return@mapNotNull null
+            app to Channel(type, appServers[app]?.let(imported.servers::get)?.takeIf { type == ConnectionType.VPN })
+        }.toMap(),
+        rules = rules.map { it.copy(serverId = it.serverId?.let(imported.servers::get)) },
+        byeDpiArgs = settings.byeDpiArgs,
+        network = settings.network()
+    )
+
+    private suspend fun add(profile: Profile, taken: Boolean): ProfileId {
+        database.appDao().insertMissing(profile.channels.keys.map { AppEntity(it, name = it, isSystemApp = false) })
+        profile.rules.mapNotNull { it.toRule()?.let(RuleLists::url) }.distinct().forEach { url ->
+            val kind = RuleLists.countryOf(url)?.let { RuleSetKind.IPCIDR.behavior }
+            database.ruleListDao().insertIfAbsent(RuleListEntity(source = url, kind = kind))
         }
-        return SectionResult(added, skipped)
+        return profiles.add(if (taken) profile.copy(uid = ProfileEntity.newUid()) else profile)
     }
 
     private suspend fun applyServers(backups: List<ServerBackup>, insert: Boolean): ServersImport {
@@ -224,7 +218,6 @@ class ConfigBackupRepository(
             (server.kind as? ServerKind.Chain)?.chain?.let { it to server.id }
         }.toMap(HashMap())
         val newIds = HashMap<Long, Long>()
-        var importedSelectedId: Long? = null
         var added = 0
         var skipped = 0
         for ((backup, server) in servers.filter { (_, it) -> it.isLink }) {
@@ -254,7 +247,6 @@ class ConfigBackupRepository(
                         id = 0,
                         type = parsed.protocol.wire,
                         outboundJson = parsed.proxyJson(),
-                        selected = false,
                         groupId = groupId
                     )
                 ).also {
@@ -262,7 +254,6 @@ class ConfigBackupRepository(
                 }
             }
             newIds[server.id] = id
-            if (server.selected) importedSelectedId = id
         }
         for ((_, server) in servers) {
             val chain = (server.kind as? ServerKind.Chain)?.chain ?: continue
@@ -273,18 +264,21 @@ class ConfigBackupRepository(
                 skipped++
                 continue
             }
-            val id = serverDao.appendChain(server.copy(id = 0, outboundJson = remapped.encode(), selected = false))
+            val id = serverDao.appendChain(server.copy(id = 0, outboundJson = remapped.encode()))
             existingChains[remapped] = id
             newIds[server.id] = id
-            if (server.selected) importedSelectedId = id
             added++
         }
         if (insert) {
             restoreSubscriptionNames(backups, subscriptionGroups)
             restoreRemembered(backups, newIds)
-            serverRepository.ensureSelection(preferredId = importedSelectedId)
         }
-        return ServersImport(SectionResult(added, skipped), newIds)
+        val groupOf = serverDao.getAll().associate { it.id to it.groupId }
+        val newGroups = backups.mapNotNull { backup ->
+            val group = newIds[backup.id]?.let(groupOf::get) ?: return@mapNotNull null
+            backup.groupId?.let { it to group }
+        }.toMap()
+        return ServersImport(SectionResult(added, skipped), newIds, newGroups)
     }
 
     private suspend fun restoreSubscriptionNames(backups: List<ServerBackup>, groups: SubscriptionGroups) {
@@ -327,6 +321,4 @@ class ConfigBackupRepository(
             if (backup.wholeGroup) groupDao.setWholeGroup(group.id, true)
         }
     }
-
-    private fun RoutingRuleEntity.identity() = Triple(type, value, target)
 }

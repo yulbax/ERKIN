@@ -1,44 +1,47 @@
 package io.github.yulbax.erkin.data.rules
 
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
-class RoutingRuleRepository(database: AppDatabase) {
+class RoutingRuleRepository(private val database: AppDatabase) {
     private val dao = database.routingRuleDao()
 
-    val rules: Flow<List<RoutingRuleEntity>> = dao.observeAll()
+    val byRuleSet: Flow<Map<String, List<RoutingRuleEntity>>> =
+        dao.observeOfType(RuleMatch.RULE_SET.wire).map { rules -> rules.groupBy { it.value } }
 
-    suspend fun add(match: RuleMatch, raw: String, target: RuleTarget, serverId: Long? = null, app: String? = null): Boolean {
+    suspend fun add(profile: ProfileId, match: RuleMatch, raw: String, target: RuleTarget, serverId: Long? = null, app: String? = null): Boolean {
         val value = match.normalize(raw) ?: return false
-        dao.append(RoutingRuleEntity(type = match.wire, value = value, app = app).retargeted(target, serverId))
+        database.transaction {
+            dao.append(profile.value, retargeted(RoutingRuleEntity(type = match.wire, value = value, app = app), target, serverId))
+        }
         return true
     }
 
     suspend fun update(rule: RoutingRuleEntity, match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?): Boolean {
         val value = match.normalize(raw) ?: return false
-        dao.update(rule.retargeted(target, serverId).copy(type = match.wire, value = value, app = app))
+        database.transaction { dao.update(retargeted(rule, target, serverId).copy(type = match.wire, value = value, app = app)) }
         return true
     }
 
     suspend fun setTarget(rule: RoutingRuleEntity, target: RuleTarget) {
-        dao.update(rule.retargeted(target, rule.serverId))
+        database.transaction { dao.update(retargeted(rule, target, rule.serverId)) }
     }
 
     suspend fun setServer(rule: RoutingRuleEntity, serverId: Long?) {
-        dao.update(rule.retargeted(RuleTarget.VPN, serverId))
+        database.transaction { dao.update(retargeted(rule, RuleTarget.VPN, serverId)) }
     }
 
-    private fun RoutingRuleEntity.retargeted(target: RuleTarget, serverId: Long?) =
-        copy(target = target.wire, serverId = serverId.takeIf { target == RuleTarget.VPN })
+    private suspend fun retargeted(rule: RoutingRuleEntity, target: RuleTarget, serverId: Long?): RoutingRuleEntity {
+        val known = serverId?.takeIf { target == RuleTarget.VPN }?.let { database.serverDao().existing(listOf(it)).firstOrNull() }
+        return rule.copy(target = target.wire, serverId = known)
+    }
 
     suspend fun delete(rules: List<RoutingRuleEntity>) {
         dao.deleteMany(rules)
-    }
-
-    suspend fun deleteUsing(url: String) {
-        dao.deleteMatching(RuleMatch.RULE_SET.wire, url)
     }
 
     suspend fun reorder(ids: List<Long>) {

@@ -1,6 +1,6 @@
 package io.github.yulbax.erkin.vpn.core
 
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.profile.ProfileSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,7 +18,7 @@ class DnsListTest {
 
     @Test
     fun aSingleStoredValueOfAnOlderVersionIsAListOfOne() {
-        val options = SettingsEntity(dnsRemote = "8.8.8.8", dnsDirect = "9.9.9.9", byeDpiDnsAddress = "1.0.0.1").networkOptions()
+        val options = ProfileSettings(dnsRemote = "8.8.8.8", dnsDirect = "9.9.9.9", byeDpiDnsAddress = "1.0.0.1").network()
         assertEquals(listOf("8.8.8.8"), options.dnsRemote)
         assertEquals(ServiceDns(listOf("9.9.9.9"), system = false), options.serviceDns)
         assertEquals(listOf("1.0.0.1"), options.byeDpiDns.addresses)
@@ -39,11 +39,11 @@ class DnsListTest {
             serviceDns = ServiceDns(listOf("77.88.8.8", "tls://1.1.1.1"), system = true),
             byeDpiDns = ByeDpiDns(listOf("1.1.1.1", "2606:4700:4700::1111"), DnsTransport.UDP)
         )
-        assertEquals(options, SettingsEntity().withNetworkOptions(options).networkOptions())
-        val broken = SettingsEntity(dnsRemote = "", dnsDirect = "dns.google", byeDpiDnsAddress = "x").networkOptions()
+        assertEquals(options, ProfileSettings().withNetwork(options).network())
+        val broken = ProfileSettings(dnsRemote = "", dnsDirect = "dns.google", byeDpiDnsAddress = "x").network()
         assertEquals(RemoteDns.DEFAULT, broken.dnsRemote)
         assertEquals(ServiceDns(ServiceDns.DEFAULT.addresses, system = false), broken.serviceDns)
-        assertEquals(ServiceDns.DEFAULT, SettingsEntity(dnsDirect = "").networkOptions().serviceDns)
+        assertEquals(ServiceDns.DEFAULT, ProfileSettings(dnsDirect = "").network().serviceDns)
         assertEquals(ByeDpiDns.DEFAULT.addresses, broken.byeDpiDns.addresses)
     }
 

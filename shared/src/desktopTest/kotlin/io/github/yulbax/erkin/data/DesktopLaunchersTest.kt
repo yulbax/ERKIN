@@ -25,7 +25,7 @@ class DesktopLaunchersTest {
                 RunningProcess("/app/bin/Telegram", isProgram = true, flatpak = "org.telegram.desktop"),
                 RunningProcess("/usr/bin/xdg-dbus-proxy", isProgram = true, flatpak = "org.telegram.desktop")
             ),
-            saved = emptyList(),
+            known = emptyList(),
             own = OwnApp("ERKIN", null),
             ids = ProgramIds.Paths
         )

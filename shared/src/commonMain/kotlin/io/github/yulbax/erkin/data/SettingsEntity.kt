@@ -5,14 +5,6 @@ import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.BalancerMode
-import io.github.yulbax.erkin.vpn.core.ByeDpiDns
-import io.github.yulbax.erkin.vpn.core.DnsList
-import io.github.yulbax.erkin.vpn.core.DnsTransport
-import io.github.yulbax.erkin.vpn.core.Ipv6Mode
-import io.github.yulbax.erkin.vpn.core.NetworkOptions
-import io.github.yulbax.erkin.vpn.core.RemoteDns
-import io.github.yulbax.erkin.vpn.core.ServiceDns
-import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -20,23 +12,11 @@ import kotlinx.serialization.Transient
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @Transient @PrimaryKey val id: Int = 1,
-    val byeDpiArgs: String = "",
     @Transient val tunStack: String = "gvisor",
-    val mtu: Int = NetworkOptions.DEFAULT.mtu,
-    val ipv6Mode: String = NetworkOptions.DEFAULT.ipv6Mode.wire,
-    val dnsRemote: String = DnsList.encode(NetworkOptions.DEFAULT.dnsRemote),
-    val dnsDirect: String = NetworkOptions.DEFAULT.serviceDns.stored(),
-    val byeDpiDnsAddress: String = DnsList.encode(NetworkOptions.DEFAULT.byeDpiDns.addresses),
-    val byeDpiDnsTransport: String = NetworkOptions.DEFAULT.byeDpiDns.transport.wire,
-    val sniff: Boolean = NetworkOptions.DEFAULT.sniff,
-    val bypassLan: Boolean = NetworkOptions.DEFAULT.bypassLan,
     val autoConnect: Boolean = false,
-    val preferredFingerprint: String = NetworkOptions.DEFAULT.preferredFingerprint?.wire ?: "",
     val homeHintSeen: Boolean = false,
     val appsHintSeen: Boolean = false,
-    val newAppsConnectionType: String = "",
     val rulesHintSeen: Boolean = false,
-    val blockQuic: Boolean = NetworkOptions.DEFAULT.blockQuic,
     val chainsHintSeen: Boolean = false,
     val serverSort: String = ServerSort.DEFAULT.wire,
     val homeCardPosition: String = HomeCardPosition.DEFAULT.wire,
@@ -57,37 +37,6 @@ data class SettingsEntity(
     fun homeCardPosition(): HomeCardPosition = HomeCardPosition.fromWire(homeCardPosition) ?: HomeCardPosition.DEFAULT
 
     fun serverSort(): ServerSort = ServerSort.fromWire(serverSort) ?: ServerSort.DEFAULT
-
-    fun newAppsConnectionType(platformDefault: ConnectionType): ConnectionType =
-        ConnectionType.fromWire(newAppsConnectionType)?.takeIf { it in ConnectionType.FOR_NEW_APPS } ?: platformDefault
-
-    fun networkOptions(): NetworkOptions = NetworkOptions(
-        mtu = mtu,
-        ipv6Mode = Ipv6Mode.fromWire(ipv6Mode),
-        dnsRemote = DnsList.restore(DnsList.decode(dnsRemote), RemoteDns.DEFAULT, RemoteDns::normalize),
-        serviceDns = ServiceDns.fromStored(dnsDirect),
-        byeDpiDns = ByeDpiDns(
-            DnsList.restore(DnsList.decode(byeDpiDnsAddress), ByeDpiDns.DEFAULT.addresses, ByeDpiDns::normalizeAddress),
-            DnsTransport.fromWire(byeDpiDnsTransport)
-        ),
-        sniff = sniff,
-        bypassLan = bypassLan,
-        blockQuic = blockQuic,
-        preferredFingerprint = TlsFingerprint.fromWire(preferredFingerprint)
-    )
-
-    fun withNetworkOptions(options: NetworkOptions): SettingsEntity = copy(
-        mtu = options.mtu,
-        ipv6Mode = options.ipv6Mode.wire,
-        dnsRemote = DnsList.encode(options.dnsRemote),
-        dnsDirect = options.serviceDns.stored(),
-        byeDpiDnsAddress = DnsList.encode(options.byeDpiDns.addresses),
-        byeDpiDnsTransport = options.byeDpiDns.transport.wire,
-        sniff = options.sniff,
-        bypassLan = options.bypassLan,
-        blockQuic = options.blockQuic,
-        preferredFingerprint = options.preferredFingerprint?.wire ?: ""
-    )
 }
 
 enum class HomeCardPosition(val wire: String) {

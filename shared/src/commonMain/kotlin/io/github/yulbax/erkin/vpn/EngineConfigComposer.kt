@@ -3,8 +3,8 @@ package io.github.yulbax.erkin.vpn
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.carriesTraffic
-import io.github.yulbax.erkin.data.hasOwnChannel
 import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.MainServer
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.data.server.ServerKind
@@ -17,7 +17,6 @@ import io.github.yulbax.erkin.vpn.core.BYEDPI_PROXY_TAG
 import io.github.yulbax.erkin.vpn.core.EngineBalancer
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
-import io.github.yulbax.erkin.vpn.core.EngineRequirement
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 
@@ -51,19 +50,15 @@ object ProxyTag {
 
 data class AppliedConfig(
     val engineConfig: EngineConfig,
+    val listVersions: Map<String, Long>,
     val configName: String,
-    val membershipKey: String,
-    val sessionRequirements: Set<EngineRequirement>,
-    val routingKey: String,
     val vpnActive: Boolean
 ) {
     val selectedTag: String get() = engineConfig.activeProxyTag
     val needsByeDpi: Boolean get() = engineConfig.usesByeDpi
 
-    fun isStructuralChangeFrom(other: AppliedConfig): Boolean =
-        membershipKey != other.membershipKey ||
-            routingKey != other.routingKey ||
-            sessionRequirements != other.sessionRequirements
+    fun runsDifferentlyFrom(other: AppliedConfig): Boolean =
+        engineConfig != other.engineConfig || listVersions != other.listVersions
 }
 
 object EngineConfigComposer {
@@ -74,38 +69,38 @@ object EngineConfigComposer {
         byeDpiPort: Int,
         ruleLists: (String) -> InstalledRuleList? = { null }
     ): AppliedConfig {
-        val selected = inputs.selected
+        val selected = inputs.main.server
         if (selected == null && inputs.servers.isNotEmpty()) fail(VpnFailure.NoServerSelected)
-        val newApps = inputs.newAppsChannel
+        val newApps = inputs.profile.newApps
         val hasServers = selected != null
-        val foreignApps = inputs.apps.filterNot { it.packageName == ownPackage }
-        val everyApp = RoutedApps.from(foreignApps, hasServers)
+        val channels = inputs.profile.channels - ownPackage
+        val everyApp = RoutedApps.from(channels, hasServers)
         if (everyApp.isEmpty && !newApps.carriesTraffic(hasServers)) {
             fail(if (selected == null) VpnFailure.NoServers else VpnFailure.NoRoutedApps)
         }
-        val ruledApps = foreignApps.filter { it.hasOwnChannel(newApps) }
-        val routed = RoutedApps.from(ruledApps, hasServers)
-        val lists = inputs.rules.mapNotNull(RuleLists::url).distinct()
+        val routed = RoutedApps.from(channels.filterValues { it.isOwn(newApps) }, hasServers)
+        val ownRules = inputs.profile.rules.mapNotNull { it.toRule() }
+        val lists = ownRules.mapNotNull(RuleLists::url).distinct()
             .mapNotNull { url -> ruleLists(url)?.let { url to it } }.toMap()
-        val rules = inputs.rules.filter { rule -> RuleLists.url(rule)?.let { it in lists } ?: true }
+        val rules = ownRules.filter { rule -> RuleLists.url(rule)?.let { it in lists } ?: true }
         val subscription = inputs.subscriptionRules?.takeIf { hasServers }
         val managed = subscription?.rules?.managedLists.orEmpty()
             .mapNotNull { list -> ruleLists(list.url)?.takeIf { list.kind in it.kinds }?.let { list to it } }.toMap()
         val applied = subscription?.available { it in managed }
-        val whole = inputs.wholeGroup?.takeIf { hasServers }
+        val whole = (inputs.main as? MainServer.Whole)?.group
         val members = whole?.let { inputs.servers.runnableIn(it.id) }
         val balancer = members?.let {
-            EngineBalancer(ProxyTag.group(whole.id), it.map { member -> ProxyTag.of(member.id) }, inputs.settings.balancerMode())
+            EngineBalancer(ProxyTag.group(whole.id), it.map { member -> ProxyTag.of(member.id) }, inputs.balancerMode)
         }
         val mains = members?.map { proxiesFor(it, inputs.servers) }
             ?: listOfNotNull(selected?.let { proxiesFor(it, inputs.servers) })
         val active = mains.flatten()
-        val boundIds = foreignApps.filter { it.connectionType == ConnectionType.VPN }.mapNotNull { it.serverId } +
+        val boundIds = channels.values.filter { it.type == ConnectionType.VPN }.mapNotNull { it.serverId } +
             rules.filter { it.target == RuleTarget.VPN }.mapNotNull { it.serverId }
         val bound = boundServers(boundIds, selected?.takeIf { balancer == null }, hasServers, inputs.servers)
         val proxies = (active + bound.values.flatten()).distinctBy { it.tag }
-        val vpnTargets = foreignApps.mapNotNull { app ->
-            app.serverId?.takeIf { it in bound }?.let { app.packageName to ProxyTag.of(it) }
+        val vpnTargets = channels.mapNotNull { (app, channel) ->
+            channel.serverId?.takeIf { it in bound }?.let { app to ProxyTag.of(it) }
         }.toMap()
 
         return AppliedConfig(
@@ -116,7 +111,7 @@ object EngineConfigComposer {
                 vpnPackages = routed.vpnPackages,
                 tunneledPackages = routed.tunneledPackages,
                 byeDpiSocksPort = byeDpiPort,
-                network = inputs.settings.networkOptions(),
+                network = inputs.profile.network,
                 directPaths = routed.directPaths,
                 rules = rules,
                 ruleLists = lists.mapValues { it.value.kinds },
@@ -129,22 +124,12 @@ object EngineConfigComposer {
                 subscriptionRules = applied,
                 balancer = balancer
             ),
-            configName = balancer?.let { whole.name } ?: selected?.name?.ifBlank { "(unnamed)" } ?: when {
+            listVersions = lists.mapValues { it.value.updatedAt } + managed.entries.associate { (list, installed) -> list.url to installed.updatedAt },
+            configName = balancer?.let { whole.displayName } ?: selected?.name?.ifBlank { "(unnamed)" } ?: when {
                 everyApp.hasByeDpi || newApps == ConnectionType.BYEDPI -> "(ByeDPI only)"
                 everyApp.hasBlocked -> "(Block only)"
                 else -> "(Direct only)"
             },
-            membershipKey = proxies.joinToString("|") { "${it.tag}:${it.descriptor}:${it.dialerProxy.orEmpty()}" } +
-                balancer?.let { "#${it.mode.wire}" }.orEmpty(),
-            sessionRequirements = (mains + bound.values).flatMapTo(mutableSetOf()) {
-                it.lastOrNull()?.sessionRequirements.orEmpty()
-            },
-            routingKey = "new=${newApps.wire}#" + ruledApps.sortedBy { it.packageName }
-                .joinToString("|") { "${it.packageName}=${it.connectionType}${it.serverId?.let { id -> "@$id" }.orEmpty()}" } +
-                rules.joinToString("|", prefix = "#") { "${it.app?.let { app -> "$app~" }.orEmpty()}${it.match.wire}:${it.value}=${it.target.wire}${it.serverId?.let { id -> "@$id" }.orEmpty()}" } +
-                lists.entries.joinToString("|", prefix = "#") { "${it.key}@${it.value.updatedAt}" } +
-                applied?.let { "#sub${it.groupId}@${it.rules.rules.hashCode()}.${it.rules.providers.hashCode()}" }.orEmpty() +
-                managed.entries.joinToString("|", prefix = "#") { "${it.key.url}@${it.value.updatedAt}" },
             vpnActive = everyApp.hasVpn ||
                 (hasServers && (newApps == ConnectionType.VPN || rules.any { it.target == RuleTarget.VPN } ||
                     applied?.rules?.rules?.any { it.target == SubscriptionTarget.VPN } == true))

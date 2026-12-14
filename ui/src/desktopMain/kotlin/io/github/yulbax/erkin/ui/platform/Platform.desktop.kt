@@ -1,6 +1,5 @@
 package io.github.yulbax.erkin.ui.platform
 
-import io.github.yulbax.erkin.data.ConnectionType
 import androidx.compose.material3.ColorScheme
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
@@ -162,11 +161,9 @@ object DesktopShell {
         private set
 
     fun install(
-        newAppsConnectionType: ConnectionType,
         executableIcon: ((path: String, size: Int) -> BufferedImage?)?,
         revealInFolder: ((path: String) -> Unit)?
     ) {
-        DesktopAppDefaults.install(newAppsConnectionType)
         this.executableIcon = executableIcon
         this.revealInFolder = revealInFolder
     }

@@ -13,8 +13,8 @@ class ServerFailover(
 ) {
     suspend fun replace(testAgain: Boolean): Boolean {
         val inputs = store.load()
-        val serverId = inputs.selected?.id ?: return false
-        val group = store.selectedGroup()
+        val serverId = inputs.main.server?.id ?: return false
+        val group = inputs.mainGroup
         if (group == null) {
             log.i(TAG, "server $serverId is not in a group; nothing to switch to")
             return false
@@ -33,12 +33,12 @@ class ServerFailover(
             }
         }
         log.i(TAG, "switching from server $serverId to ${target.id}, the first server of group ${group.id} to answer")
-        store.select(target)
+        store.select(inputs.profile.id, target)
         return true
     }
 
     suspend fun refreshSubscription() {
-        val group = store.selectedGroup()
+        val group = store.load().mainGroup
         if (group?.kind is GroupKind.Subscription) refresh(group.id)
     }
 

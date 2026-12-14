@@ -1,9 +1,10 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.profile.ProfileSettings
+import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.data.server.ServerSort
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.util.readBounded
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,62 +23,38 @@ import org.junit.Test
 class BackupCodecTest {
     @Test
     fun acceptsLegacyV1AppsOnlyBackup() {
-        val backup = BackupCodec.decode(
-            """{"version":1,"apps":{"com.example.app":"VPN"}}"""
-        )
-
-        assertNotNull(backup)
-        assertEquals("VPN", backup?.apps?.get("com.example.app"))
+        assertEquals("VPN", profile("""{"version":1,"apps":{"com.example.app":"VPN"}}""").apps["com.example.app"])
     }
 
     @Test
     fun readsLegacyEntityFieldsAndPreservesSelectedServer() {
-        val outbound = Json.encodeToString(
-            """{"type":"vless","server":"example.com","server_port":443}"""
-        )
-        val legacy = """
+        val outbound = Json.encodeToString("""{"type":"vless","server":"example.com","server_port":443}""")
+        fun legacy(selected: String) = """
             {
               "version": 3,
               "settings": {"id": 1, "mtu": 1500},
-              "profiles": [{
-                "id": 42,
-                "name": "Example",
-                "type": "vless",
-                "link": "$VALID_LINK",
-                "outboundJson": $outbound,
-                "selected": true,
-                "subscriptionUrl": ""
-              }]
+              "profiles": [
+                {"id": 41, "name": "First", "type": "vless", "link": "$VALID_LINK", "outboundJson": $outbound, "selected": $selected, "subscriptionUrl": ""},
+                {"id": 42, "name": "Example", "type": "vless", "link": "$VALID_LINK", "outboundJson": $outbound, "selected": true, "subscriptionUrl": ""}
+              ]
             }
         """.trimIndent()
 
-        val backup = BackupCodec.decode(legacy)
-
-        assertNotNull(backup)
-        assertEquals(1500, backup?.settings?.mtu)
-        assertTrue(requireNotNull(backup?.servers).single().selected)
+        assertEquals(1500, profile(legacy("false")).settings.mtu)
+        assertEquals(42L, profile(legacy("false")).mainServer)
+        assertNull(BackupCodec.decode(legacy("true"), appsCanBypass = true))
     }
 
     @Test
     fun acceptsBackupsThatStillCarryARemovedTunStack() {
-        val backup = BackupCodec.decode(
-            """{"version":4,"settings":{"tunStack":"system","mtu":1500}}"""
-        )
-
-        assertNotNull(backup)
-        assertEquals(1500, backup?.settings?.mtu)
+        assertEquals(1500, profile("""{"version":4,"settings":{"tunStack":"system","mtu":1500}}""").settings.mtu)
     }
 
     @Test
     fun removedIpv6ModesStillImportAsEnabled() {
-        val backup = requireNotNull(
-            BackupCodec.decode("""{"version":4,"settings":{"ipv6Mode":"prefer"}}""")
-        )
-
-        val settings = requireNotNull(backup.settings)
-        assertEquals(Ipv6Mode.ENABLE, settings.networkOptions().ipv6Mode)
-        assertEquals(Ipv6Mode.ENABLE, SettingsEntity(ipv6Mode = "only").networkOptions().ipv6Mode)
-        assertFalse(BackupCodec.isValid(backup.copy(settings = SettingsEntity(ipv6Mode = "sometimes"))))
+        assertEquals(Ipv6Mode.ENABLE, profile("""{"version":4,"settings":{"ipv6Mode":"prefer"}}""").settings.network().ipv6Mode)
+        assertEquals(Ipv6Mode.ENABLE, ProfileSettings(ipv6Mode = "only").network().ipv6Mode)
+        assertFalse(valid(ProfileSettings(ipv6Mode = "sometimes")))
     }
 
     @Test
@@ -90,72 +66,75 @@ class BackupCodecTest {
 
     @Test
     fun byeDpiDnsDefaultsWhenMissingAndMustBeAnAddressWithAKnownTransport() {
-        val backup = requireNotNull(BackupCodec.decode("""{"version":4,"settings":{"mtu":1400}}"""))
-
-        assertEquals(ByeDpiDns.DEFAULT, requireNotNull(backup.settings).networkOptions().byeDpiDns)
-        assertTrue(BackupCodec.isValid(validBackup().copy(settings = SettingsEntity(byeDpiDnsAddress = "9.9.9.9", byeDpiDnsTransport = "udp"))))
-        assertTrue(BackupCodec.isValid(validBackup().copy(settings = SettingsEntity(byeDpiDnsAddress = "2606:4700:4700::1111"))))
-        assertFalse(BackupCodec.isValid(validBackup().copy(settings = SettingsEntity(byeDpiDnsAddress = "dns.google"))))
-        assertFalse(BackupCodec.isValid(validBackup().copy(settings = SettingsEntity(byeDpiDnsTransport = "quic"))))
+        assertEquals(ByeDpiDns.DEFAULT, profile("""{"version":4,"settings":{"mtu":1400}}""").settings.network().byeDpiDns)
+        assertTrue(valid(ProfileSettings(byeDpiDnsAddress = "9.9.9.9", byeDpiDnsTransport = "udp")))
+        assertTrue(valid(ProfileSettings(byeDpiDnsAddress = "2606:4700:4700::1111")))
+        assertFalse(valid(ProfileSettings(byeDpiDnsAddress = "dns.google")))
+        assertFalse(valid(ProfileSettings(byeDpiDnsTransport = "quic")))
     }
 
     @Test
     fun dnsListsInABackupMustBeNormalized() {
-        fun valid(settings: SettingsEntity) = BackupCodec.isValid(validBackup().copy(settings = settings))
-        assertTrue(valid(SettingsEntity(dnsRemote = "1.1.1.1\nhttps://dns.google/dns-query", dnsDirect = "system\n1.1.1.1\ntls://9.9.9.9", byeDpiDnsAddress = "1.1.1.1\n8.8.8.8")))
-        assertFalse(valid(SettingsEntity(dnsRemote = "1.1.1.1\nsystem://")))
-        assertFalse(valid(SettingsEntity(dnsDirect = "dns.google")))
-        assertFalse(valid(SettingsEntity(dnsDirect = "system")))
-        assertFalse(valid(SettingsEntity(byeDpiDnsAddress = "1.1.1.1\n1.1.1.1")))
-        assertFalse(valid(SettingsEntity(byeDpiDnsAddress = (1..5).joinToString("\n") { "10.0.0.$it" })))
+        assertTrue(valid(ProfileSettings(dnsRemote = "1.1.1.1\nhttps://dns.google/dns-query", dnsDirect = "system\n1.1.1.1\ntls://9.9.9.9", byeDpiDnsAddress = "1.1.1.1\n8.8.8.8")))
+        assertFalse(valid(ProfileSettings(dnsRemote = "1.1.1.1\nsystem://")))
+        assertFalse(valid(ProfileSettings(dnsDirect = "dns.google")))
+        assertFalse(valid(ProfileSettings(dnsDirect = "system")))
+        assertFalse(valid(ProfileSettings(byeDpiDnsAddress = "1.1.1.1\n1.1.1.1")))
+        assertFalse(valid(ProfileSettings(byeDpiDnsAddress = (1..5).joinToString("\n") { "10.0.0.$it" })))
     }
 
     @Test
     fun rejectsUnsupportedVersionsAndInvalidSettings() {
-        assertFalse(BackupCodec.isValid(validBackup().copy(version = 0)))
-        assertFalse(
-            BackupCodec.isValid(
-                validBackup().copy(version = AppConfigBackup.CURRENT_VERSION + 1)
-            )
-        )
-        assertFalse(
-            BackupCodec.isValid(
-                validBackup().copy(settings = SettingsEntity(mtu = 100))
-            )
-        )
+        listOf(0, AppConfigBackup.CURRENT_VERSION + 1).forEach { version ->
+            assertNull(BackupCodec.decode("""{"version":$version,"settings":{"autoConnect":true}}""", appsCanBypass = true))
+        }
+        assertFalse(valid(ProfileSettings(mtu = 100)))
     }
 
     @Test
-    fun rejectsAmbiguousSelectionAndMismatchedServerType() {
+    fun rejectsAFileWithoutAnythingToImport() {
+        assertNull(BackupCodec.decode("""{"version":11}""", appsCanBypass = true))
+        assertFalse(BackupCodec.isValid(validBackup().copy(profiles = emptyList())))
+    }
+
+    @Test
+    fun rejectsAmbiguousProfiles() {
+        val profile = requireNotNull(validBackup().profiles).single()
+        fun valid(vararg profiles: ProfileBackup) = BackupCodec.isValid(validBackup().copy(profiles = profiles.toList()))
+
+        assertTrue(valid(profile, profile.copy(uid = "b", active = false)))
+        assertFalse(valid(profile, profile.copy(active = false)))
+        assertFalse(valid(profile, profile.copy(uid = "b")))
+        assertFalse(valid(profile.copy(mainServer = 1, mainGroup = 1)))
+        assertFalse(valid(profile.copy(name = " Work")))
+        assertFalse(valid(profile.copy(uid = "")))
+    }
+
+    @Test
+    fun rejectsAMismatchedServerType() {
         val server = requireNotNull(validBackup().servers).single()
-        assertFalse(
-            BackupCodec.isValid(
-                validBackup().copy(servers = listOf(server, server.copy(name = "Second")))
-            )
-        )
-        assertFalse(
-            BackupCodec.isValid(
-                validBackup().copy(servers = listOf(server.copy(type = "trojan")))
-            )
-        )
+        assertFalse(BackupCodec.isValid(validBackup().copy(servers = listOf(server.copy(type = "trojan")))))
     }
 
     @Test
     fun onlyServerIdsLeaveTheDatabaseAsBackupKeys() {
+        val rule = RoutingRuleEntity(id = 5, profileId = 3, type = "suffix", value = "ru", target = "DIRECT", position = 2)
         val backup = validBackup().copy(
             servers = validBackup().servers?.map { it.copy(id = 7) },
-            rules = listOf(RoutingRuleEntity(id = 5, type = "suffix", value = "ru", target = "DIRECT", position = 2))
+            profiles = validBackup().profiles?.map { it.copy(rules = listOf(rule)) }
         )
-        val encoded = Json.parseToJsonElement(Json.encodeToString(backup)).jsonObject
+        val encoded = Json.parseToJsonElement(BackupCodec.encode(backup)).jsonObject
+        val server = encoded.getValue("servers").jsonArray.single().jsonObject
+        val stored = encoded.getValue("profiles").jsonArray.single().jsonObject.getValue("rules").jsonArray.single().jsonObject
 
-        assertEquals(7, encoded.getValue("profiles").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.int)
-        assertFalse(encoded.getValue("profiles").jsonArray.single().jsonObject.containsKey("position"))
-        assertEquals(setOf("type", "value", "target"), encoded.getValue("rules").jsonArray.single().jsonObject.keys)
+        assertEquals(7, server.getValue("id").jsonPrimitive.int)
+        assertFalse(server.containsKey("position"))
+        assertEquals(setOf("type", "value", "target"), stored.keys)
     }
 
     @Test
     fun chainsMustPointAtServersInTheSameBackup() {
-        val server = requireNotNull(validBackup().servers).single().copy(id = 7, selected = false)
+        val server = requireNotNull(validBackup().servers).single().copy(id = 7)
         fun chainTo(exit: Long) = ServerBackup(id = 9, name = "Chain", type = ProxyChain.TYPE, outboundJson = ProxyChain(ChainEntry.ByeDpi, exit).encode())
 
         assertTrue(BackupCodec.isValid(validBackup().copy(servers = listOf(server, chainTo(7)))))
@@ -182,30 +161,34 @@ class BackupCodecTest {
 
     @Test
     fun rejectsMalformedJson() {
-        assertNull(BackupCodec.decode("{not-json"))
+        assertNull(BackupCodec.decode("{not-json", appsCanBypass = true))
     }
 
     @Test
     fun backupsFromBeforeTheSortChoiceKeepTheirManualOrder() {
-        val encoded = BackupCodec.encode(validBackup().copy(settings = SettingsEntity(mtu = 1500)))
-            .replace("\"settings\": {", "\"settings\": {\n        \"sortServersByPing\": false,")
+        fun sortOf(settings: String) = BackupCodec.decode("""{"version":8,"settings":$settings}""", appsCanBypass = true)?.settings?.serverSort()
 
-        assertEquals(ServerSort.MANUAL, BackupCodec.decode(encoded)?.settings?.serverSort())
+        assertEquals(ServerSort.MANUAL, sortOf("""{"sortServersByPing":false}"""))
+        assertEquals(ServerSort.DEFAULT, sortOf("""{"mtu":1500}"""))
     }
+
+    private fun profile(text: String): ProfileBackup = requireNotNull(BackupCodec.decode(text, appsCanBypass = true)?.profiles).single()
+
+    private fun valid(settings: ProfileSettings) =
+        BackupCodec.isValid(validBackup().copy(profiles = validBackup().profiles?.map { it.copy(settings = settings) }))
 
     private fun validBackup(): AppConfigBackup = AppConfigBackup(
         version = AppConfigBackup.CURRENT_VERSION,
-        apps = mapOf("com.example.app" to "VPN"),
-        settings = SettingsEntity(),
+        profiles = listOf(ProfileBackup(uid = "a", active = true, apps = mapOf("com.example.app" to "VPN"))),
         servers = listOf(
             ServerBackup(
                 name = "Example",
                 type = "vless",
                 link = VALID_LINK,
-                outboundJson = """{"type":"vless","server":"example.com","port":443}""",
-                selected = true
+                outboundJson = """{"type":"vless","server":"example.com","port":443}"""
             )
-        )
+        ),
+        settings = SettingsEntity()
     )
 
     private companion object {

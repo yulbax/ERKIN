@@ -2,7 +2,6 @@ package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ProxyChain
@@ -13,18 +12,18 @@ class VpnFailureTest {
 
     @Test
     fun startingWithoutServersOrAppsReportsWhatIsMissing() {
-        assertEquals(VpnFailure.NoServers, failureOf(SessionInputs(null, emptyList(), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))))
-        val server = ServerEntity(id = 1, name = "a", selected = true)
-        assertEquals(VpnFailure.NoRoutedApps, failureOf(SessionInputs(server, listOf(server), SettingsEntity(), listOf(App("org.bank", "Bank", false, ConnectionType.BYPASS)))))
-        assertEquals(VpnFailure.NoServerSelected, failureOf(SessionInputs(null, listOf(server), SettingsEntity(), emptyList())))
+        assertEquals(VpnFailure.NoServers, failureOf(sessionInputs(listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))))
+        val server = ServerEntity(id = 1, name = "a")
+        assertEquals(VpnFailure.NoRoutedApps, failureOf(sessionInputs(listOf(App("org.bank", "Bank", false, ConnectionType.BYPASS)), listOf(server))))
+        assertEquals(VpnFailure.NoServerSelected, failureOf(sessionInputs(servers = listOf(server), main = null)))
     }
 
     @Test
     fun aChainWhoseServerIsGoneIsNamedInTheFailure() {
-        val chain = ServerEntity(id = 9, name = "Home", type = ProxyChain.TYPE, selected = true, outboundJson = ProxyChain(ChainEntry.Server(5), 6).encode())
+        val chain = ServerEntity(id = 9, name = "Home", type = ProxyChain.TYPE, outboundJson = ProxyChain(ChainEntry.Server(5), 6).encode())
         val apps = listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN))
 
-        assertEquals(VpnFailure.ChainServerRemoved("Home"), failureOf(SessionInputs(chain, listOf(chain), SettingsEntity(), apps)))
+        assertEquals(VpnFailure.ChainServerRemoved("Home"), failureOf(sessionInputs(apps, listOf(chain))))
     }
 
     @Test

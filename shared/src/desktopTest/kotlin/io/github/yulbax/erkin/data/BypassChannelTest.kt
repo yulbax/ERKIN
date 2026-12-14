@@ -3,9 +3,6 @@ package io.github.yulbax.erkin.data
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
-import io.github.yulbax.erkin.vpn.core.RuleMatch
-import io.github.yulbax.erkin.vpn.core.RuleTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -32,39 +29,41 @@ class BypassChannelTest {
 
     @Test
     fun anOldBackupRestoresDirectAppsAsBypassOnAndroid() {
-        val backup = AppConfigBackup(
-            version = 8,
-            apps = mapOf("bank" to "DIRECT", "ruled" to "DIRECT", "vpn" to "VPN"),
-            settings = SettingsEntity(newAppsConnectionType = "DIRECT"),
-            rules = listOf(RoutingRuleEntity(type = RuleMatch.DOMAIN.wire, value = "a.example", target = RuleTarget.VPN.wire, app = "ruled"))
+        fun apps(version: Int) = profile(
+            """{"version":$version,"apps":{"bank":"DIRECT","ruled":"DIRECT","vpn":"VPN"},"settings":{"newAppsConnectionType":"DIRECT"},""" +
+                """"rules":[{"type":"domain","value":"a.example","target":"VPN","app":"ruled"}]}""",
+            appsCanBypass = true
         )
 
-        val android = backup.adaptedTo(appsCanBypass = true)
-        assertEquals(mapOf("bank" to "BYPASS", "ruled" to "DIRECT", "vpn" to "VPN"), android.apps)
-        assertEquals("BYPASS", android.settings?.newAppsConnectionType)
-        assertEquals(backup.apps, backup.copy(version = AppConfigBackup.CURRENT_VERSION).adaptedTo(appsCanBypass = true).apps)
+        assertEquals(mapOf("bank" to "BYPASS", "ruled" to "DIRECT", "vpn" to "VPN"), apps(8).apps)
+        assertEquals("BYPASS", apps(8).settings.newAppsConnectionType)
+        assertEquals(mapOf("bank" to "DIRECT", "ruled" to "DIRECT", "vpn" to "VPN"), apps(10).apps)
     }
 
     @Test
     fun anOldBackupThatRoutedAllTrafficThroughErkinKeepsDirectApps() {
-        val text = """{"version":8,"apps":{"bank":"DIRECT"},"settings":{"newAppsConnectionType":"DIRECT","tunnelDirectApps":true}}"""
-        val backup = requireNotNull(BackupCodec.decode(text)).adaptedTo(appsCanBypass = true)
+        val profile = profile(
+            """{"version":8,"apps":{"bank":"DIRECT"},"settings":{"newAppsConnectionType":"DIRECT","tunnelDirectApps":true}}""",
+            appsCanBypass = true
+        )
 
-        assertEquals(mapOf("bank" to "DIRECT"), backup.apps)
-        assertEquals("DIRECT", backup.settings?.newAppsConnectionType)
+        assertEquals(mapOf("bank" to "DIRECT"), profile.apps)
+        assertEquals("DIRECT", profile.settings.newAppsConnectionType)
     }
 
     @Test
     fun theDesktopKeepsBypassAppsButNotBypassForNewApps() {
-        val backup = AppConfigBackup(
-            version = AppConfigBackup.CURRENT_VERSION,
-            apps = mapOf("bank" to "BYPASS"),
-            settings = SettingsEntity(newAppsConnectionType = "BYPASS")
-        ).adaptedTo(appsCanBypass = false)
+        val old = """{"version":10,"apps":{"bank":"BYPASS"},"settings":{"newAppsConnectionType":"BYPASS"}}"""
+        val current = """{"version":11,"profiles":[{"uid":"a","apps":{"bank":"BYPASS"},"settings":{"newAppsConnectionType":"BYPASS"}}]}"""
 
-        assertEquals(mapOf("bank" to "BYPASS"), backup.apps)
-        assertEquals("DIRECT", backup.settings?.newAppsConnectionType)
+        listOf(old, current).map { profile(it, appsCanBypass = false) }.forEach { profile ->
+            assertEquals(mapOf("bank" to "BYPASS"), profile.apps)
+            assertEquals("DIRECT", profile.settings.newAppsConnectionType)
+        }
     }
+
+    private fun profile(text: String, appsCanBypass: Boolean): ProfileBackup =
+        requireNotNull(BackupCodec.decode(text, appsCanBypass)?.profiles).single()
 
     private fun upgrade(appsCanBypass: Boolean, tunnelDirectApps: Boolean, check: (SQLiteConnection) -> Unit) {
         val connection = BundledSQLiteDriver().open(":memory:")

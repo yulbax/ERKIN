@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data.server
 
+import io.github.yulbax.erkin.data.profile.MainRoute
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 
 sealed interface ServerFolder {
@@ -51,14 +52,20 @@ sealed interface ServerNode {
 
 class ServerTree(
     val servers: List<ServerEntity> = emptyList(),
-    val groups: Map<Long, ServerGroupEntity> = emptyMap()
+    val groups: Map<Long, ServerGroupEntity> = emptyMap(),
+    private val route: MainRoute = MainRoute.None
 ) {
-    val root: List<ServerNode> = nodesOf(servers, groups)
+    val main: MainServer = route.resolve(servers, groups)
+
+    val selected: ServerEntity? get() = main.server
+
+    val wholeGroup: ServerGroupEntity? get() = (main as? MainServer.Whole)?.group
+
+    val root: List<ServerNode> = nodesOf(servers, groups, main)
 
     private val testOrder: List<Long> = (root.map { it.server } + root.flatMap { it.others }).map { it.id }
 
-    fun wholeGroupOf(server: ServerEntity?): ServerGroupEntity? =
-        server?.groupId?.let(groups::get)?.takeIf { it.runsWhole(servers) }
+    fun only(wanted: (ServerEntity) -> Boolean): ServerTree = ServerTree(servers.filter(wanted), groups, route)
 
     fun group(id: Long): ServerNode.Group? = root.firstOrNull { it is ServerNode.Group && it.id == id } as ServerNode.Group?
 
@@ -91,16 +98,17 @@ class ServerTree(
             }
 
     fun orderedByDelay(tested: Set<Long>, results: Map<Long, ProbeResult>): List<Long> =
-        ServerTree(servers.sortedByDelay(tested, results) { it }, groups).root
+        ServerTree(servers.sortedByDelay(tested, results) { it }, groups, route).root
             .sortedByDelay(tested, results) { it.server }
             .flatMap { it.storedIds }
 
     private fun List<ServerEntity>.byName(): List<ServerEntity> = sortedWith(compareBy(ServerNameOrder) { it.name })
 
     private companion object {
-        fun nodesOf(servers: List<ServerEntity>, groups: Map<Long, ServerGroupEntity>): List<ServerNode> {
+        fun nodesOf(servers: List<ServerEntity>, groups: Map<Long, ServerGroupEntity>, main: MainServer): List<ServerNode> {
             val membersOf = servers.filter { it.groupId != null }.groupBy { it.groupId }
             val seen = HashSet<Long>()
+            val running = main.server?.takeIf { it.groupId != null }
             return servers.mapNotNull { server ->
                 val id = server.groupId
                 val members = membersOf[id]
@@ -117,9 +125,9 @@ class ServerTree(
                         notes = stored.notes.takeIf { stored.kind is GroupKind.Subscription },
                         rules = stored.subscriptionRules.takeIf { stored.kind is GroupKind.Subscription },
                         rulesEnabled = stored.rulesEnabled,
-                        wholeGroup = stored.runsWhole(servers),
+                        wholeGroup = if (running?.groupId == id) main is MainServer.Whole else stored.runsWhole(servers),
                         members = members.filterNot { it.hidden },
-                        rememberedId = stored.currentId,
+                        rememberedId = running?.takeIf { it.groupId == id }?.id ?: stored.currentId,
                         updatedAt = stored.updatedAt.takeIf { stored.kind is GroupKind.Subscription && it > 0 },
                         hidden = members.filter { it.hidden }
                     )

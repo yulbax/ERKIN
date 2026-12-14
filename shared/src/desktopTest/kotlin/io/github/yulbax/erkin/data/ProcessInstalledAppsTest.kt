@@ -1,6 +1,12 @@
 package io.github.yulbax.erkin.data
 
 import androidx.room.Room
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.service.HostProcess
 import io.github.yulbax.erkin.vpn.core.RuleMatch
@@ -17,8 +23,8 @@ import org.junit.Test
 
 class ProcessInstalledAppsTest {
 
-    private fun discover(vararg paths: String, saved: List<App> = emptyList()) =
-        ProcessInstalledApps.discover(paths.map { RunningProcess(it, isProgram = !it.startsWith("/usr/")) }, saved, own = OwnApp("ERKIN", null), ids = ProgramIds.Paths)
+    private fun discover(vararg paths: String, known: List<AppEntity> = emptyList()) =
+        ProcessInstalledApps.discover(paths.map { RunningProcess(it, isProgram = !it.startsWith("/usr/")) }, known, own = OwnApp("ERKIN", null), ids = ProgramIds.Paths)
 
     @Test
     fun aProgramIsKeyedByItsPath() {
@@ -36,8 +42,8 @@ class ProcessInstalledAppsTest {
 
     @Test
     fun aProgramSavedByNameKeepsItsEntryOnlyAtItsOwnPath() {
-        val saved = listOf(App("Telegram", "Telegram", isSystemApp = false, path = "/opt/telegram/Telegram"))
-        val apps = discover("/opt/telegram/Telegram", "/tmp/x/Telegram", saved = saved)
+        val known = listOf(AppEntity("Telegram", "Telegram", isSystemApp = false, path = "/opt/telegram/Telegram"))
+        val apps = discover("/opt/telegram/Telegram", "/tmp/x/Telegram", known = known)
         assertEquals(listOf("Telegram", "/tmp/x/Telegram"), apps.map { it.packageName })
         assertEquals(listOf("/opt/telegram/Telegram", "/tmp/x/Telegram"), apps.map { it.path })
     }
@@ -46,7 +52,7 @@ class ProcessInstalledAppsTest {
     fun aProgramUpdatedWhileRunningIsTheSameProgram() {
         val apps = ProcessInstalledApps.discover(
             listOf("/usr/bin/Hyprland (deleted)", "/usr/bin/Hyprland").map { RunningProcess(ProcessInstalledApps.executableOf(it), false) },
-            saved = emptyList(),
+            known = emptyList(),
             own = OwnApp("ERKIN", null),
             ids = ProgramIds.Paths
         )
@@ -62,7 +68,7 @@ class ProcessInstalledAppsTest {
                 RunningProcess("/opt/Discord/Discord", isProgram = true),
                 RunningProcess("/opt/Discord/Discord", isProgram = false)
             ),
-            saved = emptyList(),
+            known = emptyList(),
             own = OwnApp("ERKIN", null),
             ids = ProgramIds.Paths
         )
@@ -72,36 +78,52 @@ class ProcessInstalledAppsTest {
 
     @Test
     fun aProgramSavedUnderAPathOfAnotherCaseIsTheSameProgram() {
-        val saved = listOf(App("/opt/Firefox/firefox", "firefox", isSystemApp = false, path = "/opt/Firefox/firefox"))
-        val apps = discover("/opt/firefox/firefox", saved = saved)
+        val known = listOf(AppEntity("/opt/Firefox/firefox", "firefox", isSystemApp = false, path = "/opt/Firefox/firefox"))
+        val apps = discover("/opt/firefox/firefox", known = known)
         assertEquals(listOf("/opt/Firefox/firefox"), apps.map { it.packageName })
     }
 
     @Test
-    fun entriesOfOneProgramKeepTheOneWithItsOwnChannel() {
-        val saved = listOf(
-            App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = "/opt/firefox/firefox"),
-            App("/opt/firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox"),
-            App("/opt/Firefox/Firefox", "Firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/Firefox/Firefox"),
-            App("/opt/other/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/other/firefox"),
-            App("org.mozilla.firefox", "Firefox", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
+    fun entriesPointingToOneProgramAreDuplicates() {
+        val known = listOf(
+            AppEntity("firefox", "firefox", isSystemApp = false, path = "/opt/firefox/firefox"),
+            AppEntity("/opt/firefox/firefox", "firefox", isSystemApp = false, path = "/opt/firefox/firefox"),
+            AppEntity("/opt/Firefox/Firefox", "Firefox", isSystemApp = false, path = "/opt/Firefox/Firefox"),
+            AppEntity("/opt/other/firefox", "firefox", isSystemApp = false, path = "/opt/other/firefox"),
+            AppEntity("org.mozilla.firefox", "Firefox", isSystemApp = false)
         )
 
-        val merges = ProcessInstalledApps.duplicates(saved, ConnectionType.VPN, ProgramIds.Paths)
+        val groups = ProcessInstalledApps.duplicates(known, ProgramIds.Paths)
 
-        assertEquals(listOf(AppMerge("firefox", listOf("/opt/firefox/firefox", "/opt/Firefox/Firefox"))), merges)
+        assertEquals(listOf(listOf("firefox", "/opt/firefox/firefox", "/opt/Firefox/Firefox")), groups.map { same -> same.map { it.packageName } })
     }
 
     @Test
-    fun entriesOfOneProgramWithoutTheirOwnChannelKeepTheOneSavedByPath() {
-        val saved = listOf(
-            App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox"),
-            App("/opt/firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox")
+    fun eachProfileKeepsTheChannelItGaveTheProgramItself() {
+        val same = listOf(
+            AppEntity("firefox", "firefox", isSystemApp = false, path = "/opt/firefox/firefox"),
+            AppEntity("/opt/Firefox/firefox", "firefox", isSystemApp = false, path = "/opt/Firefox/firefox")
+        )
+        fun profile(id: Long, newApps: ConnectionType, channels: Map<String, Channel>) =
+            Profile(ProfileId(id), "u$id", "", id == 1L, MainRoute.None, newApps, channels, emptyList(), "", NetworkOptions.DEFAULT)
+        val profiles = listOf(
+            profile(1, ConnectionType.VPN, mapOf("firefox" to Channel(ConnectionType.DIRECT), "/opt/Firefox/firefox" to Channel(ConnectionType.VPN))),
+            profile(2, ConnectionType.DIRECT, mapOf("firefox" to Channel(ConnectionType.DIRECT), "/opt/Firefox/firefox" to Channel(ConnectionType.DIRECT))),
+            profile(3, ConnectionType.DIRECT, mapOf("firefox" to Channel(ConnectionType.VPN, serverId = 4)))
         )
 
-        val merges = ProcessInstalledApps.duplicates(saved, ConnectionType.VPN, ProgramIds.Paths)
+        val merge = ProcessInstalledApps.merges(listOf(same), profiles).single()
 
-        assertEquals(listOf(AppMerge("/opt/firefox/firefox", listOf("firefox"))), merges)
+        assertEquals("/opt/Firefox/firefox", merge.keep)
+        assertEquals(listOf("firefox"), merge.drop)
+        assertEquals(
+            mapOf(
+                ProfileId(1) to Channel(ConnectionType.DIRECT),
+                ProfileId(2) to Channel(ConnectionType.DIRECT),
+                ProfileId(3) to Channel(ConnectionType.VPN, serverId = 4)
+            ),
+            merge.channels
+        )
     }
 
     @Test
@@ -109,19 +131,23 @@ class ProcessInstalledAppsTest {
         val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = false)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            database.appDao().addApps(
+            val profiles = testProfiles(database, PlatformChannels(ConnectionType.VPN))
+            val active = profiles.active().id
+            profiles.setChannels(
+                active,
                 listOf(
-                    App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox"),
-                    App("/opt/Firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = "/opt/Firefox/firefox")
+                    App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = "/opt/firefox/firefox"),
+                    App("/opt/Firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/Firefox/firefox")
                 )
             )
-            database.routingRuleDao().append(RoutingRuleEntity(type = RuleMatch.DOMAIN.wire, value = "example.org", target = RuleTarget.VPN.wire, app = "firefox"))
+            database.routingRuleDao().append(active.value, RoutingRuleEntity(type = RuleMatch.DOMAIN.wire, value = "example.org", target = RuleTarget.VPN.wire, app = "firefox"))
 
-            val apps = ProcessInstalledApps(database, OwnApp("ERKIN", null), scope, { emptyList() }, NoPrograms) { ConnectionType.VPN }
+            val apps = ProcessInstalledApps(profiles, OwnApp("ERKIN", null), scope, { emptyList() }, NoPrograms)
             apps.isLoading.first { !it }
 
-            assertEquals(listOf("/opt/Firefox/firefox" to ConnectionType.DIRECT), database.appDao().getAllAppsSnapshot().map { it.packageName to it.connectionType })
-            assertEquals(listOf("/opt/Firefox/firefox"), database.routingRuleDao().getAll().map { it.app })
+            assertEquals(listOf("/opt/Firefox/firefox"), database.appDao().getAll().map { it.packageName })
+            assertEquals(mapOf("/opt/Firefox/firefox" to Channel(ConnectionType.DIRECT)), profiles.active().channels)
+            assertEquals(listOf("/opt/Firefox/firefox"), profiles.active().rules.map { it.app })
         } finally {
             scope.cancel()
             database.close()

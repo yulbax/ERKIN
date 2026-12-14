@@ -77,7 +77,7 @@ internal class SettingsSession(private val models: TuiModels, private val naviga
         backupChoice = BackupChoice(Text.backup_import_title, Text.ok, BackupSection.offeredBy(backup)) { selection ->
             viewModel.applyImport(backup, selection) { result ->
                 val message = result.error?.let { Tr(Text.import_failed, it) }
-                    ?: Tr(Text.import_done, result.applied, result.deferred, result.serversAdded, result.rulesAdded)
+                    ?: Tr(Text.import_done, result.profilesAdded, result.profilesSkipped, result.serversAdded)
                 navigator.show(Snackbar(message))
             }
         }

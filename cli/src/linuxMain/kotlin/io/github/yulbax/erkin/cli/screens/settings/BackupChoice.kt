@@ -56,10 +56,9 @@ internal fun TuiFrame.backupChoice(choice: BackupChoice, close: () -> Unit) {
 
 private val BackupSection.title: Text
     get() = when (this) {
-        BackupSection.SETTINGS -> Text.settings
-        BackupSection.APPS -> Text.applications
+        BackupSection.PROFILES -> Text.profiles_title
         BackupSection.SERVERS -> Text.backup_servers
-        BackupSection.RULES -> Text.rules_title
+        BackupSection.SETTINGS -> Text.backup_settings
         BackupSection.HWID -> Text.hwid
     }
 

@@ -22,6 +22,10 @@ import io.github.yulbax.erkin.data.server.SYNC_REMEMBERED_SQL
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupDao
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.profile.ProfileDao
+import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.profile.ProfileMigrations
+import io.github.yulbax.erkin.data.profile.ProfileRows
 import io.github.yulbax.erkin.data.rules.RoutingRuleDao
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RuleListDao
@@ -38,7 +42,7 @@ import kotlinx.coroutines.IO
 import io.github.yulbax.erkin.data.server.ProxyChain
 
 @Database(
-    entities = [App::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class],
+    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class],
     version = AppDatabase.VERSION,
     exportSchema = true
 )
@@ -53,13 +57,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun serverGroupDao(): ServerGroupDao
     abstract fun byeDpiHistoryDao(): ByeDpiHistoryDao
     abstract fun siteListDao(): SiteListDao
+    abstract fun profileDao(): ProfileDao
 
     suspend fun <R> transaction(block: suspend () -> R): R =
         useWriterConnection { connection -> connection.immediateTransaction { block() } }
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 43
+        const val VERSION = 45
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -398,7 +403,7 @@ abstract class AppDatabase : RoomDatabase() {
                 HIDDEN_SERVERS_MIGRATION + SERVER_SORT_MIGRATION + HOME_CARD_MIGRATION + SEARCH_SNI_MIGRATION +
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
-                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION
+                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {
@@ -458,6 +463,7 @@ abstract class AppDatabase : RoomDatabase() {
                 .addCallback(object : Callback() {
                     override fun onOpen(connection: SQLiteConnection) {
                         connection.execSQL(SYNC_REMEMBERED_SQL)
+                        ProfileRows.ensureActive(connection)
                     }
                 })
                 .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)

@@ -1,20 +1,53 @@
 package io.github.yulbax.erkin.data
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.profile.ProfileEntity
+import io.github.yulbax.erkin.data.server.ServerEntity
 
-@Entity(tableName = "apps")
 data class App(
-    @PrimaryKey val packageName: String,
+    val packageName: String,
     val name: String,
     val isSystemApp: Boolean,
     val connectionType: ConnectionType = ConnectionType.VPN,
     val path: String? = null,
     val serverId: Long? = null
+) {
+    val channel: Channel get() = Channel(connectionType, serverId)
+
+    fun entry(): AppEntity = AppEntity(packageName, name, isSystemApp, path)
+}
+
+@Entity(tableName = "apps")
+data class AppEntity(
+    @PrimaryKey val packageName: String,
+    val name: String,
+    val isSystemApp: Boolean,
+    val path: String? = null
 )
 
-fun App.hasOwnChannel(newApps: ConnectionType): Boolean =
-    connectionType != newApps || (connectionType == ConnectionType.VPN && serverId != null)
+@Entity(
+    tableName = "app_routes",
+    primaryKeys = ["profileId", "packageName"],
+    foreignKeys = [
+        ForeignKey(entity = ProfileEntity::class, parentColumns = ["id"], childColumns = ["profileId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = ServerEntity::class, parentColumns = ["id"], childColumns = ["serverId"], onDelete = ForeignKey.SET_NULL)
+    ],
+    indices = [Index("serverId")]
+)
+data class AppRouteEntity(
+    val profileId: Long,
+    val packageName: String,
+    val connectionType: ConnectionType,
+    val serverId: Long? = null
+)
+
+fun List<AppEntity>.withChannels(channels: Map<String, Channel>): List<App> = mapNotNull { known ->
+    channels[known.packageName]?.let { App(known.packageName, known.name, known.isSystemApp, it.type, known.path, it.serverId) }
+}
 
 fun ConnectionType.carriesTraffic(hasServers: Boolean): Boolean =
     this == ConnectionType.BYEDPI || (this == ConnectionType.VPN && hasServers)
@@ -61,21 +94,20 @@ data class RoutedApps(
     val runsWithoutServer: Boolean get() = hasByeDpi || hasBlocked || hasDirect
 
     companion object {
-        fun from(apps: List<App>, hasServers: Boolean = true): RoutedApps {
-            val vpn = apps.packagesOf(ConnectionType.VPN)
-            val bypass = apps.packagesOf(ConnectionType.BYPASS) + if (hasServers) emptyList() else vpn
-            val direct = apps.packagesOf(ConnectionType.DIRECT)
+        fun from(channels: Map<String, Channel>, hasServers: Boolean = true): RoutedApps {
+            val vpn = channels.on(ConnectionType.VPN)
+            val bypass = channels.on(ConnectionType.BYPASS) + if (hasServers) emptyList() else vpn
+            val direct = channels.on(ConnectionType.DIRECT)
             return RoutedApps(
-                byeDpiPackages = apps.packagesOf(ConnectionType.BYEDPI),
+                byeDpiPackages = channels.on(ConnectionType.BYEDPI),
                 vpnPackages = if (hasServers) vpn else emptyList(),
                 directPaths = (direct + bypass).filter(::isExecutablePath),
                 directPackages = direct.filterNot(::isExecutablePath),
-                blockedPackages = apps.packagesOf(ConnectionType.BLOCK),
+                blockedPackages = channels.on(ConnectionType.BLOCK),
                 bypassPackages = bypass
             )
         }
 
-        private fun List<App>.packagesOf(type: ConnectionType): List<String> =
-            filter { it.connectionType == type }.map { it.packageName }
+        private fun Map<String, Channel>.on(type: ConnectionType): List<String> = filterValues { it.type == type }.keys.toList()
     }
 }

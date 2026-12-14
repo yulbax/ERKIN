@@ -11,6 +11,8 @@ data class InstalledApp(
     val owner: String? = null
 ) {
     val isRegular: Boolean get() = !isSystemApp || isLaunchable
+
+    fun entry(): AppEntity = AppEntity(packageName, name, isSystemApp, path)
 }
 
 interface InstalledAppsSource {

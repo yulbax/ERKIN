@@ -65,14 +65,14 @@ interface ByeDpiHistoryDao {
     @Query("UPDATE byedpi_args SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean)
 
-    @Query("DELETE FROM byedpi_args WHERE id = :id")
-    suspend fun delete(id: Long)
+    @Query("DELETE FROM byedpi_args WHERE id = :id AND args NOT IN (:kept)")
+    suspend fun delete(id: Long, kept: List<String>)
 
     @Query(
-        "DELETE FROM byedpi_args WHERE pinned = 0 AND args != :active AND id NOT IN " +
-            "(SELECT id FROM byedpi_args WHERE pinned = 0 ORDER BY lastUsedAt DESC LIMIT :keep)"
+        "DELETE FROM byedpi_args WHERE pinned = 0 AND args NOT IN (:kept) AND id NOT IN " +
+            "(SELECT id FROM byedpi_args WHERE pinned = 0 ORDER BY lastUsedAt DESC LIMIT :limit)"
     )
-    suspend fun trimUnpinned(keep: Int, active: String)
+    suspend fun trimUnpinned(limit: Int, kept: List<String>)
 
     @Query("DELETE FROM byedpi_site_results WHERE argsId = :argsId AND network = :network")
     suspend fun clearResults(argsId: Long, network: String)

@@ -2,9 +2,8 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.InstalledAppsSource
-import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.server.ServerRepository
@@ -71,9 +70,8 @@ fun List<ConnectionApp>.totalTraffic(): Map<ConnectionType, Long> = fold(emptyMa
 
 class ConnectionsViewModel(
     monitor: ConnectionMonitor,
-    appDao: AppDao,
     installedApps: InstalledAppsSource,
-    settings: SettingsRepository,
+    profiles: ProfileRepository,
     serverRepository: ServerRepository,
     vpnStateRepository: VpnStateRepository,
     private val rules: RoutingRuleRepository,
@@ -86,7 +84,7 @@ class ConnectionsViewModel(
 
     val apps: StateFlow<List<ConnectionApp>> = combine(
         monitor.activity,
-        appInfosOf(installedApps, appDao, settings)
+        appInfosOf(installedApps, profiles)
     ) { activity, apps ->
         val lookup = AppLookup(apps)
         activity.map { app -> app.resolve(lookup.find(app.app, app.path)) }.withNamesakesLocated()
@@ -94,12 +92,12 @@ class ConnectionsViewModel(
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
-    val ruleIndex: StateFlow<RuleIndex> = combine(rules.rules, serverRepository.groups) { own, groups ->
-        RuleIndex(own.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules })
+    val ruleIndex: StateFlow<RuleIndex> = combine(stored.profile, serverRepository.groups) { profile, groups ->
+        RuleIndex(profile.rules.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), RuleIndex.EMPTY)
 
-    val rulesByApp: StateFlow<Map<String, List<RoutingRuleEntity>>> = rules.rules
-        .map { list -> list.mapNotNull { rule -> rule.app?.let { it to rule } }.groupBy({ it.first }, { it.second }) }
+    val rulesByApp: StateFlow<Map<String, List<RoutingRuleEntity>>> = stored.profile
+        .map { profile -> profile.rules.mapNotNull { rule -> rule.app?.let { it to rule } }.groupBy({ it.first }, { it.second }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
     fun deleteRule(rule: RoutingRuleEntity) {

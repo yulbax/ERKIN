@@ -2,8 +2,8 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiArgsEntity
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
@@ -30,6 +32,7 @@ fun interface BuiltInStrategies {
 
 class ByeDpiViewModel(
     private val settingsRepository: SettingsRepository,
+    private val profiles: ProfileRepository,
     private val history: ByeDpiHistory,
     private val runner: ByeDpiStrategyRunner,
     private val networkSource: TestNetworkSource,
@@ -70,15 +73,15 @@ class ByeDpiViewModel(
     private val ranked = MutableStateFlow(false)
 
     val uiState: StateFlow<UiState> = combine(
-        settingsRepository.settings,
+        combine(settingsRepository.settings, profiles.active) { settings, profile -> settings.byeDpiSearchSni to profile.byeDpiArgs },
         history.entries,
         history.results,
         combine(runner.run, ranked, networkSource.network) { run, ranked, network ->
             Triple(run, ranked && run?.kind != StrategyRunKind.Saved, network)
         },
         combine(runner.searchResults, siteLists.lists) { search, lists -> search to lists }
-    ) { settings, entries, results, (run, rank, network), (search, lists) ->
-        val active = ByeDpiArgs.effective(settings.byeDpiArgs)
+    ) { (searchSni, args), entries, results, (run, rank, network), (search, lists) ->
+        val active = ByeDpiArgs.effective(args)
         val resultsByArgs = results.groupBy { it.argsId }
         val groupOrder = lists.map { it.name }
         val listed = entries.map { it.toCard(active, network, resultsByArgs[it.id].orEmpty(), groupOrder) }
@@ -95,16 +98,16 @@ class ByeDpiViewModel(
             search = search
                 .map { SearchRow(it.args, it.score, it.args in saved) }
                 .sortedByDescending { it.score.percent },
-            searchSni = settings.byeDpiSearchSni
+            searchSni = searchSni
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), UiState())
 
     init {
-        viewModelScope.launch { history.remember(settingsRepository.settings.first().byeDpiArgs) }
+        viewModelScope.launch { profiles.active.map { it.byeDpiArgs }.distinctUntilChanged().collect(history::remember) }
     }
 
     fun apply(args: String) {
-        viewModelScope.launch { history.apply(args) }
+        viewModelScope.launch { history.apply(profiles.active().id, args) }
     }
 
     fun save(args: String) {
@@ -115,7 +118,7 @@ class ByeDpiViewModel(
     fun edit(card: StrategyCard, args: String) {
         if (args.isBlank() || args.trim() == card.args) return
         viewModelScope.launch {
-            if (card.active) history.apply(args) else history.remember(args)
+            if (card.active) history.apply(profiles.active().id, args) else history.remember(args)
             history.delete(card.id)
         }
     }
@@ -173,17 +176,13 @@ class ByeDpiViewModel(
 
     private fun run(kind: StrategyRunKind, strategies: List<String>, save: Boolean) {
         viewModelScope.launch {
-            val settings = settingsRepository.settings.first()
+            val options = profiles.active().network
             val network = networkSource.network.first()
-            runner.start(kind, strategies, siteLists.active(), settings.byeDpiDns(), settings.ipv6()) { outcome ->
+            runner.start(kind, strategies, siteLists.active(), options.byeDpiDns, options.ipv6Mode.ipv6Enabled) { outcome ->
                 if (save) history.saveResults(outcome.args, network, outcome.results)
             }
         }
     }
-
-    private fun SettingsEntity.byeDpiDns() = networkOptions().byeDpiDns
-
-    private fun SettingsEntity.ipv6() = networkOptions().ipv6Mode.ipv6Enabled
 
     private fun ByeDpiArgsEntity.toCard(
         active: String,

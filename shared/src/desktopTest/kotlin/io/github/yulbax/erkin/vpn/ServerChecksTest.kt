@@ -1,18 +1,13 @@
 package io.github.yulbax.erkin.vpn
 
-import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.data.server.ServerOperationResult
-import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -25,7 +20,7 @@ class ServerChecksTest {
     @Test
     fun aFailedMeasurementIsNotReportedAsEveryServerUnreachable() = runBlocking {
         val results = ProbeResults()
-        val checks = ServerChecks(ServerLatencyProbe(Store) { _, _, _, _, _, _ -> error("core is down") }, results, SilentLog)
+        val checks = ServerChecks(ServerLatencyProbe(store) { _, _, _, _, _, _ -> error("core is down") }, results, SilentLog)
 
         assertNull(checks.check(listOf(1L, 2L)))
         assertEquals(emptyMap<Long, Any>(), results.results.value)
@@ -34,7 +29,7 @@ class ServerChecksTest {
     @Test
     fun aServerTheCoreLeftOutOfItsAnswerShowsAsTimedOut() = runBlocking {
         val results = ProbeResults()
-        val checks = ServerChecks(ServerLatencyProbe(Store) { _, _, _, _, _, _ -> "{}" }, results, SilentLog)
+        val checks = ServerChecks(ServerLatencyProbe(store) { _, _, _, _, _, _ -> "{}" }, results, SilentLog)
 
         assertEquals(mapOf(1L to ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT)), checks.check(listOf(1L)))
     }
@@ -42,7 +37,7 @@ class ServerChecksTest {
     @Test
     fun forgettingTheBackgroundKeepsWhatATestRunMeasured() = runBlocking {
         val results = ProbeResults()
-        val checks = ServerChecks(ServerLatencyProbe(Store) { proxies, _, _, _, _, _ ->
+        val checks = ServerChecks(ServerLatencyProbe(store) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
             """{"$tag":40}"""
         }, results, SilentLog)
@@ -56,7 +51,7 @@ class ServerChecksTest {
     @Test
     fun onlyAServerFromATestRunCanBeTheFastest() = runBlocking {
         val results = ProbeResults()
-        val checks = ServerChecks(ServerLatencyProbe(Store) { proxies, _, _, _, _, _ ->
+        val checks = ServerChecks(ServerLatencyProbe(store) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
             """{"$tag":${if (tag == "p1") 20 else 60}}"""
         }, results, SilentLog)
@@ -75,7 +70,7 @@ class ServerChecksTest {
         val stuck = CompletableDeferred<Unit>()
         val nextHeld = CompletableDeferred<Unit>()
         val firstRunAsked = CompletableDeferred<Unit>()
-        val checks = ServerChecks(ServerLatencyProbe(Store) { proxies, _, _, _, _, _ ->
+        val checks = ServerChecks(ServerLatencyProbe(store) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
             when {
                 tag == "p2" -> withContext(NonCancellable) { stuck.await() }
@@ -103,7 +98,7 @@ class ServerChecksTest {
     @Test
     fun theTestShowsWhatShareOfItsServersAnswered() = runBlocking {
         val held = CompletableDeferred<Unit>()
-        val checks = ServerChecks(ServerLatencyProbe(Store) { proxies, _, _, _, _, _ ->
+        val checks = ServerChecks(ServerLatencyProbe(store) { proxies, _, _, _, _, _ ->
             val tag = proxies.single().tag
             if (tag == "p2") held.await()
             """{"$tag":40}"""
@@ -116,17 +111,7 @@ class ServerChecksTest {
         assertEquals(TestProgress(), checks.testing.value)
     }
 
-    private object Store : VpnSessionStore {
-        private val servers = (1L..2L).map { ServerEntity(id = it, name = "s$it") }
-        override suspend fun refreshServers() = Unit
-        override suspend fun load() = SessionInputs(servers.first(), servers, SettingsEntity(), emptyList())
-        override fun routingChanges(): Flow<Unit> = emptyFlow()
-        override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
-        override suspend fun selectedGroup(): ServerGroupEntity? = null
-        override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = ServerOperationResult.EmptySubscription
-        override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(server: ServerEntity) = Unit
-    }
+    private val store = FixedStore(sessionInputs(servers = (1L..2L).map { ServerEntity(id = it, name = "s$it") }))
 
     private object SilentLog : AppLog {
         override fun i(tag: String, message: String) = Unit

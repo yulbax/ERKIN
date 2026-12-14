@@ -6,12 +6,14 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+private const val ACTIVE_MAIN = "(SELECT mainServerId FROM profiles WHERE active = 1)"
+
 const val SYNC_REMEMBERED_SQL =
     "UPDATE server_groups SET currentId = " +
-        "(SELECT id FROM servers WHERE groupId = server_groups.id ORDER BY selected DESC, hidden, position, id LIMIT 1) " +
+        "(SELECT id FROM servers WHERE groupId = server_groups.id ORDER BY id = $ACTIVE_MAIN DESC, hidden, position, id LIMIT 1) " +
         "WHERE currentId IS NULL " +
         "OR currentId NOT IN (SELECT id FROM servers WHERE groupId = server_groups.id AND hidden = 0) " +
-        "OR EXISTS (SELECT 1 FROM servers WHERE groupId = server_groups.id AND selected = 1 AND id != server_groups.currentId)"
+        "OR EXISTS (SELECT 1 FROM servers WHERE groupId = server_groups.id AND id = $ACTIVE_MAIN AND id != server_groups.currentId)"
 
 @Dao
 interface ServerGroupDao {
@@ -48,9 +50,6 @@ interface ServerGroupDao {
 
     @Query(SYNC_REMEMBERED_SQL)
     suspend fun syncRemembered()
-
-    @Query("DELETE FROM server_groups WHERE id = :id")
-    suspend fun delete(id: Long)
 
     @Query("DELETE FROM server_groups WHERE id NOT IN (SELECT groupId FROM servers WHERE groupId IS NOT NULL)")
     suspend fun deleteEmpty()

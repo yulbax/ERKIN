@@ -4,9 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.RoutedApps
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.util.ErkinLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +21,8 @@ import org.koin.core.component.inject
 import kotlin.time.Duration.Companion.milliseconds
 
 class BootReceiver : BroadcastReceiver(), KoinComponent {
-    private val database: AppDatabase by inject()
+    private val settings: SettingsRepository by inject()
+    private val profiles: ProfileRepository by inject()
     private val log: ErkinLog by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -30,19 +32,20 @@ class BootReceiver : BroadcastReceiver(), KoinComponent {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 withTimeout(RECEIVER_TIMEOUT) {
-                    val settings = database.settingsDao().observeSettings().first() ?: SettingsEntity()
-                    val serverSelected = database.serverDao().getSelected() != null
+                    val autoConnect = settings.settings.first().autoConnect
+                    val profile = profiles.active()
+                    val serverSelected = profile.main != MainRoute.None
                     val runsWithoutServer = RoutedApps.from(
-                        database.appDao().getAllAppsSnapshot().filter { context.packageManager.isInstalled(it.packageName) }
+                        profile.channels.filterKeys { context.packageManager.isInstalled(it) }
                     ).runsWithoutServer
                     val consentGranted = VpnService.prepare(context) == null
-                    if (settings.autoConnect && (serverSelected || runsWithoutServer) && consentGranted) {
+                    if (autoConnect && (serverSelected || runsWithoutServer) && consentGranted) {
                         log.i(TAG, "boot received: starting VPN")
                         ErkinVpnService.start(context)
                     } else {
                         log.i(
                             TAG,
-                            "autostart skipped: autoConnect=${settings.autoConnect} " +
+                            "autostart skipped: autoConnect=$autoConnect " +
                                 "serverSelected=$serverSelected runsWithoutServer=$runsWithoutServer consent=$consentGranted"
                         )
                     }

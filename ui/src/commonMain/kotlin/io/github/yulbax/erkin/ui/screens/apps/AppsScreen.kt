@@ -62,6 +62,7 @@ import io.github.yulbax.erkin.ui.components.AppDropdownMenu
 import io.github.yulbax.erkin.ui.components.SourceIcon
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ChannelsBefore
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -132,16 +133,16 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
             val snackbarPattern = pluralStringResource(Res.plurals.set_apps_snackbar, selectedCount)
             val undoLabel = stringResource(Res.string.undo)
             val typeLabels = ConnectionType.entries.associateWith { it.label() }
-            val offerUndo: (ConnectionType, List<AppInfo>) -> Unit = { type, snapshot ->
-                val message = snackbarPattern.format(snapshot.size, typeLabels.getValue(type))
-                scope.launch {
+            val offerUndo: (ConnectionType, ChannelsBefore?) -> Unit = { type, before ->
+                if (before != null) scope.launch {
+                    val message = snackbarPattern.format(before.size, typeLabels.getValue(type))
                     snackbarHostState.currentSnackbarData?.dismiss()
                     val result = snackbarHostState.showSnackbar(
                         message = message,
                         actionLabel = undoLabel,
                         duration = SnackbarDuration.Short
                     )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.restoreConnectionTypes(snapshot)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.restoreConnectionTypes(before)
                 }
             }
 

@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.service.HostProcess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -9,6 +13,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,7 +26,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-data class AppMerge(val keep: String, val drop: List<String>)
+data class AppMerge(val keep: String, val drop: List<String>, val channels: Map<ProfileId, Channel>)
 
 data class RunningProcess(
     val executable: String,
@@ -71,12 +79,11 @@ object DesktopLaunchers {
 }
 
 class ProcessInstalledApps(
-    private val database: AppDatabase,
+    private val profiles: ProfileRepository,
     private val own: OwnApp,
     private val scope: CoroutineScope,
     private val hostProcesses: (ruled: List<String>) -> List<HostProcess>,
-    private val programs: HostPrograms,
-    private val newAppsType: suspend () -> ConnectionType
+    private val programs: HostPrograms
 ) : InstalledAppsSource {
 
     private val _installedApps = MutableStateFlow<List<InstalledApp>>(emptyList())
@@ -99,6 +106,9 @@ class ProcessInstalledApps(
                 delay(REFRESH_INTERVAL)
             }
         }
+        scope.launch {
+            profiles.active.map { it.id }.distinctUntilChanged().drop(1).collect { discoverApps() }
+        }
     }
 
     override fun retry() {
@@ -113,17 +123,14 @@ class ProcessInstalledApps(
 
     private suspend fun discoverApps() = refreshMutex.withLock {
         try {
-            val newApps = newAppsType()
-            val saved = mergeDuplicates(database.appDao().getAllAppsSnapshot(), newApps)
+            mergeDuplicates()
+            val profile = profiles.active()
+            val known = profiles.knownApps.first()
+            val saved = known.withChannels(profile.channels)
             val catalog = currentCatalog()
-            val ruled = saved.filter { it.hasOwnChannel(newApps) }.map { it.packageName }
-            val running = discover(programs.running { hostProcesses(ruled) }, saved, own, programs)
-            val savedById = saved.associateBy { it.packageName }
-            val started = running.filter { !it.isSystemApp && it.packageName !in savedById }
-            if (started.isNotEmpty()) {
-                database.appDao().addApps(started.map { App(it.packageName, it.name, isSystemApp = false, connectionType = newApps, path = it.path) })
-            }
-            _installedApps.value = ListedApps.of(running, saved, catalog, newApps, programs, own::isOwn)
+            val running = discover(programs.running { hostProcesses(profile.ownChannels.keys.toList()) }, known, own, programs)
+            profiles.learn(running.filterNot { it.isSystemApp })
+            _installedApps.value = ListedApps.of(running, saved, catalog, profile.newApps, programs, own::isOwn)
             _error.value = null
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -134,17 +141,9 @@ class ProcessInstalledApps(
         }
     }
 
-    private suspend fun mergeDuplicates(saved: List<App>, newApps: ConnectionType): List<App> {
-        val merges = duplicates(saved, newApps, programs)
-        if (merges.isEmpty()) return saved
-        database.transaction {
-            merges.forEach { merge ->
-                database.routingRuleDao().moveApp(merge.drop, merge.keep)
-                database.appDao().deleteApps(merge.drop)
-            }
-        }
-        val dropped = merges.flatMapTo(HashSet()) { it.drop }
-        return saved.filterNot { it.packageName in dropped }
+    private suspend fun mergeDuplicates() {
+        val duplicates = duplicates(profiles.knownApps.first(), programs)
+        if (duplicates.isNotEmpty()) profiles.merge(merges(duplicates, profiles.all()))
     }
 
     override suspend fun programsMatching(query: String): List<InstalledApp> = withContext(Dispatchers.IO) {
@@ -166,21 +165,29 @@ class ProcessInstalledApps(
 
         fun executableOf(command: String): String = command.removeSuffix(ListedApps.DELETED_SUFFIX)
 
-        fun duplicates(saved: List<App>, newApps: ConnectionType, ids: ProgramIds): List<AppMerge> {
-            val keepFirst = compareBy<App>({ !it.hasOwnChannel(newApps) }, { !isExecutablePath(it.packageName) }, { it.packageName })
-            return saved.filter { it.path != null || isExecutablePath(it.packageName) }
+        fun duplicates(known: List<AppEntity>, ids: ProgramIds): List<List<AppEntity>> =
+            known.filter { it.path != null || isExecutablePath(it.packageName) }
                 .groupBy { ListedApps.keyOf(it.packageName, it.path, ids) }
                 .values
                 .filter { it.size > 1 }
-                .map { same ->
-                    val keep = same.minWith(keepFirst)
-                    AppMerge(keep.packageName, same.map { it.packageName } - keep.packageName)
-                }
+
+        fun merges(duplicates: List<List<AppEntity>>, profiles: List<Profile>): List<AppMerge> = duplicates.map { same ->
+            val keep = same.minWith(compareBy({ !isExecutablePath(it.packageName) }, { it.packageName })).packageName
+            val ids = same.map { it.packageName }
+            AppMerge(
+                keep = keep,
+                drop = ids - keep,
+                channels = profiles.mapNotNull { profile ->
+                    ids.filter { it in profile.channels }
+                        .minWithOrNull(compareBy({ !profile.channels.getValue(it).isOwn(profile.newApps) }, { it != keep }, { it }))
+                        ?.let { profile.id to profile.channels.getValue(it) }
+                }.toMap()
+            )
         }
 
-        fun discover(processes: List<RunningProcess>, saved: List<App>, own: OwnApp, ids: ProgramIds): List<InstalledApp> {
-            val savedByPath = saved.associateBy { (it.path ?: it.packageName).lowercase() }
-            val savedById = saved.associateBy { it.packageName.lowercase() }
+        fun discover(processes: List<RunningProcess>, known: List<AppEntity>, own: OwnApp, ids: ProgramIds): List<InstalledApp> {
+            val knownByPath = known.associateBy { (it.path ?: it.packageName).lowercase() }
+            val knownById = known.associateBy { it.packageName.lowercase() }
             return processes
                 .filter { executableName(it.executable).isNotBlank() && !own.isOwn(it.flatpak ?: it.executable) }
                 .groupBy { it.flatpak ?: it.executable.lowercase() }
@@ -193,8 +200,8 @@ class ProcessInstalledApps(
                     val isProcess = copies.none { it.isProgram }
                     val owner = copies.map { it.owner }.distinct().singleOrNull()
                     InstalledApp(
-                        packageName = savedByPath[path.lowercase()]?.packageName
-                            ?: savedById[ids.stableId(path).lowercase()]?.packageName
+                        packageName = knownByPath[path.lowercase()]?.packageName
+                            ?: knownById[ids.stableId(path).lowercase()]?.packageName
                             ?: ids.stableId(path),
                         name = executableName(path).substringBeforeLast('.'),
                         isSystemApp = isProcess,

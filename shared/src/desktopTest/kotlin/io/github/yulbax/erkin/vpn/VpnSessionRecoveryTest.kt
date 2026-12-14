@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerOperationResult
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
@@ -22,7 +22,9 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -85,7 +87,37 @@ class VpnSessionRecoveryTest {
         }
     }
 
-    private fun sessionOf(store: Store, engine: Engine, scope: CoroutineScope, requested: CopyOnWriteArrayList<Command>) = VpnSession(
+    @Test
+    fun profilesThatDifferOnlyInTheirNetworkAreAppliedOnReload() = runBlocking {
+        val store = SwitchingStore(sessionInputs(listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)), SERVERS))
+        val engine = Engine()
+        val requested = CopyOnWriteArrayList<Command>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = sessionOf(store, engine, scope, requested)
+        try {
+            session.start(systemInitiated = false)
+            withTimeout(2_000) { while (Command.Reload !in requested) delay(10) }
+            session.reload()
+            assertEquals(0, engine.reloads.get())
+            requested.clear()
+
+            store.current.update { it.copy(profile = it.profile.copy(id = ProfileId(2), network = it.profile.network.copy(mtu = 1300))) }
+
+            withTimeout(2_000) { while (Command.Reload !in requested) delay(10) }
+            session.reload()
+            assertEquals(listOf(1300), engine.reloaded.map { it.network.mtu })
+        } finally {
+            session.stop(VpnState.Disconnected)
+            scope.cancel()
+        }
+    }
+
+    private class SwitchingStore(inputs: SessionInputs) : FixedStore(inputs) {
+        val current = MutableStateFlow(inputs)
+        override fun inputs(): Flow<SessionInputs> = current
+    }
+
+    private fun sessionOf(store: FixedStore, engine: Engine, scope: CoroutineScope, requested: CopyOnWriteArrayList<Command>) = VpnSession(
         engine = engine,
         byeDpi = NoByeDpi,
         store = store,
@@ -109,28 +141,22 @@ class VpnSessionRecoveryTest {
         onByeDpiExit = { _, _ -> }
     )
 
-    private class Store(private val refreshing: CompletableDeferred<Unit>, private val release: CompletableDeferred<Unit>) : VpnSessionStore {
-        private val server = server(1, VLESS, selected = true)
-        private val other = server(2, OTHER_VLESS, selected = false)
+    private class Store(private val refreshing: CompletableDeferred<Unit>, private val release: CompletableDeferred<Unit>) :
+        FixedStore(null) {
         val selected = CopyOnWriteArrayList<ServerEntity>()
 
-        private fun server(id: Long, link: String, selected: Boolean) = requireNotNull(LinkParser.parse(link)).let {
-            ServerEntity(id = id, name = it.name, type = it.protocol.wire, link = link, outboundJson = it.proxyJson(), selected = selected, groupId = 7)
-        }
+        override fun inputs(): Flow<SessionInputs> = emptyFlow()
 
-        override suspend fun refreshServers() = Unit
         override suspend fun load() =
-            SessionInputs(server, listOf(server, other), SettingsEntity(), listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)))
-        override fun routingChanges(): Flow<Unit> = emptyFlow()
-        override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
-        override suspend fun selectedGroup() = ServerGroupEntity(id = 7, url = "https://example.com/sub")
+            sessionInputs(listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)), SERVERS, groups = listOf(SUBSCRIPTION))
+
         override suspend fun refreshSubscription(groupId: Long): ServerOperationResult {
             refreshing.complete(Unit)
             release.await()
             return ServerOperationResult.EmptySubscription
         }
-        override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(server: ServerEntity) {
+
+        override suspend fun select(profile: ProfileId, server: ServerEntity) {
             selected += server
         }
     }
@@ -167,7 +193,10 @@ class VpnSessionRecoveryTest {
     }
 
     private companion object {
-        const val VLESS = "vless://id@example.com:443?security=tls#Amsterdam"
-        const val OTHER_VLESS = "vless://id@example.org:443?security=tls#Berlin"
+        val SUBSCRIPTION = ServerGroupEntity(id = 7, url = "https://example.com/sub")
+        val SERVERS = listOf(1L to "vless://id@example.com:443?security=tls#Amsterdam", 2L to "vless://id@example.org:443?security=tls#Berlin").map { (id, link) ->
+            val parsed = requireNotNull(LinkParser.parse(link))
+            ServerEntity(id = id, name = parsed.name, type = parsed.protocol.wire, link = link, outboundJson = parsed.proxyJson(), groupId = SUBSCRIPTION.id)
+        }
     }
 }

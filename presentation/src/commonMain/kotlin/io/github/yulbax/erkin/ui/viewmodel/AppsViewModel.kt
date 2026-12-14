@@ -4,14 +4,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.App
-import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
-import io.github.yulbax.erkin.data.hasOwnChannel
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.withChannels
 import io.github.yulbax.erkin.ui.platform.supportsSystemAppsFilter
-import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import kotlinx.coroutines.flow.Flow
@@ -38,13 +38,17 @@ data class AppInfo(
     val listedUnderSystem: Boolean = false
 )
 
+class ChannelsBefore(val profile: ProfileId, val apps: List<AppInfo>) {
+    val size: Int get() = apps.size
+}
+
 class AppsViewModel(
-    private val appDao: AppDao,
     private val installedAppsRepository: InstalledAppsSource,
     private val settingsRepository: SettingsRepository,
+    private val profiles: ProfileRepository,
     vpnStateRepository: VpnStateRepository,
     probeResults: ProbeResults,
-    stored: StoredDataCache
+    private val stored: StoredDataCache
 ) : ViewModel() {
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
@@ -62,7 +66,7 @@ class AppsViewModel(
     val isLoading: StateFlow<Boolean> = installedAppsRepository.isLoading
     val error: StateFlow<String?> = installedAppsRepository.error
 
-    val apps: StateFlow<List<AppInfo>> = appInfosOf(installedAppsRepository, appDao, settingsRepository)
+    val apps: StateFlow<List<AppInfo>> = appInfosOf(installedAppsRepository, profiles)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     private val _scope = MutableStateFlow(AppScope.ALL)
@@ -86,10 +90,10 @@ class AppsViewModel(
 
     val pathPrograms: StateFlow<List<AppInfo>> = combine(
         appSearch.programs,
-        appDao.getAllApps(),
-        settingsRepository.settings
-    ) { programs, saved, current ->
-        appInfos(programs, saved, current.newAppsConnectionType(platformNewAppsConnectionType))
+        profiles.knownApps,
+        profiles.active
+    ) { programs, known, profile ->
+        appInfos(programs, known.withChannels(profile.channels), profile.newApps)
     }.combine(scope) { programs, within -> programs.filter { it in within } }
         .combine(filter) { programs, chosen -> programs.filter { chosen?.matches(it) ?: true } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
@@ -121,43 +125,43 @@ class AppsViewModel(
 
     fun setConnectionType(app: AppInfo, type: ConnectionType) {
         viewModelScope.launch {
-            appDao.setConnectionTypes(listOf(app.stored(type)))
+            profiles.setChannels(profiles.active().id, listOf(app.stored(type)))
         }
     }
 
     fun setServer(app: AppInfo, serverId: Long?) {
         viewModelScope.launch {
-            appDao.setConnectionTypes(listOf(app.stored(ConnectionType.VPN, serverId)))
+            profiles.setChannels(profiles.active().id, listOf(app.stored(ConnectionType.VPN, serverId)))
         }
     }
 
-    fun setConnectionTypeForSelection(type: ConnectionType): List<AppInfo> =
+    fun setConnectionTypeForSelection(type: ConnectionType): ChannelsBefore? =
         changeSelection { it.stored(type) }
 
-    fun setServerForSelection(serverId: Long?): List<AppInfo> =
+    fun setServerForSelection(serverId: Long?): ChannelsBefore? =
         changeSelection { it.stored(ConnectionType.VPN, serverId) }
 
-    fun restoreConnectionTypes(snapshot: List<AppInfo>) {
-        if (snapshot.isEmpty()) return
+    fun restoreConnectionTypes(before: ChannelsBefore) {
         viewModelScope.launch {
-            appDao.setConnectionTypes(snapshot.map { it.stored(it.connectionType) })
+            profiles.setChannels(before.profile, before.apps.map { it.stored(it.connectionType) })
         }
     }
 
-    private fun changeSelection(change: (AppInfo) -> App): List<AppInfo> {
+    private fun changeSelection(change: (AppInfo) -> App): ChannelsBefore? {
+        val profile = stored.current.value?.profile ?: return null
         val packages = (_mode.value as? AppsMode.Selecting)?.packages.orEmpty()
-        val snapshot = (apps.value + pathPrograms.value).filter { it.packageName in packages }
+        val selected = (apps.value + pathPrograms.value).filter { it.packageName in packages }
         stopSelecting()
         viewModelScope.launch {
-            appDao.setConnectionTypes(snapshot.map(change))
+            profiles.setChannels(profile.id, selected.map(change))
         }
-        return snapshot
+        return ChannelsBefore(profile.id, selected)
     }
 
     private fun AppInfo.stored(
         type: ConnectionType,
         server: Long? = serverId.takeIf { type == ConnectionType.VPN }
-    ) = App(packageName, name, isSystemApp, type, serverId = server)
+    ) = App(packageName, name, isSystemApp, type, path, server)
 
     fun retry() {
         installedAppsRepository.retry()
@@ -170,10 +174,9 @@ class AppsViewModel(
 
 internal fun appInfosOf(
     installed: InstalledAppsSource,
-    appDao: AppDao,
-    settings: SettingsRepository
-): Flow<List<AppInfo>> = combine(installed.installedApps, appDao.getAllApps(), settings.settings) { apps, saved, current ->
-    appInfos(apps, saved, current.newAppsConnectionType(platformNewAppsConnectionType), systemApart = supportsSystemAppsFilter)
+    profiles: ProfileRepository
+): Flow<List<AppInfo>> = combine(installed.installedApps, profiles.knownApps, profiles.active) { apps, known, profile ->
+    appInfos(apps, known.withChannels(profile.channels), profile.newApps, systemApart = supportsSystemAppsFilter)
 }
 
 internal class AppLookup(apps: List<AppInfo>) {
@@ -186,7 +189,7 @@ internal class AppLookup(apps: List<AppInfo>) {
 internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: ConnectionType, systemApart: Boolean = false): List<AppInfo> {
     val byId = saved.associateBy { it.packageName }
     val byPath = saved.associateBy { (it.path ?: it.packageName).lowercase() }
-    fun channelOf(record: App?): App? = record?.takeIf { it.hasOwnChannel(newApps) }
+    fun channelOf(record: App?): App? = record?.takeIf { it.channel.isOwn(newApps) }
     return installed.map { app ->
         val own = channelOf(byId[app.packageName])
         when (val owner = app.owner?.takeIf { own == null }) {

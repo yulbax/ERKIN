@@ -11,38 +11,30 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface RoutingRuleDao {
 
-    @Query("SELECT * FROM routing_rules ORDER BY position, id")
-    fun observeAll(): Flow<List<RoutingRuleEntity>>
-
-    @Query("SELECT * FROM routing_rules ORDER BY position, id")
-    suspend fun getAll(): List<RoutingRuleEntity>
+    @Query("SELECT * FROM routing_rules WHERE type = :type ORDER BY profileId, position, id")
+    fun observeOfType(type: String): Flow<List<RoutingRuleEntity>>
 
     @Insert
     suspend fun insert(rule: RoutingRuleEntity): Long
+
+    @Insert
+    suspend fun insertAll(rules: List<RoutingRuleEntity>)
 
     @Update
     suspend fun update(rule: RoutingRuleEntity)
 
     @Delete
-    suspend fun delete(rule: RoutingRuleEntity)
-
-    @Delete
     suspend fun deleteMany(rules: List<RoutingRuleEntity>)
 
-    @Query("DELETE FROM routing_rules WHERE type = :type AND value = :value")
-    suspend fun deleteMatching(type: String, value: String)
+    @Query("UPDATE routing_rules SET app = :to WHERE profileId = :profileId AND app IN (:from)")
+    suspend fun moveApp(profileId: Long, from: List<String>, to: String)
 
-    @Query("UPDATE routing_rules SET serverId = NULL WHERE serverId IN (:serverIds)")
-    suspend fun clearServers(serverIds: List<Long>)
-
-    @Query("UPDATE routing_rules SET app = :to WHERE app IN (:from)")
-    suspend fun moveApp(from: List<String>, to: String)
-
-    @Query("SELECT COALESCE(MAX(position), 0) FROM routing_rules")
-    suspend fun lastPosition(): Int
+    @Query("SELECT COALESCE(MAX(position), 0) FROM routing_rules WHERE profileId = :profileId")
+    suspend fun lastPosition(profileId: Long): Int
 
     @Transaction
-    suspend fun append(rule: RoutingRuleEntity): Long = insert(rule.copy(position = lastPosition() + 1))
+    suspend fun append(profileId: Long, rule: RoutingRuleEntity): Long =
+        insert(rule.copy(profileId = profileId, position = lastPosition(profileId) + 1))
 
     @Query("UPDATE routing_rules SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)

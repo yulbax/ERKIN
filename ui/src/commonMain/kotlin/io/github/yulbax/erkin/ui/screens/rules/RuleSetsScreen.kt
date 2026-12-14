@@ -194,17 +194,17 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
     }
 
     deleting?.let { url ->
-        val used = usage[url] ?: 0
+        val using = usage[url].orEmpty()
         DestructiveConfirmDialog(
             onDismiss = { deleting = null },
             onConfirm = {
-                viewModel.delete(url)
+                viewModel.delete(url, using)
                 deleting = null
             },
             title = { Text(stringResource(Res.string.rule_set_delete_title)) },
             text = {
                 val message = stringResource(Res.string.rule_set_delete_message, ruleSetName(url, states[url]))
-                Text(if (used > 0) message + "\n\n" + stringResource(Res.string.rule_set_delete_rules, used) else message)
+                Text(if (using.isNotEmpty()) message + "\n\n" + stringResource(Res.string.rule_set_delete_rules, using.size) else message)
             }
         )
     }

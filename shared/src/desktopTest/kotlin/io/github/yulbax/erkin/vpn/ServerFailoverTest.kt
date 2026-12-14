@@ -1,13 +1,11 @@
 package io.github.yulbax.erkin.vpn
 
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerOperationResult
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.util.AppLog
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -124,25 +122,13 @@ class ServerFailoverTest {
 
     private class FakeStore(
         private val refresh: ServerOperationResult = ServerOperationResult.SubscriptionSynced(0, 0, 0, false),
-        private val group: ServerGroupEntity? = SUBSCRIPTION
-    ) : VpnSessionStore {
+        group: ServerGroupEntity? = SUBSCRIPTION
+    ) : FixedStore(sessionInputs(servers = serversOf(group), groups = listOfNotNull(group))) {
         val refreshed = mutableListOf<Long>()
         var selectedNow: ServerEntity? = null
-        private val servers = listOf(
-            ServerEntity(id = 1, name = "dead", selected = true, groupId = SUBSCRIPTION.id),
-            ServerEntity(id = 2, name = "slow", groupId = SUBSCRIPTION.id),
-            ServerEntity(id = 3, name = "fast", groupId = SUBSCRIPTION.id),
-            ServerEntity(id = 9, name = "other group", groupId = 99)
-        )
 
-        override suspend fun refreshServers() = Unit
-        override suspend fun load() = SessionInputs(servers.first(), servers, SettingsEntity(), emptyList())
-        override fun routingChanges(): Flow<Unit> = emptyFlow()
-        override fun byeDpiArgsChanges(): Flow<String> = emptyFlow()
-        override suspend fun selectedGroup() = group
         override suspend fun refreshSubscription(groupId: Long): ServerOperationResult = refresh.also { refreshed += groupId }
-        override suspend fun refreshDueSubscriptions() = Unit
-        override suspend fun select(server: ServerEntity) {
+        override suspend fun select(profile: ProfileId, server: ServerEntity) {
             selectedNow = server
         }
     }
@@ -154,6 +140,12 @@ class ServerFailoverTest {
     }
 
     private companion object {
+        fun serversOf(group: ServerGroupEntity?) = listOf(
+            ServerEntity(id = 1, name = "dead", groupId = group?.id),
+            ServerEntity(id = 2, name = "slow", groupId = group?.id),
+            ServerEntity(id = 3, name = "fast", groupId = group?.id),
+            ServerEntity(id = 9, name = "other group", groupId = 99)
+        )
         const val NO_ANSWER_MS = 100L
         const val SILENT_TIMEOUT_MS = 2_000L
         val SUBSCRIPTION = ServerGroupEntity(id = 7, url = "https://example.com/sub")

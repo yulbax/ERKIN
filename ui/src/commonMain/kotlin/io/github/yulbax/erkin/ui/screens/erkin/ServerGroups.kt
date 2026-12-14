@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +77,7 @@ import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.data.server.SubscriptionUsage
 import io.github.yulbax.erkin.ui.components.AppDialog
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
+import io.github.yulbax.erkin.ui.components.IconMenuItem
 import io.github.yulbax.erkin.ui.components.ChoiceRow
 import io.github.yulbax.erkin.ui.components.IconSource
 import io.github.yulbax.erkin.ui.res.*
@@ -501,32 +501,32 @@ internal fun GroupMenuButton(item: ServerNode.Group, actions: GroupActions) {
 private fun GroupMenuItems(item: ServerNode.Group, actions: GroupActions, withRefresh: Boolean, close: () -> Unit) {
     val id = item.id
     if (withRefresh && item.kind is GroupKind.Subscription) {
-        GroupMenuItem(Res.string.refresh_subscription, Icons.Default.Refresh, enabled = id !in actions.refreshing) {
+        IconMenuItem(Res.string.refresh_subscription, Icons.Default.Refresh, enabled = id !in actions.refreshing) {
             actions.onRefresh(id)
             close()
         }
     }
-    GroupMenuItem(Res.string.rename, Icons.Default.DriveFileRenameOutline) {
+    IconMenuItem(Res.string.rename, Icons.Default.DriveFileRenameOutline) {
         actions.onRename(id)
         close()
     }
     if (item.kind is GroupKind.Subscription) {
-        GroupMenuItem(Res.string.subscription_link_change, Icons.Default.Link, enabled = id !in actions.refreshing) {
+        IconMenuItem(Res.string.subscription_link_change, Icons.Default.Link, enabled = id !in actions.refreshing) {
             actions.onChangeLink(id)
             close()
         }
     }
-    GroupMenuItem(Res.string.share, Icons.Default.Share) {
+    IconMenuItem(Res.string.share, Icons.Default.Share) {
         actions.onShare(id)
         close()
     }
     if (item.kind == GroupKind.Local) {
-        GroupMenuItem(Res.string.ungroup, Icons.Default.FolderOff) {
+        IconMenuItem(Res.string.ungroup, Icons.Default.FolderOff) {
             actions.onUngroup(id)
             close()
         }
     }
-    GroupMenuItem(Res.string.delete, Icons.Default.Delete) {
+    IconMenuItem(Res.string.delete, Icons.Default.Delete) {
         actions.onDelete(id)
         close()
     }
@@ -565,16 +565,6 @@ internal fun MoveToGroupDialog(
 @Composable
 private fun GroupChoiceIcon(icon: ImageVector) {
     Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-}
-
-@Composable
-private fun GroupMenuItem(label: StringResource, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Icon(icon, contentDescription = null) },
-        enabled = enabled,
-        onClick = onClick
-    )
 }
 
 internal fun updatedText(millis: Long): String =

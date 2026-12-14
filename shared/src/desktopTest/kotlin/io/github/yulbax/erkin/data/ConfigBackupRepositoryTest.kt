@@ -1,23 +1,22 @@
 package io.github.yulbax.erkin.data
 
-import io.github.yulbax.erkin.data.server.ServerGroupEntity
-import androidx.room.Room
-import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
-import io.github.yulbax.erkin.data.server.ServerRepository
-import io.github.yulbax.erkin.data.server.add
-import io.github.yulbax.erkin.data.server.AddTarget
-import io.github.yulbax.erkin.data.server.FetchedSubscription
-import io.github.yulbax.erkin.data.server.SubscriptionServerSource
-import io.github.yulbax.erkin.data.server.ChainEntry
-import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.data.server.Hwid
-import io.github.yulbax.erkin.data.server.testDeviceIdentity
-import io.github.yulbax.erkin.data.server.ProxyChain
-import io.github.yulbax.erkin.data.server.ServerKind
-import io.github.yulbax.erkin.data.server.kind
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
-import io.github.yulbax.erkin.util.AppLog
+import io.github.yulbax.erkin.data.server.AddTarget
+import io.github.yulbax.erkin.data.server.ChainEntry
+import io.github.yulbax.erkin.data.server.Hwid
+import io.github.yulbax.erkin.data.server.MainServer
+import io.github.yulbax.erkin.data.server.ProxyChain
+import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
+import io.github.yulbax.erkin.data.server.ServerKind
+import io.github.yulbax.erkin.data.server.add
+import io.github.yulbax.erkin.data.server.kind
+import io.github.yulbax.erkin.data.server.testDeviceIdentity
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import kotlinx.coroutines.runBlocking
@@ -29,14 +28,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConfigBackupRepositoryTest {
-    private val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-    private val repository = ConfigBackupRepository(
-        database,
-        ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog),
-        ByeDpiSiteLists(database) { "en" },
-        testDeviceIdentity(),
-        appsCanBypass = true
-    )
+    private val database = testDatabase()
+    private val profiles = testProfiles(database)
+    private val servers = testServers(database)
+    private val rules = RoutingRuleRepository(database)
+    private val repository = testBackups(database)
+    private val everything = BackupSelection(profiles = true, servers = true, settings = true)
 
     @After
     fun tearDown() {
@@ -47,15 +44,15 @@ class ConfigBackupRepositoryTest {
     fun theHwidMovesOnlyWhenItIsChosenOnBothEnds() = runBlocking {
         val source = testDeviceIdentity()
         source.replace("abcdef123456")
-        val exporter = ConfigBackupRepository(database, ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(database) { "en" }, source, appsCanBypass = true)
-        val settingsOnly = BackupSelection(settings = true, apps = false, servers = false, rules = false)
+        val exporter = testBackups(database, device = source)
+        val settingsOnly = BackupSelection(settings = true)
 
-        assertNull(BackupCodec.decode(exporter.export(settingsOnly))?.hwid)
-        val backup = requireNotNull(BackupCodec.decode(exporter.export(settingsOnly.copy(hwid = true))))
+        assertNull(decoded(exporter.export(settingsOnly)).hwid)
+        val backup = decoded(exporter.export(settingsOnly.copy(hwid = true)))
         assertEquals("abcdef123456", backup.hwid)
 
         val target = testDeviceIdentity()
-        val importer = ConfigBackupRepository(database, ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(database) { "en" }, target, appsCanBypass = true)
+        val importer = testBackups(database, device = target)
         importer.apply(backup, settingsOnly)
         assertEquals(Hwid.System("9774d56d682e549c"), target.hwid.value)
         importer.apply(backup, settingsOnly.copy(hwid = true))
@@ -64,12 +61,17 @@ class ConfigBackupRepositoryTest {
 
     @Test
     fun aFileOffersOnlyItsSectionsAndTheHwidStaysUncheckedByDefault() {
-        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity(), rules = emptyList(), hwid = "abcdef123456")
+        val backup = AppConfigBackup(
+            version = AppConfigBackup.CURRENT_VERSION,
+            settings = SettingsEntity(),
+            profiles = listOf(ProfileBackup(uid = "a")),
+            hwid = "abcdef123456"
+        )
         val offered = BackupSection.offeredBy(backup)
 
-        assertEquals(listOf(BackupSection.SETTINGS, BackupSection.RULES, BackupSection.HWID), offered)
-        assertEquals(BackupSelection(settings = true, apps = false, servers = false, rules = true, hwid = false), BackupSelection.defaultFor(offered))
-        assertEquals(BackupSelection(settings = true, apps = true, servers = true, rules = true, hwid = true), BackupSelection.of(BackupSection.entries))
+        assertEquals(listOf(BackupSection.PROFILES, BackupSection.SETTINGS, BackupSection.HWID), offered)
+        assertEquals(BackupSelection(profiles = true, settings = true), BackupSelection.defaultFor(offered))
+        assertEquals(BackupSelection(profiles = true, servers = true, settings = true, hwid = true), BackupSelection.of(BackupSection.entries))
     }
 
     @Test
@@ -79,287 +81,388 @@ class ConfigBackupRepositoryTest {
     }
 
     @Test
-    fun importingSettingsCarriesTheNewAppsChannel() = runBlocking {
-        database.settingsDao().upsertSettings(SettingsEntity(mtu = 1500))
-        val backup = AppConfigBackup(
-            version = AppConfigBackup.CURRENT_VERSION,
-            settings = SettingsEntity(mtu = 1280, newAppsConnectionType = ConnectionType.BYEDPI.wire)
-        )
+    fun aCleanInstallGetsExactlyTheProfilesOfTheFile() = runBlocking {
+        servers.add(link("Home"))
+        servers.add(link("Office"))
+        val home = active()
+        servers.select(home, named("Home"))
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val work = requireNotNull(profiles.create(home, "Work"))
+        servers.select(work, named("Office"))
+        profiles.setChannels(work, listOf(app("org.main", ConnectionType.DIRECT), app("org.work", ConnectionType.VPN, named("Home").id)))
+        rules.add(work, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, named("Home").id)
+        profiles.setByeDpiArgs(work, "-o1")
+        profiles.updateNetwork(work) { it.copy(mtu = 1300) }
+        val exported = decoded(repository.export(everything))
 
-        repository.apply(backup, BackupSelection(settings = true, apps = false, servers = false, rules = false))
+        onFresh { fresh, target ->
+            fresh.serverDao().append(ServerEntity(name = "Other", type = "vless", link = link("Other"), outboundJson = "{}"))
 
-        val settings = requireNotNull(database.settingsDao().getSettings())
-        assertEquals(1280, settings.mtu)
-        assertEquals(ConnectionType.BYEDPI, settings.newAppsConnectionType(ConnectionType.DIRECT))
+            assertEquals(ImportResult(profilesAdded = 2, serversAdded = 2), target.apply(exported, everything))
+
+            val (main, restored) = testProfiles(fresh).all()
+            val ids = fresh.serverDao().getAll().associate { it.name to it.id }
+            assertEquals(profiles.all().map { it.uid }, listOf(main, restored).map { it.uid })
+            assertEquals(listOf("" to false, "Work" to true), listOf(main, restored).map { it.name to it.active })
+            assertEquals(mapOf("org.main" to Channel(ConnectionType.BLOCK)), main.channels)
+            assertEquals(MainRoute.Server(ids.getValue("Home")), main.main)
+            assertEquals(
+                mapOf("org.main" to Channel(ConnectionType.DIRECT), "org.work" to Channel(ConnectionType.VPN, ids.getValue("Home"))),
+                restored.channels
+            )
+            assertEquals(MainRoute.Server(ids.getValue("Office")), restored.main)
+            assertEquals(listOf("ru" to ids.getValue("Home")), restored.rules.map { it.value to it.serverId })
+            assertEquals("-o1" to 1300, restored.byeDpiArgs to restored.network.mtu)
+        }
     }
 
     @Test
-    fun rulesRoundTripInOrderAndSkipDuplicates() = runBlocking {
-        val dao = database.routingRuleDao()
-        dao.append(RoutingRuleEntity(type = RuleMatch.DOMAIN_SUFFIX.wire, value = "ru", target = RuleTarget.DIRECT.wire))
-        dao.append(RoutingRuleEntity(type = RuleMatch.IP_CIDR.wire, value = "1.1.1.1/32", target = RuleTarget.BLOCK.wire))
-        val only = BackupSelection(settings = false, apps = false, servers = false, rules = true)
-        val exported = requireNotNull(BackupCodec.decode(repository.export(only)))
-        assertEquals(listOf("ru", "1.1.1.1/32"), exported.rules?.map { it.value })
+    fun aDeviceInUseKeepsItsProfilesAndGetsTheOthersNextToThem() = runBlocking {
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        profiles.create(active(), "Work")
+        val exported = decoded(repository.export(everything))
 
-        dao.delete(dao.getAll().first())
-        val result = repository.apply(exported, only)
+        onFresh { fresh, target ->
+            fresh.assign(app("org.own", ConnectionType.DIRECT))
+            val own = fresh.activeProfile()
 
-        assertEquals(1, result.rulesAdded)
-        assertEquals(1, result.rulesSkipped)
-        assertEquals(listOf("1.1.1.1/32", "ru"), dao.getAll().map { it.value })
-        val broken = exported.copy(rules = listOf(RoutingRuleEntity(type = RuleMatch.DOMAIN_SUFFIX.wire, value = "a,b", target = RuleTarget.DIRECT.wire)))
-        assertFalse(BackupCodec.isValid(broken))
+            val result = target.apply(exported, everything)
+
+            assertEquals(2, result.profilesAdded)
+            assertEquals(own, fresh.activeProfile())
+            assertEquals(listOf("", "", "Work"), testProfiles(fresh).all().map { it.name })
+        }
+    }
+
+    @Test
+    fun aCleanInstallRunsTheActiveProfileOfTheFileEvenWhenTheDefaultOneCameUnchanged() = runBlocking {
+        val work = requireNotNull(profiles.create(active(), "Work"))
+        profiles.setByeDpiArgs(work, "-o1")
+        val exported = decoded(repository.export(everything))
+
+        onFresh { fresh, target ->
+            assertEquals(ImportResult(profilesAdded = 1, profilesSkipped = 1), target.apply(exported, everything))
+
+            assertEquals(listOf("" to false, "Work" to true), testProfiles(fresh).all().map { it.name to it.active })
+        }
+    }
+
+    @Test
+    fun aProfileWithoutAServerKeepsTheOneTheDeviceUses() = runBlocking {
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val exported = decoded(repository.export(BackupSelection(profiles = true)))
+
+        onFresh { fresh, target ->
+            val stored = testServers(fresh)
+            stored.add(link("Riga"))
+            stored.add(link("Oslo"))
+            val oslo = fresh.serverDao().getAll().first { it.name == "Oslo" }
+            fresh.run(oslo)
+
+            target.apply(exported, BackupSelection(profiles = true))
+
+            assertEquals(Channel(ConnectionType.BLOCK), fresh.channelOf("org.main"))
+            assertEquals(oslo.id, fresh.running().server?.id)
+        }
+    }
+
+    @Test
+    fun aFileFromBeforeProfilesHadTheirOwnServersBringsThemAllBack() = runBlocking {
+        val text = requireNotNull(javaClass.getResource("/backups/v10.json")).readText()
+
+        onFresh { fresh, target ->
+            assertEquals(ImportResult(profilesAdded = 3, serversAdded = 3), target.apply(decoded(text), everything))
+
+            val (current, home, work) = testProfiles(fresh).all()
+            val servers = fresh.serverDao().getAll().associate { it.name to it.id }
+            assertEquals(listOf(true, false, false), listOf(current, home, work).map { it.active })
+            assertEquals(MainRoute.WholeGroup(fresh.serverGroupDao().getAll().single().id), current.main)
+            assertEquals(MainRoute.Server(servers.getValue("Solo")), home.main)
+            assertEquals(Channel(ConnectionType.VPN, servers.getValue("Solo")), current.channels["org.telegram.messenger"])
+            assertEquals(listOf(servers.getValue("Oslo")), work.rules.map { it.serverId })
+        }
+    }
+
+    @Test
+    fun theSameFileImportedAgainAddsNothingAndAChangedProfileIsNotOverwritten() = runBlocking {
+        servers.add(link("Home"))
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val exported = decoded(repository.export(everything))
+
+        assertEquals(ImportResult(profilesSkipped = 1, serversSkipped = 1), repository.apply(exported, everything))
+
+        database.assign(app("org.main", ConnectionType.DIRECT))
+        val changed = database.activeProfile()
+        assertEquals(1, repository.apply(exported, everything).profilesAdded)
+        val (kept, added) = profiles.all()
+        assertEquals(changed, kept)
+        assertEquals(mapOf("org.main" to Channel(ConnectionType.BLOCK)), added.channels)
+        assertTrue(added.uid != kept.uid)
+        assertEquals(0, repository.apply(exported, everything).profilesAdded)
+    }
+
+    @Test
+    fun aFileWithoutServersIsRecognisedOnceItsProfilesGotAServer() = runBlocking {
+        servers.add(link("Home"))
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val profilesOnly = BackupSelection(profiles = true)
+        val exported = decoded(repository.export(profilesOnly))
+        assertNull(exported.profiles?.single()?.mainServer)
+
+        assertEquals(0, repository.apply(exported, profilesOnly).profilesAdded)
+    }
+
+    @Test
+    fun twoProfilesOfOneNameBothSurvive() = runBlocking {
+        val home = active()
+        val first = requireNotNull(profiles.create(home, "Work"))
+        profiles.setByeDpiArgs(first, "-o1")
+        profiles.create(home, "Work")
+        val exported = decoded(repository.export(everything))
+
+        onFresh { fresh, target ->
+            target.apply(exported, everything)
+
+            assertEquals(listOf("", "Work", "Work"), testProfiles(fresh).all().map { it.name })
+            assertEquals(listOf("", "-o1", ""), testProfiles(fresh).all().map { it.byeDpiArgs })
+        }
+    }
+
+    @Test
+    fun aSingleProfileCanBeExportedOnItsOwn() = runBlocking {
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val exported = decoded(repository.export(BackupSelection(profiles = true)))
+
+        assertEquals(listOf(BackupSection.PROFILES), BackupSection.offeredBy(exported))
+        onFresh { fresh, target ->
+            assertEquals(1, target.apply(exported, BackupSelection(profiles = true)).profilesAdded)
+            assertEquals(Channel(ConnectionType.BLOCK), fresh.channelOf("org.main"))
+            assertEquals(1, testProfiles(fresh).all().size)
+        }
+    }
+
+    @Test
+    fun theCommandLineSwitchesToTheImportedProfileEvenWhenItIsAlreadyThere() = runBlocking {
+        val home = active()
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val exported = decoded(repository.export(everything))
+        profiles.create(home, "Work")
+
+        assertEquals(0, repository.apply(exported, everything, activate = true).profilesAdded)
+
+        assertEquals(home, active())
+    }
+
+    @Test
+    fun aFreshInstallWhereLocalAppsBypassTheVpnIsStillUntouched() = runBlocking {
+        database.assign(app("org.main", ConnectionType.BLOCK))
+        val exported = decoded(repository.export(everything))
+        val android = PlatformChannels(ConnectionType.VPN, localAppsBypass = true)
+
+        onFresh(android) { fresh, target ->
+            val local = testProfiles(fresh, android)
+            local.learn(listOf("ru.bank", "com.vk.app", "org.other").map { InstalledApp(it, it, isSystemApp = false, isLaunchable = true) })
+
+            target.apply(exported, everything)
+
+            assertEquals(listOf(mapOf("org.main" to Channel(ConnectionType.BLOCK))), local.all().map { it.channels })
+        }
+    }
+
+    @Test
+    fun anUnsetChannelForNewAppsBecomesThePlatformDefaultForGood() = runBlocking {
+        val backup = AppConfigBackup(
+            version = AppConfigBackup.CURRENT_VERSION,
+            profiles = listOf(ProfileBackup(uid = "a", settings = ProfileSettings(mtu = 1280)))
+        )
+
+        onFresh(PlatformChannels(ConnectionType.VPN)) { fresh, target ->
+            target.apply(backup, everything)
+
+            assertEquals(listOf("VPN"), fresh.profileDao().rows().map { it.settings.newAppsConnectionType })
+            assertEquals(1280, fresh.activeProfile().network.mtu)
+        }
+    }
+
+    @Test
+    fun theWholeGroupOfAProfileAndTheOneEachGroupRemembersSurviveARestore() = runBlocking {
+        servers.add(listOf("Riga", "Oslo", "Tallinn").joinToString("\n", transform = ::link), null, AddTarget.Main("Group"))
+        servers.add(link("Solo"))
+        val group = database.serverGroupDao().getAll().single().id
+        val home = active()
+        servers.select(home, named("Oslo"))
+        servers.selectWholeGroup(home, group)
+        val work = requireNotNull(profiles.create(home, "Work"))
+        servers.select(work, named("Solo"))
+        val exported = decoded(repository.export(everything))
+
+        onFresh { fresh, target ->
+            target.apply(exported, everything)
+
+            val restored = fresh.serverGroupDao().getAll().single()
+            val oslo = fresh.serverDao().getAll().single { it.name == "Oslo" }.id
+            assertEquals("Solo", (fresh.running() as MainServer.Single).server.name)
+            assertEquals(oslo, restored.currentId)
+            assertTrue(restored.wholeGroup)
+            testProfiles(fresh).activate(testProfiles(fresh).all().first().id)
+            assertEquals(restored.id, (fresh.running() as MainServer.Whole).group.id)
+
+            target.apply(exported.copy(servers = exported.servers?.map { it.copy(remembered = it.name == "Riga") }), BackupSelection(servers = true))
+            assertEquals(oslo, fresh.serverGroupDao().getAll().single().currentId)
+        }
     }
 
     @Test
     fun aRuleServerIsRenumberedOnRestoreAndDroppedWithoutServers() = runBlocking {
-        val servers = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        servers.add("vless://id@home.example:443?security=tls#Home")
-        val homeId = database.serverDao().getAll().single().id
-        database.routingRuleDao().append(
-            RoutingRuleEntity(type = RuleMatch.DOMAIN_SUFFIX.wire, value = "ru", target = RuleTarget.VPN.wire, serverId = homeId)
-        )
-        val withServers = BackupSelection(settings = false, apps = false, servers = true, rules = true)
-        val rulesOnly = withServers.copy(servers = false)
+        servers.add(link("Home"))
+        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, named("Home").id)
 
-        assertEquals(homeId, requireNotNull(BackupCodec.decode(repository.export(withServers))).rules?.single()?.serverId)
-        assertNull(requireNotNull(BackupCodec.decode(repository.export(rulesOnly))).rules?.single()?.serverId)
+        val withServers = decoded(repository.export(everything))
+        assertEquals(named("Home").id, withServers.profiles?.single()?.rules?.single()?.serverId)
+        assertNull(decoded(repository.export(everything.copy(servers = false))).profiles?.single()?.rules?.single()?.serverId)
 
-        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-        try {
-            fresh.serverDao().append(ServerEntity(name = "Other", type = "vless", link = "vless://id@other.example:443?security=tls#Other", outboundJson = "{}"))
-            val target = ConfigBackupRepository(fresh, ServerRepository(fresh, fresh.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh) { "en" }, testDeviceIdentity(), appsCanBypass = true)
-            target.apply(requireNotNull(BackupCodec.decode(repository.export(withServers))), withServers)
+        onFresh { fresh, target ->
+            fresh.serverDao().append(ServerEntity(name = "Other", type = "vless", link = link("Other"), outboundJson = "{}"))
+            target.apply(withServers, everything)
 
             val home = fresh.serverDao().getAll().first { it.name == "Home" }
-            assertEquals(home.id, fresh.routingRuleDao().getAll().single().serverId)
-        } finally {
-            fresh.close()
+            assertEquals(listOf(home.id), fresh.activeProfile().rules.map { it.serverId })
         }
     }
 
     @Test
     fun deletingAServerClearsItFromRulesAndChangingTheChannelForgetsIt() = runBlocking {
-        val servers = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        servers.add("vless://id@main.example:443?security=tls#Main")
-        servers.add("vless://id@home.example:443?security=tls#Home")
-        val home = database.serverDao().getAll().first { it.name == "Home" }
-        val rules = RoutingRuleRepository(database)
-        rules.add(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN)
-        val stored = { runBlocking { database.routingRuleDao().getAll().single() } }
+        servers.add(link("Home"))
+        servers.add(link("Other"))
+        val home = named("Home")
+        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN)
 
-        rules.setServer(stored(), home.id)
-        assertEquals(home.id, stored().serverId)
-        rules.setTarget(stored(), RuleTarget.DIRECT)
-        assertNull(stored().serverId)
+        rules.setServer(rule(), home.id)
+        assertEquals(home.id, rule().serverId)
+        rules.setTarget(rule(), RuleTarget.DIRECT)
+        assertNull(rule().serverId)
 
-        rules.setServer(stored(), home.id)
-        assertEquals(RuleTarget.VPN.wire, stored().target)
+        rules.setServer(rule(), home.id)
+        assertEquals(RuleTarget.VPN.wire, rule().target)
         servers.delete(listOf(home))
-        assertNull(stored().serverId)
+        assertNull(rule().serverId)
     }
 
     @Test
-    fun aRuleKeepsItsServerOnlyWhileItGoesThroughTheVpn() = runBlocking {
-        val rules = RoutingRuleRepository(database)
-        val dao = database.routingRuleDao()
+    fun aRuleKeepsAServerOnlyWhileItExistsAndTheRuleGoesThroughTheVpn() = runBlocking {
+        servers.add(link("Home"))
+        val home = named("Home").id
 
-        rules.add(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, serverId = 7)
-        assertEquals(7L, dao.getAll().single().serverId)
-        rules.update(dao.getAll().single(), RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN, serverId = 8, app = null)
-        assertEquals(8L, dao.getAll().single().serverId)
-        rules.update(dao.getAll().single(), RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.DIRECT, serverId = 8, app = null)
-        assertNull(dao.getAll().single().serverId)
-        rules.add(RuleMatch.DOMAIN_SUFFIX, "kz", RuleTarget.BYEDPI, serverId = 7)
-        assertNull(dao.getAll().last().serverId)
-    }
-
-    @Test
-    fun unbindingServersMovesTheirAppsAndRulesToTheMainServer() = runBlocking {
-        val servers = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        servers.add("vless://id@main.example:443?security=tls#Main")
-        servers.add("vless://id@down.example:443?security=tls#Down")
-        servers.add("vless://id@up.example:443?security=tls#Up")
-        val byName = database.serverDao().getAll().associateBy { it.name }
-        val down = byName.getValue("Down").id
-        val up = byName.getValue("Up").id
-        database.appDao().upsertApps(
-            listOf(
-                App("org.down", "Down", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = down),
-                App("org.up", "Up", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = up)
-            )
-        )
-        database.routingRuleDao().append(
-            RoutingRuleEntity(type = RuleMatch.DOMAIN_SUFFIX.wire, value = "ru", target = RuleTarget.VPN.wire, serverId = down)
-        )
-
-        servers.unbindServers(setOf(down))
-
-        val apps = database.appDao().getAllAppsSnapshot().associateBy { it.packageName }
-        assertNull(apps.getValue("org.down").serverId)
-        assertEquals(ConnectionType.VPN, apps.getValue("org.down").connectionType)
-        assertEquals(up, apps.getValue("org.up").serverId)
-        assertNull(database.routingRuleDao().getAll().single().serverId)
+        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, serverId = 77)
+        assertNull(rule().serverId)
+        rules.update(rule(), RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN, serverId = home, app = null)
+        assertEquals(home, rule().serverId)
+        rules.update(rule(), RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.DIRECT, serverId = home, app = null)
+        assertNull(rule().serverId)
+        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "kz", RuleTarget.BYEDPI, serverId = home)
+        assertNull(database.activeProfile().rules.last().serverId)
     }
 
     @Test
     fun chainsRoundTripWithTheirHopsRenumbered() = runBlocking {
-        val servers = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        servers.add("vless://id@entry.example:443?security=tls#Entry")
-        servers.add("vless://id@exit.example:443?security=tls#Exit")
-        val (entry, exit) = database.serverDao().getAll()
-        servers.saveChain(null, "", ProxyChain(ChainEntry.Server(entry.id), exit.id))
-        val only = BackupSelection(settings = false, apps = false, servers = true, rules = false)
-        val exported = requireNotNull(BackupCodec.decode(repository.export(only)))
+        servers.add(link("Entry"))
+        servers.add(link("Exit"))
+        servers.saveChain(null, "", ProxyChain(ChainEntry.Server(named("Entry").id), named("Exit").id))
+        val only = BackupSelection(servers = true)
+        val exported = decoded(repository.export(only))
 
-        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-        try {
-            fresh.serverDao().append(ServerEntity(name = "Other", type = "vless", link = "vless://id@other.example:443?security=tls#Other", outboundJson = "{}"))
-            val target = ConfigBackupRepository(fresh, ServerRepository(fresh, fresh.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh) { "en" }, testDeviceIdentity(), appsCanBypass = true)
+        onFresh { fresh, target ->
+            fresh.serverDao().append(ServerEntity(name = "Other", type = "vless", link = link("Other"), outboundJson = "{}"))
             val result = target.apply(exported, only)
-            val imported = fresh.serverDao().getAll()
-            val byName = imported.associateBy { it.name }
-            val chain = (requireNotNull(byName["Entry → Exit"]).kind as ServerKind.Chain).chain
+            val byName = fresh.serverDao().getAll().associateBy { it.name }
+            val chain = (byName.getValue("Entry → Exit").kind as ServerKind.Chain).chain
 
             assertEquals(3, result.serversAdded)
-            assertEquals(ProxyChain(ChainEntry.Server(requireNotNull(byName["Entry"]).id), requireNotNull(byName["Exit"]).id), chain)
+            assertEquals(ProxyChain(ChainEntry.Server(byName.getValue("Entry").id), byName.getValue("Exit").id), chain)
             assertEquals(0, target.apply(exported, only).serversAdded)
-        } finally {
-            fresh.close()
         }
     }
 
     @Test
-    fun appServersSubscriptionNamesAndMissingAppsSurviveARestore() = runBlocking {
-        val servers = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        servers.add("vless://id@main.example:443?security=tls#Main")
-        val subscriptionId = database.serverGroupDao().insert(ServerGroupEntity(url = "https://sub.example/list"))
-        database.serverGroupDao().rename(subscriptionId, "Home")
-        val homeId = database.serverDao().append(
-            ServerEntity(name = "Home", type = "vless", link = "vless://id@home.example:443?security=tls#Home", outboundJson = "{}", groupId = subscriptionId)
+    fun aSubscriptionKeepsItsNameAndAppsNotInstalledYetKeepTheirChannel() = runBlocking {
+        val subscription = database.serverGroupDao().insert(ServerGroupEntity(url = SUBSCRIPTION, name = "Home"))
+        val bound = database.serverDao().append(
+            ServerEntity(name = "Bound", type = "vless", link = link("Bound"), outboundJson = "{}", groupId = subscription)
         )
-        database.appDao().upsertApps(
-            listOf(
-                App("org.bound", "Bound", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = homeId),
-                App("org.later", "Later", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
-            )
-        )
-        val all = BackupSelection(settings = false, apps = true, servers = true, rules = false)
-        val exported = requireNotNull(BackupCodec.decode(repository.export(all)))
+        servers.settle()
+        database.assign(app("org.bound", ConnectionType.VPN, bound), app("org.later", ConnectionType.BYEDPI))
+        val exported = decoded(repository.export(everything))
 
-        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-        try {
-            fresh.appDao().upsertApp(App("org.bound", "Bound", isSystemApp = false, connectionType = ConnectionType.DIRECT))
-            val target = ConfigBackupRepository(fresh, ServerRepository(fresh, fresh.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh) { "en" }, testDeviceIdentity(), appsCanBypass = true)
-            val result = target.apply(exported, all)
-            val home = fresh.serverDao().getAll().single { it.name == "Home" }
+        onFresh { fresh, target ->
+            target.apply(exported, everything)
+            val home = fresh.serverDao().getAll().single { it.name == "Bound" }
 
-            assertEquals(1, result.applied)
-            assertEquals(1, result.deferred)
-            assertEquals(home.id, fresh.appDao().getApp("org.bound")?.serverId)
-            assertEquals(listOf("Home"), fresh.serverGroupDao().findAll("https://sub.example/list").map { it.name })
+            testProfiles(fresh).learn(listOf(InstalledApp("org.later", "Later", isSystemApp = false, isLaunchable = true)))
 
-            fresh.appDao().addApps(listOf(App("org.later", "Later", isSystemApp = false)))
-            assertEquals(ConnectionType.BYEDPI, fresh.appDao().getApp("org.later")?.connectionType)
-        } finally {
-            fresh.close()
+            assertEquals(Channel(ConnectionType.VPN, home.id), fresh.channelOf("org.bound"))
+            assertEquals(Channel(ConnectionType.BYEDPI), fresh.channelOf("org.later"))
+            assertEquals(listOf("Home"), fresh.serverGroupDao().findAll(SUBSCRIPTION).map { it.name })
         }
     }
 
     @Test
     fun copiesOfOneSubscriptionComeBackAsSeparateGroupsWithTheirOwnHiddenServers() = runBlocking {
-        val url = "https://sub.example/list"
         val groups = database.serverGroupDao()
-        val original = groups.insert(ServerGroupEntity(url = url))
-        val copy = groups.insert(ServerGroupEntity(url = url, name = "Work"))
+        val original = groups.insert(ServerGroupEntity(url = SUBSCRIPTION))
+        val copy = groups.insert(ServerGroupEntity(url = SUBSCRIPTION, name = "Work"))
         listOf(original, copy).forEach { groupId ->
             listOf("Riga", "Oslo").forEach { name ->
                 database.serverDao().append(
                     ServerEntity(
-                        name = name, type = "vless", link = "vless://id@${name.lowercase()}.example:443?security=tls#$name",
+                        name = name, type = "vless", link = link(name),
                         outboundJson = "{}", groupId = groupId, hidden = groupId == copy && name == "Riga"
                     )
                 )
             }
         }
-        val only = BackupSelection(settings = false, apps = false, servers = true, rules = false)
-        val exported = requireNotNull(BackupCodec.decode(repository.export(only)))
+        val only = BackupSelection(servers = true)
+        val exported = decoded(repository.export(only))
 
-        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-        try {
-            val target = ConfigBackupRepository(fresh, ServerRepository(fresh, fresh.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh) { "en" }, testDeviceIdentity(), appsCanBypass = true)
+        onFresh { fresh, target ->
             assertEquals(4, target.apply(exported, only).serversAdded)
             assertEquals(0, target.apply(exported, only).serversAdded)
 
-            val restored = fresh.serverGroupDao().findAll(url)
-            val servers = fresh.serverDao().getAll()
+            val restored = fresh.serverGroupDao().findAll(SUBSCRIPTION)
+            val stored = fresh.serverDao().getAll()
             assertEquals(listOf(null, "Work"), restored.map { it.name })
             assertEquals(
-                restored.map { group -> servers.filter { it.groupId == group.id }.filter { it.hidden }.map { it.name } },
+                restored.map { group -> stored.filter { it.groupId == group.id }.filter { it.hidden }.map { it.name } },
                 listOf(emptyList(), listOf("Riga"))
             )
-            assertEquals(listOf(2, 2), restored.map { group -> servers.count { it.groupId == group.id } })
-        } finally {
-            fresh.close()
+            assertEquals(listOf(2, 2), restored.map { group -> stored.count { it.groupId == group.id } })
         }
     }
 
-    @Test
-    fun theSelectedServerAndEachGroupsRememberedOneSurviveARestore() = runBlocking {
-        val serverRepository = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        val links = listOf("Riga", "Oslo", "Tallinn").joinToString("\n") { "vless://id@${it.lowercase()}.example:443?security=tls#$it" }
-        serverRepository.add(links, null, AddTarget.Main("Group"))
-        serverRepository.add("vless://id@solo.example:443?security=tls#Solo")
-        val servers = database.serverDao().getAll().associateBy { it.name }
-        serverRepository.select(servers.getValue("Oslo"))
-        serverRepository.select(servers.getValue("Solo"))
-        val only = BackupSelection(settings = false, apps = false, servers = true, rules = false)
-        val exported = requireNotNull(BackupCodec.decode(repository.export(only)))
-
-        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
+    private suspend fun onFresh(
+        platform: PlatformChannels = PlatformChannels(ConnectionType.BYPASS),
+        check: suspend (AppDatabase, ConfigBackupRepository) -> Unit
+    ) {
+        val fresh = testDatabase()
         try {
-            val target = ConfigBackupRepository(fresh, ServerRepository(fresh, fresh.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh) { "en" }, testDeviceIdentity(), appsCanBypass = true)
-            target.apply(exported, only)
-            val restored = fresh.serverDao().getAll().associateBy { it.name }
-
-            assertEquals("Solo", fresh.serverDao().getSelected()?.name)
-            assertEquals(restored.getValue("Oslo").id, fresh.serverGroupDao().getAll().single().currentId)
-
-            target.apply(exported.copy(servers = exported.servers?.map { it.copy(remembered = it.name == "Riga") }), only)
-            assertEquals(restored.getValue("Oslo").id, fresh.serverGroupDao().getAll().single().currentId)
+            check(fresh, testBackups(fresh, testProfiles(fresh, platform)))
         } finally {
             fresh.close()
         }
     }
 
-    @Test
-    fun aGroupPickedWholeIsPickedWholeAfterARestore() = runBlocking {
-        val servers = ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog)
-        val links = listOf("Riga", "Oslo").joinToString("\n") { "vless://id@${it.lowercase()}.example:443?security=tls#$it" }
-        servers.add(links, null, AddTarget.Main("Group"))
-        servers.selectWholeGroup(database.serverGroupDao().getAll().single().id)
-        val only = BackupSelection(settings = false, apps = false, servers = true, rules = false)
-        val exported = requireNotNull(BackupCodec.decode(repository.export(only)))
+    private fun decoded(text: String): AppConfigBackup = requireNotNull(BackupCodec.decode(text, appsCanBypass = true))
 
-        val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-        try {
-            val target = ConfigBackupRepository(fresh, ServerRepository(fresh, fresh.serverDao(), NoSubscriptions, SilentLog), ByeDpiSiteLists(fresh) { "en" }, testDeviceIdentity(), appsCanBypass = true)
-            target.apply(exported, only)
+    private suspend fun active(): ProfileId = database.activeProfile().id
 
-            assertTrue(fresh.serverGroupDao().getAll().single().wholeGroup)
-        } finally {
-            fresh.close()
-        }
-    }
+    private suspend fun rule() = database.activeProfile().rules.single()
 
-    private object NoSubscriptions : SubscriptionServerSource {
-        override suspend fun fetch(url: String): FetchedSubscription = FetchedSubscription(emptyList())
-    }
+    private suspend fun named(name: String): ServerEntity = database.serverDao().getAll().first { it.name == name }
 
-    private object SilentLog : AppLog {
-        override fun i(tag: String, message: String) = Unit
-        override fun w(tag: String, message: String, t: Throwable?) = Unit
-        override fun e(tag: String, message: String, t: Throwable?) = Unit
+    private fun app(id: String, channel: ConnectionType, server: Long? = null) = App(id, id, isSystemApp = false, channel, serverId = server)
+
+    private fun link(name: String) = "vless://id@${name.lowercase()}.example:443?security=tls#$name"
+
+    private companion object {
+        const val SUBSCRIPTION = "https://sub.example/list"
     }
 }

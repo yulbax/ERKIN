@@ -3,9 +3,12 @@ package io.github.yulbax.erkin.vpn
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.RoutedApps
-import io.github.yulbax.erkin.data.SettingsEntity
+import io.github.yulbax.erkin.data.channelsOf
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionProvider
@@ -40,23 +43,23 @@ class EngineConfigComposerTest {
     fun aNewAppOnTheDefaultChannelLeavesTheRoutingAsItIs() {
         val vpn = App("/usr/bin/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN)
         val fresh = App("/usr/bin/curl", "curl", isSystemApp = false, connectionType = ConnectionType.DIRECT)
-        val before = EngineConfigComposer.compose(inputs(listOf(vpn)).copy(newAppsChannel = ConnectionType.DIRECT), OWN, BYEDPI_PORT)
-        val after = EngineConfigComposer.compose(inputs(listOf(vpn, fresh)).copy(newAppsChannel = ConnectionType.DIRECT), OWN, BYEDPI_PORT)
+        val before = EngineConfigComposer.compose(inputs(listOf(vpn)).onNewApps(ConnectionType.DIRECT), OWN, BYEDPI_PORT)
+        val after = EngineConfigComposer.compose(inputs(listOf(vpn, fresh)).onNewApps(ConnectionType.DIRECT), OWN, BYEDPI_PORT)
         val moved = EngineConfigComposer.compose(
-            inputs(listOf(vpn, fresh.copy(connectionType = ConnectionType.VPN))).copy(newAppsChannel = ConnectionType.DIRECT),
+            inputs(listOf(vpn, fresh.copy(connectionType = ConnectionType.VPN))).onNewApps(ConnectionType.DIRECT),
             OWN,
             BYEDPI_PORT
         )
 
         assertEquals(emptyList<String>(), after.engineConfig.directPaths)
-        assertFalse(after.isStructuralChangeFrom(before))
-        assertTrue(moved.isStructuralChangeFrom(after))
+        assertFalse(after.runsDifferentlyFrom(before))
+        assertTrue(moved.runsDifferentlyFrom(after))
     }
 
     @Test
     fun theDefaultChannelCarriesTrafficWithoutListedApps() {
-        val vpnDefault = EngineConfigComposer.compose(inputs(emptyList()).copy(newAppsChannel = ConnectionType.VPN), OWN, BYEDPI_PORT)
-        val byeDpiDefault = EngineConfigComposer.compose(inputs(emptyList()).copy(newAppsChannel = ConnectionType.BYEDPI), OWN, BYEDPI_PORT)
+        val vpnDefault = EngineConfigComposer.compose(inputs(emptyList()).onNewApps(ConnectionType.VPN), OWN, BYEDPI_PORT)
+        val byeDpiDefault = EngineConfigComposer.compose(inputs(emptyList()).onNewApps(ConnectionType.BYEDPI), OWN, BYEDPI_PORT)
 
         assertTrue(vpnDefault.vpnActive)
         assertTrue(vpnDefault.engineConfig.tunnelsEveryApp)
@@ -71,7 +74,7 @@ class EngineConfigComposerTest {
             App("org.example.bank", "Bank", isSystemApp = false, connectionType = ConnectionType.BYPASS),
             App("org.example.video", "Video", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
         )
-        val config = EngineConfigComposer.compose(inputs(apps).copy(newAppsChannel = ConnectionType.VPN), OWN, BYEDPI_PORT).engineConfig
+        val config = EngineConfigComposer.compose(inputs(apps).onNewApps(ConnectionType.VPN), OWN, BYEDPI_PORT).engineConfig
 
         assertEquals(listOf("org.example.bank"), config.bypassPackages)
         assertEquals(emptyList<String>(), config.vpnPackages)
@@ -81,7 +84,7 @@ class EngineConfigComposerTest {
     @Test
     fun anAppBoundToItsOwnServerKeepsItsRuleOnTheVpnDefault() {
         val bound = App("org.example.chat", "Chat", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = 1)
-        val config = EngineConfigComposer.compose(inputs(listOf(bound)).copy(newAppsChannel = ConnectionType.VPN), OWN, BYEDPI_PORT).engineConfig
+        val config = EngineConfigComposer.compose(inputs(listOf(bound)).onNewApps(ConnectionType.VPN), OWN, BYEDPI_PORT).engineConfig
 
         assertEquals(listOf("org.example.chat"), config.vpnPackages)
     }
@@ -96,16 +99,16 @@ class EngineConfigComposerTest {
         assertEquals(listOf("org.example.vpn"), bypassed.engineConfig.tunneledPackages)
         assertEquals(listOf("org.example.vpn", "org.example.bank"), direct.engineConfig.tunneledPackages)
         assertEquals(listOf("org.example.bank"), direct.engineConfig.directPackages)
-        assertTrue(direct.isStructuralChangeFrom(bypassed))
+        assertTrue(direct.runsDifferentlyFrom(bypassed))
     }
 
     @Test
     fun aRuleBoundToAnotherServerAddsItsProxyAndChangesTheRouting() {
         val app = App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN)
         val base = inputs(listOf(app))
-        val other = base.servers.single().copy(id = 2, selected = false, link = "$VLESS-other")
-        val free = base.copy(servers = base.servers + other, rules = listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)))
-        val bound = free.copy(rules = listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2)))
+        val other = base.servers.single().copy(id = 2, link = "$VLESS-other")
+        val free = base.copy(servers = base.servers + other).withRules(listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)))
+        val bound = free.withRules(listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2)))
 
         val before = EngineConfigComposer.compose(free, OWN, BYEDPI_PORT)
         val after = EngineConfigComposer.compose(bound, OWN, BYEDPI_PORT)
@@ -113,7 +116,7 @@ class EngineConfigComposerTest {
         assertEquals(listOf("p1"), before.engineConfig.proxies.map { it.tag })
         assertEquals(listOf("p1", "p2"), after.engineConfig.proxies.map { it.tag })
         assertEquals(mapOf(2L to "p2"), after.engineConfig.serverTags)
-        assertTrue(after.isStructuralChangeFrom(before))
+        assertTrue(after.runsDifferentlyFrom(before))
     }
 
     @Test
@@ -125,23 +128,23 @@ class EngineConfigComposerTest {
 
         assertEquals(listOf("org.example.ads"), after.engineConfig.blockedPackages)
         assertEquals(listOf("org.example.ads", "org.example.vpn"), after.engineConfig.tunneledPackages)
-        assertTrue(after.isStructuralChangeFrom(before))
+        assertTrue(after.runsDifferentlyFrom(before))
     }
 
     @Test
     fun blockedAppsRunWithoutAServer() {
         val apps = listOf(App("org.example.ads", "Ads", isSystemApp = false, connectionType = ConnectionType.BLOCK))
-        val config = EngineConfigComposer.compose(inputs(apps).copy(selected = null, servers = emptyList()), OWN, BYEDPI_PORT)
+        val config = EngineConfigComposer.compose(sessionInputs(apps), OWN, BYEDPI_PORT)
 
         assertEquals(listOf("org.example.ads"), config.engineConfig.tunneledPackages)
         assertFalse(config.vpnActive)
         assertFalse(config.needsByeDpi)
-        assertTrue(RoutedApps.from(apps, hasServers = false).runsWithoutServer)
+        assertTrue(RoutedApps.from(channelsOf(apps), hasServers = false).runsWithoutServer)
     }
 
     @Test
     fun blockIsNotAChannelForNewApps() {
-        assertEquals(ConnectionType.VPN, SettingsEntity(newAppsConnectionType = "BLOCK").newAppsConnectionType(ConnectionType.VPN))
+        assertEquals(ConnectionType.VPN, ProfileSettings(newAppsConnectionType = "BLOCK").newApps(ConnectionType.VPN))
     }
 
     @Test
@@ -178,7 +181,7 @@ class EngineConfigComposerTest {
             App("/usr/bin/wget", "wget", isSystemApp = false, connectionType = ConnectionType.VPN),
             App(OWN, "ERKIN", isSystemApp = false, connectionType = ConnectionType.DIRECT)
         )
-        val applied = EngineConfigComposer.compose(inputs(apps).copy(newAppsChannel = ConnectionType.VPN), OWN, BYEDPI_PORT)
+        val applied = EngineConfigComposer.compose(inputs(apps).onNewApps(ConnectionType.VPN), OWN, BYEDPI_PORT)
 
         assertEquals(setOf("/usr/bin/curl", "/usr/bin/git", "org.mozilla.firefox"), applied.engineConfig.ruledApps.toSet())
     }
@@ -188,12 +191,12 @@ class EngineConfigComposerTest {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val plain = EngineConfigComposer.compose(inputs(apps), OWN, BYEDPI_PORT)
         val rule = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.BYEDPI)
-        val withRule = EngineConfigComposer.compose(inputs(apps).copy(rules = listOf(rule)), OWN, BYEDPI_PORT)
+        val withRule = EngineConfigComposer.compose(inputs(apps).withRules(listOf(rule)), OWN, BYEDPI_PORT)
 
         assertFalse(plain.needsByeDpi)
         assertTrue(withRule.needsByeDpi)
         assertEquals(listOf(rule), withRule.engineConfig.rules)
-        assertTrue(withRule.isStructuralChangeFrom(plain))
+        assertTrue(withRule.runsDifferentlyFrom(plain))
     }
 
     @Test
@@ -201,7 +204,7 @@ class EngineConfigComposerTest {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val country = RoutingRule(RuleMatch.RULE_SET, RuleLists.country("RU").url, RuleTarget.DIRECT)
         val domain = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
-        val inputs = inputs(apps).copy(rules = listOf(country, domain))
+        val inputs = inputs(apps).withRules(listOf(country, domain))
 
         val countryUrl = country.value
         val missing = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT)
@@ -212,14 +215,14 @@ class EngineConfigComposerTest {
         assertEquals(listOf(domain), missing.engineConfig.rules)
         assertEquals(listOf(country, domain), ready.engineConfig.rules)
         assertEquals(mapOf(countryUrl to setOf(RuleSetKind.IPCIDR)), ready.engineConfig.ruleLists)
-        assertTrue(ready.isStructuralChangeFrom(missing))
+        assertTrue(ready.runsDifferentlyFrom(missing))
     }
 
     @Test
     fun listRulesWaitForTheirFilesAndReloadWhenUpdated() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
-        val inputs = inputs(apps).copy(rules = listOf(list))
+        val inputs = inputs(apps).withRules(listOf(list))
         fun installed(at: Long) = InstalledRuleList(setOf(RuleSetKind.DOMAIN), at)
 
         val missing = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT)
@@ -229,43 +232,43 @@ class EngineConfigComposerTest {
         assertEquals(emptyList<RoutingRule>(), missing.engineConfig.rules)
         assertEquals(listOf(list), ready.engineConfig.rules)
         assertEquals(mapOf(list.value to setOf(RuleSetKind.DOMAIN)), ready.engineConfig.ruleLists)
-        assertTrue(ready.isStructuralChangeFrom(missing))
-        assertTrue(updated.isStructuralChangeFrom(ready))
+        assertTrue(ready.runsDifferentlyFrom(missing))
+        assertTrue(updated.runsDifferentlyFrom(ready))
     }
 
     @Test
     fun aChainDialsItsExitThroughTheEntry() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val base = inputs(apps)
-        val exit = base.selected!!
-        val entry = exit.copy(id = 2, name = "Entry", selected = false)
-        fun chainOf(hop: ChainEntry) = ServerEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(hop, exit.id).encode(), selected = true)
+        val exit = base.servers.single()
+        val entry = exit.copy(id = 2, name = "Entry")
+        fun chainOf(hop: ChainEntry) = ServerEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(hop, exit.id).encode())
 
-        val viaServer = EngineConfigComposer.compose(base.copy(selected = chainOf(ChainEntry.Server(entry.id)), servers = listOf(exit, entry, chainOf(ChainEntry.Server(entry.id)))), OWN, BYEDPI_PORT)
+        val viaServer = EngineConfigComposer.compose(sessionInputs(apps, listOf(exit, entry, chainOf(ChainEntry.Server(entry.id))), chainOf(ChainEntry.Server(entry.id))), OWN, BYEDPI_PORT)
         assertEquals(listOf("p9h0", "p9"), viaServer.engineConfig.proxies.map { it.tag })
         assertEquals("p9h0", viaServer.engineConfig.proxies.last().dialerProxy)
         assertEquals("p9", viaServer.selectedTag)
         assertFalse(viaServer.needsByeDpi)
 
-        val viaByeDpi = EngineConfigComposer.compose(base.copy(selected = chainOf(ChainEntry.ByeDpi), servers = listOf(exit, chainOf(ChainEntry.ByeDpi))), OWN, BYEDPI_PORT)
+        val viaByeDpi = EngineConfigComposer.compose(sessionInputs(apps, listOf(exit, chainOf(ChainEntry.ByeDpi)), chainOf(ChainEntry.ByeDpi)), OWN, BYEDPI_PORT)
         assertEquals("byedpi", viaByeDpi.engineConfig.proxies.single().dialerProxy)
         assertTrue(viaByeDpi.needsByeDpi)
-        assertTrue(viaByeDpi.isStructuralChangeFrom(viaServer))
+        assertTrue(viaByeDpi.runsDifferentlyFrom(viaServer))
     }
 
     @Test
     fun everyHopDialsThroughTheOneBeforeIt() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val base = inputs(apps)
-        val exit = base.selected!!.copy(selected = false)
+        val exit = base.servers.single()
         val first = exit.copy(id = 2, name = "First")
         val second = exit.copy(id = 3, name = "Second")
         val chain = ServerEntity(
-            id = 9, name = "Chain", type = ProxyChain.TYPE, selected = true,
+            id = 9, name = "Chain", type = ProxyChain.TYPE,
             outboundJson = ProxyChain(listOf(ChainEntry.ByeDpi, ChainEntry.Server(2), ChainEntry.Server(3)), exit.id).encode()
         )
 
-        val applied = EngineConfigComposer.compose(base.copy(selected = chain, servers = listOf(exit, first, second, chain)), OWN, BYEDPI_PORT)
+        val applied = EngineConfigComposer.compose(sessionInputs(apps, listOf(exit, first, second, chain), chain), OWN, BYEDPI_PORT)
 
         assertEquals(listOf("p9h1" to "byedpi", "p9h2" to "p9h1", "p9" to "p9h2"), applied.engineConfig.proxies.map { it.tag to it.dialerProxy })
         assertTrue(applied.needsByeDpi)
@@ -274,8 +277,8 @@ class EngineConfigComposerTest {
     @Test
     fun appsBoundToAnotherServerGetItAlongsideTheMainOne() {
         val base = inputs(emptyList())
-        val main = base.selected!!.copy(selected = true)
-        val other = main.copy(id = 2, name = "Other", selected = false)
+        val main = base.servers.single()
+        val other = main.copy(id = 2, name = "Other")
         val gone = 42L
         val apps = listOf(
             App("org.example.main", "Main", isSystemApp = false, connectionType = ConnectionType.VPN),
@@ -284,24 +287,24 @@ class EngineConfigComposerTest {
             App("org.example.gone", "Gone", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = gone)
         )
 
-        val applied = EngineConfigComposer.compose(base.copy(selected = main, servers = listOf(main, other), apps = apps), OWN, BYEDPI_PORT)
+        val applied = EngineConfigComposer.compose(sessionInputs(apps, listOf(main, other), main), OWN, BYEDPI_PORT)
 
         assertEquals(listOf("p1", "p2"), applied.engineConfig.proxies.map { it.tag })
         assertEquals(mapOf("org.example.other" to "p2"), applied.engineConfig.vpnTargets)
         assertEquals("p1", applied.selectedTag)
 
         val unbound = EngineConfigComposer.compose(
-            base.copy(selected = main, servers = listOf(main, other), apps = apps.map { it.copy(serverId = null) }),
+            sessionInputs(apps.map { it.copy(serverId = null) }, listOf(main, other), main),
             OWN, BYEDPI_PORT
         )
-        assertTrue(applied.isStructuralChangeFrom(unbound))
+        assertTrue(applied.runsDifferentlyFrom(unbound))
     }
 
     @Test(expected = IllegalStateException::class)
     fun aChainWithoutItsExitCannotStart() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val chain = ServerEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(ChainEntry.ByeDpi, 42).encode(), selected = true)
-        EngineConfigComposer.compose(inputs(apps).copy(selected = chain, servers = listOf(chain)), OWN, BYEDPI_PORT)
+        val chain = ServerEntity(id = 9, name = "Chain", type = ProxyChain.TYPE, link = "", outboundJson = ProxyChain(ChainEntry.ByeDpi, 42).encode())
+        EngineConfigComposer.compose(sessionInputs(apps, listOf(chain)), OWN, BYEDPI_PORT)
     }
 
     @Test
@@ -318,7 +321,7 @@ class EngineConfigComposerTest {
         val apps = listOf(App("org.example.direct", "Direct", isSystemApp = false, connectionType = ConnectionType.DIRECT))
         val plain = EngineConfigComposer.compose(inputs(apps), OWN, BYEDPI_PORT)
         val ruled = EngineConfigComposer.compose(
-            inputs(apps).copy(rules = listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, app = "org.example.direct"))),
+            inputs(apps).withRules(listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, app = "org.example.direct"))),
             OWN,
             BYEDPI_PORT
         )
@@ -334,19 +337,19 @@ class EngineConfigComposerTest {
     }
 
     private fun noServers(apps: List<App>) =
-        SessionInputs(selected = null, servers = emptyList(), settings = SettingsEntity(), apps = apps)
+        sessionInputs(apps)
 
     @Test
     fun subscriptionRulesReloadTheConfigAndKeepTheVpnUpWhenTheyTargetIt() {
         val app = App("/usr/bin/curl", "curl", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
         val plain = EngineConfigComposer.compose(inputs(listOf(app)), OWN, BYEDPI_PORT)
         val withRules = EngineConfigComposer.compose(
-            inputs(listOf(app)).copy(subscriptionRules = applied(SubscriptionTarget.VPN)),
+            inputs(listOf(app)).withSubscription(applied(SubscriptionTarget.VPN)),
             OWN,
             BYEDPI_PORT
         )
         val directOnly = EngineConfigComposer.compose(
-            inputs(listOf(app)).copy(subscriptionRules = applied(SubscriptionTarget.DIRECT)),
+            inputs(listOf(app)).withSubscription(applied(SubscriptionTarget.DIRECT)),
             OWN,
             BYEDPI_PORT
         )
@@ -355,8 +358,8 @@ class EngineConfigComposerTest {
         assertTrue(withRules.vpnActive)
         assertFalse(directOnly.vpnActive)
         assertEquals(3L, withRules.engineConfig.subscriptionRules?.groupId)
-        assertTrue(withRules.isStructuralChangeFrom(plain))
-        assertTrue(directOnly.isStructuralChangeFrom(withRules))
+        assertTrue(withRules.runsDifferentlyFrom(plain))
+        assertTrue(directOnly.runsDifferentlyFrom(withRules))
     }
 
     @Test
@@ -379,7 +382,7 @@ class EngineConfigComposerTest {
             )
         )
         fun compose(installed: InstalledRuleList?) = EngineConfigComposer.compose(
-            inputs(listOf(app)).copy(subscriptionRules = rules), OWN, BYEDPI_PORT
+            inputs(listOf(app)).withSubscription(rules), OWN, BYEDPI_PORT
         ) { if (it == url) installed else null }
 
         val missing = compose(null)
@@ -391,8 +394,8 @@ class EngineConfigComposerTest {
         assertTrue(missing.engineConfig.subscriptionRules?.rules?.providers?.isEmpty() == true)
         assertEquals(missing.engineConfig.subscriptionRules, wrongKind.engineConfig.subscriptionRules)
         assertEquals(listOf("RULE-SET,voice", "DOMAIN,a.example"), first.engineConfig.subscriptionRules?.rules?.rules?.map { it.condition })
-        assertTrue(first.isStructuralChangeFrom(missing))
-        assertTrue(updated.isStructuralChangeFrom(first))
+        assertTrue(first.runsDifferentlyFrom(missing))
+        assertTrue(updated.runsDifferentlyFrom(first))
     }
 
     private fun applied(target: SubscriptionTarget) =
@@ -430,7 +433,7 @@ class EngineConfigComposerTest {
 
         assertEquals(BalancerMode.BY_SITE, bySite.engineConfig.balancer?.mode)
         assertEquals(BalancerMode.FASTEST, fastest.engineConfig.balancer?.mode)
-        assertTrue(fastest.isStructuralChangeFrom(bySite))
+        assertTrue(fastest.runsDifferentlyFrom(bySite))
     }
 
     private fun groupInputs(apps: List<App>, whole: Boolean, mode: BalancerMode = BalancerMode.DEFAULT): SessionInputs {
@@ -438,13 +441,11 @@ class EngineConfigComposerTest {
         fun member(id: Long, hidden: Boolean = false) = ServerEntity(
             id = id, name = "s$id", type = parsed.protocol.wire, link = VLESS, outboundJson = parsed.proxyJson(), groupId = 9, hidden = hidden
         )
-        val servers = listOf(member(1).copy(selected = true), member(2), member(3, hidden = true))
         return SessionInputs(
-            selected = servers.first(),
-            servers = servers,
-            settings = SettingsEntity(balancerMode = mode.wire),
-            apps = apps,
-            wholeGroup = WholeGroup(9, "Timeweb").takeIf { whole }
+            profile = testProfile(apps, main = if (whole) MainRoute.WholeGroup(9) else MainRoute.Server(1)),
+            servers = listOf(member(1), member(2), member(3, hidden = true)),
+            groups = listOf(ServerGroupEntity(id = 9, name = "Timeweb")),
+            balancerMode = mode
         )
     }
 
@@ -453,12 +454,7 @@ class EngineConfigComposerTest {
         val server = ServerEntity(
             id = 1, name = parsed.name, type = parsed.protocol.wire, link = VLESS, outboundJson = parsed.proxyJson()
         )
-        return SessionInputs(
-            selected = server,
-            servers = listOf(server),
-            settings = SettingsEntity(),
-            apps = apps
-        )
+        return sessionInputs(apps, listOf(server))
     }
 
     private companion object {

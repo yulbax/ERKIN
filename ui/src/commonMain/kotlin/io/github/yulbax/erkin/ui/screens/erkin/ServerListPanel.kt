@@ -1,10 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +32,8 @@ import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.ui.components.AppSearchBar
 import io.github.yulbax.erkin.ui.components.EmptyAction
 import io.github.yulbax.erkin.ui.components.EmptyState
+import io.github.yulbax.erkin.ui.components.FloatingToolbar
+import io.github.yulbax.erkin.ui.components.FloatingToolbarButton
 import io.github.yulbax.erkin.ui.components.FloatingVisibility
 import io.github.yulbax.erkin.ui.components.SwipeableSnackbarHost
 import io.github.yulbax.erkin.ui.res.*
@@ -120,26 +119,12 @@ private fun BoxScope.ServerToolbar(c: ErkinScreenContent, visible: Boolean, onTe
             .align(Alignment.BottomCenter)
             .padding(bottom = 12.dp)
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shadowElevation = TOOLBAR_SHADOW
-        ) {
-            Row(
-                modifier = Modifier.padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(onClick = { c.onQueryChange("") }, modifier = Modifier.size(TOOLBAR_BUTTON)) {
-                    Icon(Icons.Default.Search, contentDescription = stringResource(Res.string.search_servers))
-                }
-                LatencyTestButton(c.servers.test, onStop = c.onStopTest) {
-                    FilledRowButton(onClick = onTest) { PingIcon() }
-                }
-                IconButton(onClick = c.onAddServerClick, modifier = Modifier.size(TOOLBAR_BUTTON)) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(Res.string.add_server))
-                }
+        FloatingToolbar {
+            FloatingToolbarButton(Icons.Default.Search, stringResource(Res.string.search_servers)) { c.onQueryChange("") }
+            LatencyTestButton(c.servers.test, onStop = c.onStopTest) {
+                FilledRowButton(onClick = onTest) { PingIcon() }
             }
+            FloatingToolbarButton(Icons.Default.Add, stringResource(Res.string.add_server), c.onAddServerClick)
         }
     }
     FloatingVisibility(
@@ -183,7 +168,6 @@ private fun ServerSearchField(query: String, onQueryChange: (String?) -> Unit) {
 }
 
 private val TOOLBAR_SHADOW = 3.dp
-private val TOOLBAR_BUTTON = 40.dp
 private const val HIDDEN_ALPHA = 0.6f
 
 @Composable
@@ -261,7 +245,7 @@ private fun GroupListRow(c: ErkinScreenContent, item: ServerNode.Group, mode: Ro
 }
 
 private fun ErkinScreenContent.runsWhole(group: ServerNode.Group): Boolean =
-    servers.tree.wholeGroupOf(servers.selected)?.id == group.id
+    servers.tree.wholeGroup?.id == group.id
 
 @Composable
 internal fun WholeGroupRow(c: ErkinScreenContent, group: ServerNode.Group, onSelected: () -> Unit) {

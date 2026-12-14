@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,10 @@ import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.ui.screens.profiles.Profiles
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.vpn.core.TestNetwork
 import io.github.yulbax.erkin.vpn.core.TestNetworkSource
@@ -152,20 +157,10 @@ class DesktopRenderTest {
             InstalledApp("chrome.exe", "Google Chrome", isSystemApp = false, isLaunchable = true),
             InstalledApp("discord.exe", "Discord", isSystemApp = false, isLaunchable = true)
         )
-        runBlocking {
-            database.appDao().upsertApps(
-                listOf(
-                    App("telegram.exe", "Telegram", false, ConnectionType.VPN),
-                    App("discord.exe", "Discord", false, ConnectionType.BYEDPI),
-                    App("chrome.exe", "Google Chrome", false, ConnectionType.BLOCK)
-                )
-            )
-        }
         startKoin {
             modules(
                 module {
                     single { database }
-                    single { database.appDao() }
                     single { database.settingsDao() }
                     single { database.serverDao() }
                     single { SettingsRepository(get(), get()) }
@@ -183,9 +178,10 @@ class DesktopRenderTest {
                     single<SubscriptionServerSource> { NoSubscriptions }
                     single { DeviceIdentitySource(DeviceIdentity("9774d56d682e549c", "Linux", "6", ""), NoStoredHwid) }
                     single { ServerRepository(get(), get(), get(), get()) }
+                    single { ProfileRepository(get(), PlatformChannels(ConnectionType.DIRECT)) }
                     single { DueSubscriptionRefresher(get(), get()) }
-                    single { ConfigBackupRepository(get(), get(), get(), get(), appsCanBypass = true) }
-                    single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), ConnectionType.DIRECT)) { _, _, _, _, _, _ -> "{}" } }
+                    single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass = true) }
+                    single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), get(), get())) { _, _, _, _, _, _ -> "{}" } }
                     single { ProbeResults() }
                     single { ServerChecks(get(), get(), get()) }
                     single { VpnStateRepository() }
@@ -220,6 +216,14 @@ class DesktopRenderTest {
             )
         }
         runBlocking {
+            get<ProfileRepository>().setChannels(
+                active(),
+                listOf(
+                    App("telegram.exe", "Telegram", false, ConnectionType.VPN),
+                    App("discord.exe", "Discord", false, ConnectionType.BYEDPI),
+                    App("chrome.exe", "Google Chrome", false, ConnectionType.BLOCK)
+                )
+            )
             get<ServerRepository>().add("vless://id@example.com:443?security=tls#Amsterdam", null, AddTarget.Main(""))
             get<ServerRepository>().add("trojan://pass@example.org:443#Frankfurt", null, AddTarget.Main(""))
             val ads = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
@@ -230,10 +234,10 @@ class DesktopRenderTest {
             File(ruleLists.dir, RuleLists.fileName(ads, RuleSetKind.DOMAIN)).writeText("")
             File(ruleLists.dir, RuleLists.fileName(RuleLists.country("RU").url, RuleSetKind.IPCIDR)).writeText("")
             val rules = get<RoutingRuleRepository>()
-            rules.add(RuleMatch.RULE_SET, ads, RuleTarget.BLOCK)
-            rules.add(RuleMatch.RULE_SET, RuleLists.country("RU").url, RuleTarget.DIRECT)
-            rules.add(RuleMatch.RULE_SET, custom, RuleTarget.VPN)
-            rules.add(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.BYEDPI)
+            rules.add(active(), RuleMatch.RULE_SET, ads, RuleTarget.BLOCK)
+            rules.add(active(), RuleMatch.RULE_SET, RuleLists.country("RU").url, RuleTarget.DIRECT)
+            rules.add(active(), RuleMatch.RULE_SET, custom, RuleTarget.VPN)
+            rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.BYEDPI)
         }
     }
 
@@ -265,6 +269,23 @@ class DesktopRenderTest {
     }
 
     @Test
+    fun rendersProfiles() {
+        val profiles = get<ProfileRepository>()
+        runBlocking {
+            requireNotNull(profiles.create(active(), "Work"))
+            requireNotNull(profiles.create(active(), "A trip with a name that is far too long for one line of a list"))
+        }
+        render("profiles", width = 420, height = 860) { Surface { Profiles() } }
+        render("profiles-dark", width = 420, height = 860, dark = true) { Surface { Profiles() } }
+        render("profiles-wide", width = 1100, height = 700) { Surface { Profiles() } }
+        render("profiles-landscape", width = 780, height = 300) { Surface { Profiles() } }
+        render("profiles-small", width = 360, height = 560, fontScale = 1.3f) { Surface { Profiles() } }
+        render("profiles-large-font", width = 411, height = 780, fontScale = 2f) { Surface { Profiles() } }
+        render("profiles-split-screen", width = 411, height = 360) { Surface { Profiles() } }
+        render("profiles-wide-large-font", width = 900, height = 420, fontScale = 2f) { Surface { Profiles() } }
+    }
+
+    @Test
     fun rendersEveryPalette() {
         get<VpnStateRepository>().update(VpnState.Connected(80))
         val updates = foundUpdates()
@@ -278,7 +299,7 @@ class DesktopRenderTest {
     @Test
     fun rendersConnectionsOfTheSession() {
         get<VpnStateRepository>().update(VpnState.Connected(80))
-        runBlocking { get<RoutingRuleRepository>().add(RuleMatch.DOMAIN_SUFFIX, "googlevideo.com", RuleTarget.BYEDPI, app = "chrome.exe") }
+        runBlocking { get<RoutingRuleRepository>().add(active(), RuleMatch.DOMAIN_SUFFIX, "googlevideo.com", RuleTarget.BYEDPI, app = "chrome.exe") }
         render("rules-with-app", width = 420, height = 700) { Surface { Rules(onOpenRuleSets = {}) } }
         render("connections", width = 420, height = 600) { Surface { Connections(onOpenApp = {}) } }
         render("connection-app", width = 420, height = 860) { Surface { AppConnections("chrome.exe") } }
@@ -380,12 +401,31 @@ class DesktopRenderTest {
         viewModel.visibleApps.first { it.isNotEmpty() }
         viewModel.startSelecting("discord.exe")
 
-        val changed = viewModel.setServerForSelection(server.id)
+        val before = requireNotNull(viewModel.setServerForSelection(server.id))
 
-        assertEquals(listOf("discord.exe"), changed.map { it.packageName })
+        assertEquals(listOf("discord.exe"), before.apps.map { it.packageName })
         assertEquals(AppsMode.Browsing, viewModel.mode.value)
-        val stored = database.appDao().getAllApps().first { apps -> apps.any { it.packageName == "discord.exe" && it.serverId == server.id } }
-        assertEquals(ConnectionType.VPN, stored.first { it.packageName == "discord.exe" }.connectionType)
+        val stored = get<ProfileRepository>().active.mapNotNull { it.channels["discord.exe"] }.first { it.serverId == server.id }
+        assertEquals(ConnectionType.VPN, stored.type)
+        collector.cancel()
+    }
+
+    @Test
+    fun undoRestoresTheChannelInTheProfileItWasChangedIn() = runBlocking {
+        val profiles = get<ProfileRepository>()
+        val home = active()
+        val viewModel = AppsViewModel(get(), get(), get(), get(), get(), get())
+        val collector = launch(Dispatchers.Main) { viewModel.visibleApps.collect {} }
+        viewModel.visibleApps.first { it.isNotEmpty() }
+        viewModel.startSelecting("discord.exe")
+        val before = requireNotNull(viewModel.setConnectionTypeForSelection(ConnectionType.DIRECT))
+        profiles.active.first { it.channels["discord.exe"]?.type == ConnectionType.DIRECT }
+        val work = requireNotNull(profiles.create(home, "Work"))
+
+        viewModel.restoreConnectionTypes(before)
+
+        val restored = profiles.profiles.first { all -> all.first { it.id == home }.channels["discord.exe"]?.type == ConnectionType.BYEDPI }
+        assertEquals(ConnectionType.DIRECT, restored.first { it.id == work }.channels["discord.exe"]?.type)
         collector.cancel()
     }
 
@@ -429,7 +469,7 @@ class DesktopRenderTest {
                 history.saveResults(args, TestNetwork.Wifi, sites.mapIndexed { index, (host, group) -> SiteResult(host, group, index < count) })
             }
         }
-        history.apply(DOC_STRATEGIES.first().first)
+        history.apply(active(), DOC_STRATEGIES.first().first)
     }
 
     @Test
@@ -460,13 +500,14 @@ class DesktopRenderTest {
         width: Int,
         height: Int,
         dark: Boolean = false,
+        fontScale: Float = 1f,
         palette: Palette = Palette.DEFAULT,
         target: File = File(outputDir, "$name.png"),
         content: @Composable () -> Unit
     ) = runBlocking {
         withContext(Dispatchers.Main) {
             val owner = TestOwner()
-            val scene = ImageComposeScene(width = width * 2, height = height * 2, density = Density(2f)) {
+            val scene = ImageComposeScene(width = width * 2, height = height * 2, density = Density(2f, fontScale)) {
                 CompositionLocalProvider(
                     LocalLifecycleOwner provides owner,
                     LocalViewModelStoreOwner provides owner
@@ -495,6 +536,8 @@ class DesktopRenderTest {
             }
         }
     }
+
+    private suspend fun active(): ProfileId = get<ProfileRepository>().active().id
 
     private inline fun <reified T : Any> get(): T = org.koin.core.context.GlobalContext.get().get()
 

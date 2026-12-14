@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.vpn.connections
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.RoutedApps
+import io.github.yulbax.erkin.data.channelsOf
 import io.github.yulbax.erkin.vpn.ProxyRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -114,7 +115,7 @@ class ConnectionLedgerTest {
     @Test
     fun directAppsAreTunneledAndBypassAppsAreNot() {
         val apps = listOf(App("org.direct", "Direct", false, ConnectionType.DIRECT), App("org.bank", "Bank", false, ConnectionType.BYPASS))
-        val routed = RoutedApps.from(apps)
+        val routed = RoutedApps.from(channelsOf(apps))
 
         assertEquals(listOf("org.direct"), routed.directPackages)
         assertEquals(listOf("org.direct"), routed.tunneledPackages)

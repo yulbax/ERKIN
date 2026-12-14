@@ -1,0 +1,87 @@
+{
+  "version": 10,
+  "apps": {
+    "org.telegram.messenger": "VPN",
+    "com.discord": "BYEDPI"
+  },
+  "settings": {
+    "autoConnect": true,
+    "serverSort": "name",
+    "newAppsConnectionType": "DIRECT",
+    "byeDpiArgs": "-o1",
+    "mtu": 1400
+  },
+  "profiles": [
+    {
+      "id": 4,
+      "name": "Riga",
+      "type": "vless",
+      "link": "vless://00000000-0000-0000-0000-000000000000@riga.example:443?security=tls#Riga",
+      "outboundJson": "{\"type\":\"vless\"}",
+      "selected": true,
+      "subscriptionUrl": "https://sub.example/list",
+      "groupId": 2,
+      "remembered": true,
+      "wholeGroup": true
+    },
+    {
+      "id": 5,
+      "name": "Oslo",
+      "type": "vless",
+      "link": "vless://00000000-0000-0000-0000-000000000000@oslo.example:443?security=tls#Oslo",
+      "outboundJson": "{\"type\":\"vless\"}",
+      "subscriptionUrl": "https://sub.example/list",
+      "groupId": 2
+    },
+    {
+      "id": 6,
+      "name": "Solo",
+      "type": "vless",
+      "link": "vless://00000000-0000-0000-0000-000000000000@solo.example:443?security=tls#Solo",
+      "outboundJson": "{\"type\":\"vless\"}"
+    }
+  ],
+  "rules": [
+    {
+      "type": "suffix",
+      "value": "ru",
+      "target": "DIRECT"
+    }
+  ],
+  "appServers": {
+    "org.telegram.messenger": 6
+  },
+  "presets": [
+    {
+      "name": "",
+      "settings": {
+        "mtu": 1300
+      },
+      "apps": {
+        "org.telegram.messenger": "DIRECT"
+      },
+      "rules": [],
+      "serverId": 6
+    },
+    {
+      "name": "Work",
+      "settings": {
+        "newAppsConnectionType": "VPN"
+      },
+      "apps": {
+        "com.discord": "VPN"
+      },
+      "appServers": {
+        "com.discord": 5
+      },
+      "rules": [
+        {
+          "type": "suffix",
+          "value": "by",
+          "target": "VPN",
+          "serverId": 5
+        }
+      ]
+    }
+  ]
+}

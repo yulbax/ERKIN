@@ -28,23 +28,15 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal fun ViewModel.serverChoicesOf(stored: StoredDataCache, states: VpnStateRepository, results: ProbeResults): StateFlow<ServerChoices> =
     combine(
-        stored.servers,
-        stored.groups,
+        stored.tree,
         states.stats.map { it.unreachableServers }.distinctUntilChanged(),
         results.results,
-        ::serverChoices
+        ::ServerChoices
     ).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT),
-        stored.current.value?.let { serverChoices(it.servers, it.groups, states.stats.value.unreachableServers, results.results.value) } ?: ServerChoices()
+        stored.current.value?.let { ServerChoices(it.tree, states.stats.value.unreachableServers, results.results.value) } ?: ServerChoices()
     )
-
-private fun serverChoices(
-    servers: List<ServerEntity>,
-    groups: List<ServerGroupEntity>,
-    down: Set<Long>,
-    results: Map<Long, ProbeResult>
-): ServerChoices = ServerChoices(ServerTree(servers, groups.associateBy { it.id }), down, results)
 
 data class ServerLabel(val name: String, val isChain: Boolean, val unreachable: Boolean = false)
 
@@ -65,7 +57,7 @@ class ServerChoices(
 
     val servers: List<ServerEntity> get() = tree.servers
     val groups: Map<Long, ServerGroupEntity> get() = tree.groups
-    val main: ServerEntity? = servers.firstOrNull { it.selected }
+    val main: ServerEntity? get() = tree.selected
     val vpnEnabled: Boolean = servers.isNotEmpty()
     val canChoose: Boolean = servers.size > 1
 
@@ -102,7 +94,7 @@ class ServerChoices(
 
     fun resultOf(id: Long): ProbeResult? = results[id]
 
-    fun linksOnly(): ServerChoices = ServerChoices(ServerTree(servers.filter { it.isLink }, groups), unreachable, results)
+    fun linksOnly(): ServerChoices = ServerChoices(tree.only { it.isLink }, unreachable, results)
 
     private fun labelOf(server: ServerEntity): ServerLabel = when (val kind = server.kind) {
         is ServerKind.Link -> ServerLabel(server.name, isChain = false)
@@ -198,7 +190,7 @@ fun serverPickerPage(
     }
     val leading = when (lead) {
         PickerLead.MAIN_SERVER -> choices.main?.let { main ->
-            val whole = choices.tree.wholeGroupOf(main)
+            val whole = choices.tree.wholeGroup
             ServerPickerRow.Main(whole?.displayName ?: main.name, checked = current == CurrentServer.Main, wholeGroup = whole != null)
         }
         PickerLead.BYEDPI -> ServerPickerRow.ByeDpi(checked = current == CurrentServer.ByeDpi)

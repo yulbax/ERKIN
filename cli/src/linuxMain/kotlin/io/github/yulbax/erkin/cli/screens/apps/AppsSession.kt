@@ -19,6 +19,7 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.AppFilter
 import io.github.yulbax.erkin.ui.viewmodel.AppInfo
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
+import io.github.yulbax.erkin.ui.viewmodel.ChannelsBefore
 import io.github.yulbax.erkin.ui.viewmodel.boundServers
 
 internal sealed interface ServerTarget {
@@ -142,9 +143,10 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
     private fun canPickServer(app: AppInfo): Boolean =
         choices.canChoose && (marked.isNotEmpty() || app.connectionType == ConnectionType.VPN)
 
-    private fun offerUndo(type: ConnectionType, snapshot: List<AppInfo>) {
-        val message = Tr.plural(Plural.set_apps_snackbar, snapshot.size, snapshot.size, Tr(type.label))
-        navigator.show(Snackbar(message, SnackAction(UNDO_KEY, Tr(Text.undo)) { viewModel.restoreConnectionTypes(snapshot) }))
+    private fun offerUndo(type: ConnectionType, before: ChannelsBefore?) {
+        if (before == null) return
+        val message = Tr.plural(Plural.set_apps_snackbar, before.size, before.size, Tr(type.label))
+        navigator.show(Snackbar(message, SnackAction(UNDO_KEY, Tr(Text.undo)) { viewModel.restoreConnectionTypes(before) }))
     }
 
     private companion object {

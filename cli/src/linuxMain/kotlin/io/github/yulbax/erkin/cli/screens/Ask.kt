@@ -32,6 +32,7 @@ sealed interface Ask {
         val label: String,
         initial: String = "",
         val masked: Boolean = false,
+        val maxLength: Int = Int.MAX_VALUE,
         val onCancel: () -> Unit = {},
         val onSubmit: (String) -> Unit
     ) : Ask {
@@ -59,7 +60,7 @@ internal fun TuiFrame.askOverlay(ask: Ask, close: () -> Unit) {
         }) {
             bottomLine {
                 text(" ${ask.label} › ", Look.Foreground(theme.primary), Look.Bold)
-                inputLine(INPUT_KEY, ask.value, { ask.value = it }, ask.masked) {
+                inputLine(INPUT_KEY, ask.value, { ask.value = it.take(ask.maxLength) }, ask.masked) {
                     close()
                     ask.onSubmit(ask.value)
                 }

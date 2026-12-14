@@ -13,6 +13,7 @@ import io.github.yulbax.erkin.vpn.VpnStateRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerOperationResult
 import io.github.yulbax.erkin.data.server.ServerRepository
@@ -72,7 +73,6 @@ sealed interface ServerError {
 data class ServersUiState(
     val loaded: Boolean = false,
     val tree: ServerTree = ServerTree(),
-    val selected: ServerEntity? = null,
     val results: Map<Long, ProbeResult> = emptyMap(),
     val fastest: Long? = null,
     val test: TestProgress = TestProgress(),
@@ -83,6 +83,7 @@ data class ServersUiState(
 ) {
     val servers: List<ServerEntity> get() = tree.servers
     val groups: Map<Long, ServerGroupEntity> get() = tree.groups
+    val selected: ServerEntity? get() = tree.selected
     val testingIds: Set<Long> get() = test.remaining
     val testing: Boolean get() = test.running
     val noServers: Boolean get() = loaded && servers.isEmpty()
@@ -99,12 +100,13 @@ fun interface DefaultGroupName {
 
 class ServersViewModel(
     private val serverRepository: ServerRepository,
+    private val profiles: ProfileRepository,
     private val settingsRepository: SettingsRepository,
     private val serverTests: ServerChecks,
     private val probeResults: ProbeResults,
     private val log: AppLog,
     private val states: VpnStateRepository,
-    stored: StoredDataCache,
+    private val stored: StoredDataCache,
     ruleListDatabase: RuleListDatabase,
     private val defaultGroupName: DefaultGroupName
 ) : ViewModel() {
@@ -129,16 +131,14 @@ class ServersViewModel(
     )
 
     val uiState: StateFlow<ServersUiState> = combine(
-        stored.servers,
-        stored.selected,
-        stored.groups,
+        stored.tree,
         stored.settings,
         activity,
         ::serversUiState
     ).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000.milliseconds),
-        stored.current.value?.let { serversUiState(it.servers, it.selected, it.groups, it.settings, currentActivity()) } ?: ServersUiState()
+        stored.current.value?.let { serversUiState(it.tree, it.settings, currentActivity()) } ?: ServersUiState()
     )
 
     private fun currentActivity() = ServerActivity(
@@ -150,15 +150,12 @@ class ServersViewModel(
     )
 
     private fun serversUiState(
-        servers: List<ServerEntity>,
-        selected: ServerEntity?,
-        groups: List<ServerGroupEntity>,
+        tree: ServerTree,
         settings: SettingsEntity,
         activity: ServerActivity
     ) = ServersUiState(
         loaded = true,
-        tree = ServerTree(servers, groups.associateBy { it.id }),
-        selected = selected,
+        tree = tree,
         results = activity.results,
         fastest = ProbeResults.fastest(activity.results, activity.compared),
         test = activity.testing,
@@ -203,7 +200,7 @@ class ServersViewModel(
     init {
         viewModelScope.launch {
             states.state.filter { it == VpnState.Error(VpnFailure.LoginRejected) }
-                .collect { serverRepository.selected.first()?.let { askLogin(it.id) } }
+                .collect { stored.tree.first().selected?.let { askLogin(it.id) } }
         }
     }
 
@@ -355,15 +352,15 @@ class ServersViewModel(
     }
 
     fun select(server: ServerEntity) {
-        viewModelScope.launch(Dispatchers.IO) { serverRepository.select(server) }
+        viewModelScope.launch(Dispatchers.IO) { serverRepository.select(profiles.active().id, server) }
     }
 
     fun selectGroup(groupId: Long) {
-        viewModelScope.launch(Dispatchers.IO) { serverRepository.selectGroup(groupId) }
+        viewModelScope.launch(Dispatchers.IO) { serverRepository.selectGroup(profiles.active().id, groupId) }
     }
 
     fun selectWholeGroup(groupId: Long) {
-        viewModelScope.launch(Dispatchers.IO) { serverRepository.selectWholeGroup(groupId) }
+        viewModelScope.launch(Dispatchers.IO) { serverRepository.selectWholeGroup(profiles.active().id, groupId) }
     }
 
     fun setHidden(ids: Collection<Long>, hidden: Boolean) {

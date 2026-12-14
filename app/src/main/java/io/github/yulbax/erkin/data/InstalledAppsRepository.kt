@@ -1,6 +1,5 @@
 package io.github.yulbax.erkin.data
 
-import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import io.github.yulbax.erkin.util.AppLog
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.vpn.VpnCommandBus
 import org.koin.core.annotation.Single
 
@@ -24,7 +24,7 @@ import org.koin.core.annotation.Single
 class InstalledAppsRepository(
     context: Context,
     private val appDao: AppDao,
-    private val settingsDao: SettingsDao,
+    private val profiles: ProfileRepository,
     private val log: AppLog,
     private val commandBus: VpnCommandBus
 ) : InstalledAppsSource {
@@ -126,7 +126,7 @@ class InstalledAppsRepository(
             .toList()
         log.i(TAG, "listed ${installed.size} apps: ${installed.count { !it.isSystemApp }} user, ${installed.count { it.isLaunchable }} launchable")
 
-        reconcile(installed)
+        record(installed)
         _installedApps.value = installed
         return true
     }
@@ -144,13 +144,9 @@ class InstalledAppsRepository(
             info.toInstalledApp(packageManager, isLaunchable)
         }.getOrNull() ?: return
 
-        val existing = appDao.getApp(packageName)
-        if (existing != null) {
-            appDao.upsertApp(existing.copy(name = installed.name, isSystemApp = installed.isSystemApp))
-            if (!replacing && RoutedApps.from(listOf(existing)).tunneledPackages.isNotEmpty()) commandBus.reapplyApps()
-        } else {
-            appDao.addApps(listOf(installed.toStoredApp(newAppsType())))
-        }
+        val channel = profiles.active().channels[packageName]
+        record(listOf(installed))
+        if (channel != null && !replacing && RoutedApps.from(mapOf(packageName to channel)).tunneledPackages.isNotEmpty()) commandBus.reapplyApps()
         _installedApps.value = (_installedApps.value.filterNot { it.packageName == packageName } + installed)
             .sortedBy { it.name.lowercase() }
     }
@@ -159,18 +155,11 @@ class InstalledAppsRepository(
         _installedApps.value = _installedApps.value.filterNot { it.packageName == packageName }
     }
 
-    private suspend fun reconcile(installed: List<InstalledApp>) {
-        val existing = appDao.getAllAppsSnapshot().associateBy { it.packageName }
-
-        val newAppsType = newAppsType()
-        val added = installed.filter { it.packageName !in existing }.map { it.toStoredApp(newAppsType) }
-        val changed = installed.mapNotNull { app ->
-            val saved = existing[app.packageName] ?: return@mapNotNull null
-            saved.takeIf { it.name != app.name || it.isSystemApp != app.isSystemApp }
-                ?.copy(name = app.name, isSystemApp = app.isSystemApp)
-        }
-        appDao.addApps(added)
-        if (changed.isNotEmpty()) appDao.upsertApps(changed)
+    private suspend fun record(installed: List<InstalledApp>) {
+        val known = appDao.getAll().associateBy { it.packageName }
+        val renamed = installed.map { it.entry() }.filter { entry -> known[entry.packageName]?.let { it != entry } == true }
+        if (renamed.isNotEmpty()) appDao.upsert(renamed)
+        profiles.learn(installed)
     }
 
     private fun ApplicationInfo.toInstalledApp(
@@ -184,26 +173,7 @@ class InstalledAppsRepository(
         isLaunchable = isLaunchable
     )
 
-    private suspend fun newAppsType(): ConnectionType =
-        (settingsDao.getSettings() ?: SettingsEntity()).newAppsConnectionType(platformNewAppsConnectionType)
-
-    private fun InstalledApp.toStoredApp(newAppsType: ConnectionType) = App(
-        packageName = packageName,
-        name = name,
-        isSystemApp = isSystemApp,
-        connectionType = if (newAppsType == ConnectionType.VPN && usesDirectRouting(packageName)) {
-            ConnectionType.BYPASS
-        } else {
-            newAppsType
-        }
-    )
-
-    companion object {
-        private const val TAG = "Apps"
-        private val DIRECT_PACKAGE_SEGMENTS = setOf("ru", "yandex", "vkontakte", "vk")
-
-        fun usesDirectRouting(packageName: String): Boolean = packageName.split('.').any { segment ->
-            segment.lowercase() in DIRECT_PACKAGE_SEGMENTS
-        }
+    private companion object {
+        const val TAG = "Apps"
     }
 }

@@ -1,16 +1,20 @@
 package io.github.yulbax.erkin.data.server
 
-import androidx.room.Room
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.App
-import io.github.yulbax.erkin.data.RoomVpnSessionStore
+import io.github.yulbax.erkin.data.activeProfile
+import io.github.yulbax.erkin.data.assign
+import io.github.yulbax.erkin.data.channelOf
+import io.github.yulbax.erkin.data.profile.ProfileId
+import io.github.yulbax.erkin.data.running
+import io.github.yulbax.erkin.data.testDatabase
+import io.github.yulbax.erkin.data.testStore
 import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.proxy.ClashRulesReader
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.util.AppLog
-import io.github.yulbax.erkin.vpn.WholeGroup
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import java.util.Base64
@@ -41,7 +45,7 @@ class ServerRefreshTest {
 
     @Before
     fun setUp() {
-        database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
+        database = testDatabase()
         repository = ServerRepository(database, database.serverDao(), subscription, log)
     }
 
@@ -182,24 +186,24 @@ class ServerRefreshTest {
         repository.add(GROUP_LINKS, null, AddTarget.Main("Group"))
         repository.add("vless://id@solo.example:443?security=tls#Solo")
         val servers = database.serverDao().getAll().associateBy { it.name }
-        repository.select(servers.getValue("Oslo"))
-        repository.select(servers.getValue("Solo"))
+        repository.select(active(), servers.getValue("Oslo"))
+        repository.select(active(), servers.getValue("Solo"))
 
         repository.delete(listOf(servers.getValue("Solo")))
 
-        assertEquals("Oslo", database.serverDao().getSelected()?.name)
+        assertEquals("Oslo", selected()?.name)
     }
 
     @Test
-    fun deletingTheSelectedServerSelectsALoneServerThatStandsFirst() = runBlocking {
+    fun deletingTheSelectedServerSelectsAnotherOneOfItsGroup() = runBlocking {
         repository.add("vless://id@first.example:443?security=tls#First")
         repository.add(GROUP_LINKS, null, AddTarget.Main("Group"))
         val servers = database.serverDao().getAll().associateBy { it.name }
-        repository.select(servers.getValue("Oslo"))
+        repository.select(active(), servers.getValue("Oslo"))
 
         repository.delete(listOf(servers.getValue("Oslo")))
 
-        assertEquals("First", database.serverDao().getSelected()?.name)
+        assertEquals("Riga", selected()?.name)
     }
 
     @Test
@@ -210,8 +214,8 @@ class ServerRefreshTest {
         repository.add("vless://id@spare.example:443?security=tls#Spare")
         val servers = database.serverDao().getAll().associateBy { it.name }
         val group = database.serverGroupDao().getAll().single()
-        repository.select(servers.getValue("Oslo"))
-        repository.select(servers.getValue("Solo"))
+        repository.select(active(), servers.getValue("Oslo"))
+        repository.select(active(), servers.getValue("Solo"))
 
         repository.moveToGroup(listOf(servers.getValue("Spare").id), GroupTarget.Existing(group.id))
         assertEquals(servers.getValue("Oslo").id, database.serverGroupDao().get(group.id)?.currentId)
@@ -229,8 +233,8 @@ class ServerRefreshTest {
         val remembered: suspend () -> Long? = { database.serverGroupDao().getAll().single().currentId }
         assertEquals(servers.getValue("Riga").id, remembered())
 
-        repository.select(servers.getValue("Oslo"))
-        repository.select(servers.getValue("Solo"))
+        repository.select(active(), servers.getValue("Oslo"))
+        repository.select(active(), servers.getValue("Solo"))
         assertEquals(servers.getValue("Oslo").id, remembered())
 
         repository.delete(listOf(servers.getValue("Oslo")))
@@ -294,7 +298,7 @@ class ServerRefreshTest {
         assertEquals(listOf("Riga"), before.filter { it.groupId == copy.id && !it.hidden }.map { it.name })
         assertEquals(setOf("Oslo", "Tallinn"), before.filter { it.groupId == copy.id && it.hidden }.map { it.name }.toSet())
         assertEquals(emptyList<ServerEntity>(), before.filter { it.groupId == original.id && it.hidden })
-        assertEquals(1, before.count { it.selected })
+        assertEquals(original.id, selected()?.groupId)
 
         subscription.links = GROUP_LINKS.lines() + "vless://id@vilnius.example:443?security=tls#Vilnius"
         repository.refreshSubscription(original.id)
@@ -330,12 +334,17 @@ class ServerRefreshTest {
                 type = parsed.protocol.wire,
                 link = parsed.link,
                 outboundJson = parsed.proxyJson(),
-                selected = selected,
                 groupId = groupId
             )
         )
-        return database.serverDao().getAll().single { it.id == id }
+        return database.serverDao().getAll().single { it.id == id }.also { if (selected) repository.select(active(), it) }
     }
+
+    private suspend fun active(): ProfileId = database.activeProfile().id
+
+    private suspend fun selected(): ServerEntity? = database.running().server
+
+    private suspend fun wholeGroup(): Long? = (database.running() as? MainServer.Whole)?.group?.id
 
     private suspend fun names(): List<String> = database.serverDao().getAll().map { it.name }
 
@@ -424,12 +433,10 @@ class ServerRefreshTest {
         repository.add("vless://id@own.example:443?security=tls#Own")
         val first = storedSubscriptionServer(link("b", "Germany"), selected = true)
         val second = storedSubscriptionServer(link("c", "France"))
-        database.serverDao().clearSelection()
-        database.serverDao().markSelected(first.id)
 
         repository.setHidden(listOf(first.id), hidden = true)
 
-        assertEquals(second.id, database.serverDao().getSelected()?.id)
+        assertEquals(second.id, selected()?.id)
     }
 
     @Test
@@ -568,7 +575,7 @@ class ServerRefreshTest {
 
     @Test
     fun theSessionTakesSubscriptionRulesOnlyWhenEnabledAndTheSelectedServerBelongsToThem() = runBlocking {
-        val store = RoomVpnSessionStore(database, repository, DueSubscriptionRefresher(repository, log), ConnectionType.BYPASS)
+        val store = testStore(database, repository)
         subscription.links = listOf("vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands")
         subscription.rules = rulesOf("DOMAIN,a.example")
         repository.add(SUBSCRIPTION_URL)
@@ -580,27 +587,26 @@ class ServerRefreshTest {
         assertEquals(AppliedSubscriptionRules(id, requireNotNull(subscription.rules)), store.load().subscriptionRules)
 
         repository.add("vless://id@other.example:443?security=tls#Other")
-        repository.select(database.serverDao().getAll().first { it.name == "Other" })
+        repository.select(active(), database.serverDao().getAll().first { it.name == "Other" })
         assertNull(store.load().subscriptionRules)
     }
 
     @Test
     fun changingTheWholeGroupModeAsksTheSessionToRebuild() = runBlocking {
-        val store = RoomVpnSessionStore(database, repository, DueSubscriptionRefresher(repository, log), ConnectionType.BYPASS)
+        val store = testStore(database, repository)
         database.settingsDao().upsertSettings(SettingsEntity())
-        val changes = Channel<Unit>(Channel.UNLIMITED)
-        val watching = launch(Dispatchers.IO) { store.routingChanges().collect { changes.send(it) } }
+        val changes = Channel<BalancerMode>(Channel.UNLIMITED)
+        val watching = launch(Dispatchers.IO) { store.inputs().collect { changes.send(it.balancerMode) } }
         withTimeout(5.seconds) { changes.receive() }
 
         database.settingsDao().upsertSettings(SettingsEntity(balancerMode = BalancerMode.FASTEST.wire))
 
-        withTimeout(5.seconds) { changes.receive() }
+        assertEquals(BalancerMode.FASTEST, withTimeout(5.seconds) { changes.receive() })
         watching.cancel()
     }
 
     @Test
     fun aWholeGroupStaysPickedUntilOneOfItsServersIsPicked() = runBlocking {
-        val store = RoomVpnSessionStore(database, repository, DueSubscriptionRefresher(repository, log), ConnectionType.BYPASS)
         subscription.links = listOf(
             "vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands",
             "vless://$UUID@b.example:443?security=tls&sni=b.example#Germany"
@@ -610,24 +616,23 @@ class ServerRefreshTest {
         val group = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
         val (_, germany, other) = database.serverDao().getAll()
 
-        repository.select(other)
-        repository.selectWholeGroup(group.id)
-        assertEquals(WholeGroup(group.id, group.displayName), store.load().wholeGroup)
-        assertEquals(group.id, store.load().selected?.groupId)
+        repository.select(active(), other)
+        repository.selectWholeGroup(active(), group.id)
+        assertEquals(group.id, wholeGroup())
+        assertEquals(group.id, selected()?.groupId)
 
-        repository.select(other)
-        assertNull(store.load().wholeGroup)
-        repository.selectGroup(group.id)
-        assertEquals(WholeGroup(group.id, group.displayName), store.load().wholeGroup)
+        repository.select(active(), other)
+        assertNull(wholeGroup())
+        repository.selectGroup(active(), group.id)
+        assertEquals(group.id, wholeGroup())
 
-        repository.select(germany)
-        assertNull(store.load().wholeGroup)
-        assertEquals(germany.id, store.load().selected?.id)
+        repository.select(active(), germany)
+        assertNull(wholeGroup())
+        assertEquals(germany.id, selected()?.id)
     }
 
     @Test
     fun aWholeGroupWithOneVisibleServerRunsThatServer() = runBlocking {
-        val store = RoomVpnSessionStore(database, repository, DueSubscriptionRefresher(repository, log), ConnectionType.BYPASS)
         subscription.links = listOf(
             "vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands",
             "vless://$UUID@b.example:443?security=tls&sni=b.example#Germany"
@@ -635,16 +640,14 @@ class ServerRefreshTest {
         repository.add(SUBSCRIPTION_URL)
         val group = database.serverGroupDao().findAll(SUBSCRIPTION_URL).single()
         val (netherlands, germany) = database.serverDao().getAll()
-        repository.select(netherlands)
-        repository.selectWholeGroup(group.id)
+        repository.select(active(), netherlands)
+        repository.selectWholeGroup(active(), group.id)
 
         repository.setHidden(listOf(germany.id), true)
-        val tree = ServerTree(database.serverDao().getAll(), database.serverGroupDao().getAll().associateBy { it.id })
-
-        assertNull(store.load().wholeGroup)
-        assertNull(tree.wholeGroupOf(store.load().selected))
+        assertNull(wholeGroup())
+        assertEquals(netherlands.id, selected()?.id)
         repository.setHidden(listOf(germany.id), false)
-        assertEquals(WholeGroup(group.id, group.displayName), store.load().wholeGroup)
+        assertEquals(group.id, wholeGroup())
     }
 
     @Test
@@ -657,11 +660,11 @@ class ServerRefreshTest {
         repository.add("vless://id@other.example:443?security=tls#Other")
         val (_, germany, other) = database.serverDao().getAll()
 
-        repository.select(germany)
-        repository.select(other)
+        repository.select(active(), germany)
+        repository.select(active(), other)
 
         assertEquals(germany.id, database.serverGroupDao().findAll(SUBSCRIPTION_URL).single().currentId)
-        assertEquals(other.id, database.serverDao().getSelected()?.id)
+        assertEquals(other.id, selected()?.id)
     }
 
     @Test
@@ -682,7 +685,7 @@ class ServerRefreshTest {
         assertEquals(NEW_SUBSCRIPTION_URL, stored.url)
         assertEquals("Mine", stored.name)
         assertEquals("Provider", stored.title)
-        assertTrue(refreshed(germany).selected)
+        assertEquals(germany.id, selected()?.id)
         assertEquals(listOf("Germany", "Netherlands"), names())
     }
 
@@ -939,17 +942,16 @@ class ServerRefreshTest {
         val id = database.serverDao().insert(
             ServerEntity(name = "Only", type = ProxyProtocol.VLESS.wire, link = "vless://id@example.com:443", outboundJson = "{}")
         )
-        database.appDao().upsertApps(
-            listOf(
-                App("org.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN),
-                App("org.dpi", "Dpi", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
-            )
+        repository.settle()
+        database.assign(
+            App("org.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN),
+            App("org.dpi", "Dpi", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
         )
 
         repository.delete(listOf(database.serverDao().getAll().single { it.id == id }))
 
-        assertEquals(ConnectionType.DIRECT, database.appDao().getApp("org.vpn")?.connectionType)
-        assertEquals(ConnectionType.BYEDPI, database.appDao().getApp("org.dpi")?.connectionType)
+        assertEquals(ConnectionType.DIRECT, database.channelOf("org.vpn")?.type)
+        assertEquals(ConnectionType.BYEDPI, database.channelOf("org.dpi")?.type)
     }
 
     private companion object {

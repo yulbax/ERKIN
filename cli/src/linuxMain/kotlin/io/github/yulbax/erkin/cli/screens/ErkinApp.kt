@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.yulbax.erkin.cli.screens.apps.AppsPage
 import io.github.yulbax.erkin.cli.screens.byedpi.ByeDpiPage
+import io.github.yulbax.erkin.cli.screens.profiles.ProfilesPage
 import io.github.yulbax.erkin.cli.screens.connections.ConnectionsPage
 import io.github.yulbax.erkin.cli.screens.home.HomePage
 import io.github.yulbax.erkin.cli.screens.logs.LogsPage
@@ -24,6 +25,7 @@ import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.sectionPage
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ByeDpiViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ProfilesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionsViewModel
@@ -49,6 +51,7 @@ class TuiModels(
     val ruleSets: RuleSetsViewModel,
     val chains: ChainsViewModel,
     val byeDpi: ByeDpiViewModel,
+    val profiles: ProfilesViewModel,
     val siteLists: SiteListsViewModel,
     val settings: SettingsViewModel,
     val diagnostics: DiagnosticsSource
@@ -62,6 +65,7 @@ enum class Tab(val title: Text) {
     CONNECTIONS(Text.connections_title),
     RULES(Text.rules_title),
     BYEDPI(Text.byedpi_title),
+    PROFILES(Text.profiles_title),
     LOGS(Text.logs_title),
     SETTINGS(Text.settings);
 
@@ -148,6 +152,7 @@ class ErkinApp(private val models: TuiModels, private val onQuit: () -> Unit) : 
             Tab.CONNECTIONS -> ConnectionsPage(models, navigator)
             Tab.RULES -> RulesPage(models, navigator)
             Tab.BYEDPI -> ByeDpiPage(models, navigator)
+            Tab.PROFILES -> ProfilesPage(models, navigator)
             Tab.LOGS -> LogsPage(models, navigator)
             Tab.SETTINGS -> SettingsPage(models, navigator)
         }

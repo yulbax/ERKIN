@@ -1,6 +1,5 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.data.ConnectionType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +10,8 @@ import io.github.yulbax.erkin.data.ImportResult
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.DnsList
 import io.github.yulbax.erkin.vpn.core.DnsTransport
@@ -24,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
@@ -41,6 +42,7 @@ import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
+    private val profiles: ProfileRepository,
     private val backupRepository: ConfigBackupRepository,
     private val serverRepository: ServerRepository,
     private val installedApps: InstalledAppsSource,
@@ -48,9 +50,12 @@ class SettingsViewModel(
     stored: StoredDataCache
 ) : ViewModel() {
 
-    val uiState: StateFlow<SettingsUiState> = stored.settings
-        .map { it.toUiState() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), (stored.current.value?.settings ?: SettingsEntity()).toUiState())
+    val uiState: StateFlow<SettingsUiState> = combine(stored.settings, stored.profile, ::uiStateOf)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000.milliseconds),
+            stored.current.value?.let { uiStateOf(it.settings, it.profile) } ?: SettingsUiState()
+        )
 
     val hwid: StateFlow<Hwid> = deviceIdentity.hwid
     val systemHwid: String = deviceIdentity.systemHwid
@@ -72,7 +77,7 @@ class SettingsViewModel(
     fun setPalette(value: Palette) = update { it.copy(palette = value.wire) }
     fun setNewAppsConnectionType(value: ConnectionType) {
         viewModelScope.launch {
-            settingsRepository.changeNewAppsChannel(value, installedApps.installedApps.value, platformNewAppsConnectionType)
+            profiles.setNewApps(profiles.active().id, value, installedApps.installedApps.value)
         }
     }
 
@@ -124,11 +129,14 @@ class SettingsViewModel(
     ) {
         viewModelScope.launch {
             onResult(backupRepository.apply(backup, selection))
+            installedApps.refresh()
         }
     }
 
-    private fun updateNetwork(transform: (NetworkOptions) -> NetworkOptions) = update {
-        it.withNetworkOptions(transform(it.networkOptions()))
+    private fun updateNetwork(transform: (NetworkOptions) -> NetworkOptions) {
+        viewModelScope.launch {
+            profiles.updateNetwork(profiles.active().id, transform)
+        }
     }
 
     private fun update(transform: (SettingsEntity) -> SettingsEntity) {
@@ -150,14 +158,14 @@ data class SettingsUiState(
     val network: NetworkOptions = NetworkOptions.DEFAULT
 )
 
-private fun SettingsEntity.toUiState() = SettingsUiState(
-    autoConnect = autoConnect,
-    missesToSwitch = missesBeforeSwitch(),
-    balancerMode = balancerMode(),
-    serverSort = serverSort(),
-    homeCardPosition = homeCardPosition(),
-    themeMode = themeMode(),
-    palette = palette(),
-    newAppsConnectionType = newAppsConnectionType(platformNewAppsConnectionType),
-    network = networkOptions()
+private fun uiStateOf(settings: SettingsEntity, profile: Profile) = SettingsUiState(
+    autoConnect = settings.autoConnect,
+    missesToSwitch = settings.missesBeforeSwitch(),
+    balancerMode = settings.balancerMode(),
+    serverSort = settings.serverSort(),
+    homeCardPosition = settings.homeCardPosition(),
+    themeMode = settings.themeMode(),
+    palette = settings.palette(),
+    newAppsConnectionType = profile.newApps,
+    network = profile.network
 )

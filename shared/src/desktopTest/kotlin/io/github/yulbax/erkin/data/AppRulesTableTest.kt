@@ -1,20 +1,15 @@
 package io.github.yulbax.erkin.data
 
-import io.github.yulbax.erkin.data.server.testDeviceIdentity
-import androidx.room.Room
-import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
-import io.github.yulbax.erkin.data.server.FetchedSubscription
-import io.github.yulbax.erkin.data.server.ServerRepository
-import io.github.yulbax.erkin.data.server.SubscriptionServerSource
-import io.github.yulbax.erkin.util.AppLog
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.server.ServerEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppRulesTableTest {
-    private val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-    private val dao = database.appDao()
+    private val database = testDatabase()
+    private val profiles = testProfiles(database)
 
     @After
     fun tearDown() {
@@ -22,42 +17,29 @@ class AppRulesTableTest {
     }
 
     @Test
-    fun addingAnAppThatAlreadyHasARowKeepsItsSettings() = runBlocking {
-        dao.addApps(listOf(App("a.b", "A", isSystemApp = false, connectionType = ConnectionType.BYEDPI, serverId = 7)))
+    fun learningAnAppThatAlreadyHasAChannelKeepsIt() = runBlocking {
+        val server = database.serverDao().insert(ServerEntity(name = "Own", type = "vless", link = "vless://id@own.example:443", outboundJson = "{}"))
+        database.assign(App("a.b", "A", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = server))
 
-        dao.addApps(listOf(App("a.b", "A", isSystemApp = false, connectionType = ConnectionType.VPN)))
+        profiles.learn(listOf(InstalledApp("a.b", "A", isSystemApp = false, isLaunchable = true)))
 
-        val kept = requireNotNull(dao.getApp("a.b"))
-        assertEquals(ConnectionType.BYEDPI, kept.connectionType)
-        assertEquals(7L, kept.serverId)
+        assertEquals(Channel(ConnectionType.VPN, server), database.channelOf("a.b"))
     }
 
     @Test
-    fun aBackupAppWithoutARowGetsOneWithTheBackupsSettings() = runBlocking {
-        val repository = ConfigBackupRepository(
-            database,
-            ServerRepository(database, database.serverDao(), NoSubscriptions, SilentLog),
-            ByeDpiSiteLists(database) { "en" },
-            testDeviceIdentity(),
-            appsCanBypass = true
-        )
-        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, apps = mapOf("org.later" to ConnectionType.BYEDPI.wire))
+    fun aServerThatIsGoneIsNotBound() = runBlocking {
+        database.assign(App("a.b", "A", isSystemApp = false, connectionType = ConnectionType.VPN, serverId = 7))
 
-        val result = repository.apply(backup, BackupSelection(settings = false, apps = true, servers = false, rules = false))
-
-        assertEquals(1, result.deferred)
-        val created = requireNotNull(dao.getApp("org.later"))
-        assertEquals("org.later", created.name)
-        assertEquals(ConnectionType.BYEDPI, created.connectionType)
+        assertEquals(Channel(ConnectionType.VPN), database.channelOf("a.b"))
     }
 
-    private object NoSubscriptions : SubscriptionServerSource {
-        override suspend fun fetch(url: String): FetchedSubscription = FetchedSubscription(emptyList())
-    }
+    @Test
+    fun changingAChannelLeavesTheKnownNameAndPathAlone() = runBlocking {
+        profiles.learn(listOf(InstalledApp("/opt/app/run", "Run", isSystemApp = false, isLaunchable = true, path = "/opt/app/1.2/run")))
+        profiles.create(profiles.active().id, "Work")
 
-    private object SilentLog : AppLog {
-        override fun i(tag: String, message: String) = Unit
-        override fun w(tag: String, message: String, t: Throwable?) = Unit
-        override fun e(tag: String, message: String, t: Throwable?) = Unit
+        database.assign(App("/opt/app/run", "run", isSystemApp = false, connectionType = ConnectionType.DIRECT))
+
+        assertEquals(listOf(AppEntity("/opt/app/run", "Run", isSystemApp = false, path = "/opt/app/1.2/run")), database.appDao().getAll())
     }
 }

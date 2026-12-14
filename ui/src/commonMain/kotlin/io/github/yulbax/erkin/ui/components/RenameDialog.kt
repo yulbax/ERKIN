@@ -14,17 +14,24 @@ import io.github.yulbax.erkin.ui.res.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun RenameDialog(current: String, placeholder: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun RenameDialog(
+    current: String,
+    placeholder: String,
+    onDismiss: () -> Unit,
+    maxLength: Int = Int.MAX_VALUE,
+    mayBeBlank: Boolean = true,
+    onSave: (String) -> Unit
+) {
     var name by remember { mutableStateOf(current) }
     EditorDialog(
         title = stringResource(Res.string.rename),
         onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.save)) { onSave(name) }
+        confirm = DialogAction(stringResource(Res.string.save), enabled = mayBeBlank || name.isNotBlank()) { onSave(name) }
     ) {
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             items = listOf {
-                NameField(name, { name = it }, placeholder)
+                NameField(name, { name = it.take(maxLength) }, placeholder)
             }
         )
     }

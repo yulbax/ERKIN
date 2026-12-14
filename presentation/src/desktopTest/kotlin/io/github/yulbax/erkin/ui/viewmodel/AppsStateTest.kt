@@ -4,6 +4,7 @@ import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.data.server.ServerTree
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.profile.MainRoute
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.data.server.ServerEntity
@@ -19,7 +20,7 @@ import org.junit.Test
 class AppsStateTest {
     private val telegram = AppInfo("org.telegram", "Telegram", isSystemApp = false, connectionType = ConnectionType.VPN)
     private val discord = AppInfo("com.discord", "Discord", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
-    private val main = ServerEntity(id = 1, name = "Main", selected = true)
+    private val main = ServerEntity(id = 1, name = "Main")
     private val helsinki = ServerEntity(id = 2, name = "Helsinki")
     private val riga = ServerEntity(id = 3, name = "Riga", groupId = SUBSCRIPTION)
     private val oslo = ServerEntity(id = 4, name = "Oslo", groupId = SUBSCRIPTION)
@@ -32,7 +33,8 @@ class AppsStateTest {
     private val choices = ServerChoices(
         ServerTree(
             listOf(main, helsinki, riga, oslo, chain),
-            mapOf(SUBSCRIPTION to ServerGroupEntity(id = SUBSCRIPTION, url = "https://sub.example/list"))
+            mapOf(SUBSCRIPTION to ServerGroupEntity(id = SUBSCRIPTION, url = "https://sub.example/list")),
+            MainRoute.Server(main.id)
         )
     )
 

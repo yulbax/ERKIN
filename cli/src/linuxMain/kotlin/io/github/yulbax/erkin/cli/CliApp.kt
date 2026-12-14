@@ -11,6 +11,8 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.ProcessInstalledApps
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
@@ -25,7 +27,6 @@ import io.github.yulbax.erkin.service.ServiceEngine
 import io.github.yulbax.erkin.service.ServiceLatencyTester
 import io.github.yulbax.erkin.service.ServiceRuleListStore
 import io.github.yulbax.erkin.service.ServiceSiteTester
-import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.BuiltInStrategies
 import io.github.yulbax.erkin.ui.viewmodel.ByeDpiViewModel
@@ -36,6 +37,7 @@ import io.github.yulbax.erkin.ui.viewmodel.ServersViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ProfilesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SiteListsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.util.CrashLog
@@ -96,10 +98,11 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         HttpSubscriptionServerSource(downloadRoute) { identity.current },
         log
     )
-    private val backups = ConfigBackupRepository(database, servers, siteLists, identity, APPS_CAN_BYPASS)
+    private val profiles = ProfileRepository(database, PlatformChannels(NEW_APPS_CHANNEL))
+    private val backups = ConfigBackupRepository(database, profiles, servers, siteLists, identity, APPS_CAN_BYPASS)
     private val core = CoreService(workDir, log)
     private val siteCheck = ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active)
-    private val store = RoomVpnSessionStore(database, servers, DueSubscriptionRefresher(servers, log), NEW_APPS_CHANNEL)
+    private val store = RoomVpnSessionStore(database, settings, profiles, servers, DueSubscriptionRefresher(servers, log))
     private val state = VpnStateRepository()
     private val host = CliHost()
     private val commands = VpnCommandBus()
@@ -139,27 +142,28 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     }
 
     val models: TuiModels by lazy {
-        val stored = StoredDataCache(settings, database.appDao(), servers, log)
+        val stored = StoredDataCache(settings, profiles, servers, log)
         val installedApps = ProcessInstalledApps(
-            database = database,
+            profiles = profiles,
             own = CliPrograms.own,
             scope = scope + Dispatchers.IO,
             hostProcesses = { ruled -> core.running()?.processes(ruled).orEmpty() },
             programs = CliPrograms { Tr.language }
-        ) { settings.settings.first().newAppsConnectionType(platformNewAppsConnectionType) }
+        )
         val routingRules = RoutingRuleRepository(database)
         val monitor = ConnectionMonitor(ServiceConnectionTable(core), state, log, scope)
         TuiModels(
             connection = ConnectionViewModel(VpnLauncher(::connect), state, stored, settings, commands),
-            servers = ServersViewModel(servers, settings, checks, probeResults, log, state, stored, ruleLists) { "Group $it" },
-            apps = AppsViewModel(database.appDao(), installedApps, settings, state, probeResults, stored),
-            connections = ConnectionsViewModel(monitor, database.appDao(), installedApps, settings, servers, state, routingRules, probeResults, stored),
-            rules = RulesViewModel(routingRules, settings, ruleLists, state, database.appDao(), installedApps, probeResults, stored),
-            ruleSets = RuleSetsViewModel(ruleLists, routingRules, commands, state, database.appDao(), installedApps, probeResults, stored),
+            servers = ServersViewModel(servers, profiles, settings, checks, probeResults, log, state, stored, ruleLists) { "Group $it" },
+            apps = AppsViewModel(installedApps, settings, profiles, state, probeResults, stored),
+            connections = ConnectionsViewModel(monitor, installedApps, profiles, servers, state, routingRules, probeResults, stored),
+            rules = RulesViewModel(routingRules, profiles, settings, ruleLists, state, installedApps, probeResults, stored),
+            ruleSets = RuleSetsViewModel(ruleLists, routingRules, profiles, commands, state, installedApps, probeResults, stored),
             chains = ChainsViewModel(servers, settings, state, probeResults, stored),
             byeDpi = ByeDpiViewModel(
                 settings,
-                ByeDpiHistory(database, settings),
+                profiles,
+                ByeDpiHistory(database, profiles),
                 ByeDpiStrategyRunner(
                     newProcess = { EmbeddedCiadpi(core.protectPath, log.of(LogSource.BYEDPI)) },
                     siteCheck = siteCheck,
@@ -170,8 +174,9 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
                 siteLists,
                 BuiltInStrategies { BYEDPI_STRATEGIES }
             ),
+            profiles = ProfilesViewModel(profiles, stored),
             siteLists = SiteListsViewModel(siteLists),
-            settings = SettingsViewModel(settings, backups, servers, installedApps, identity, stored),
+            settings = SettingsViewModel(settings, profiles, backups, servers, installedApps, identity, stored),
             diagnostics = CliDiagnostics(log, core, identity, servers)
         )
     }
@@ -180,7 +185,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         val backup = backups.inspect { SystemFileSystem.source(config).buffered() }
             ?: return failure("$config is not an ERKIN config export")
         val selection = BackupSelection.defaultFor(BackupSection.offeredBy(backup))
-        backups.apply(backup, selection).error?.let { return failure("could not import $config: $it") }
+        backups.apply(backup, selection, activate = true).error?.let { return failure("could not import $config: $it") }
         log.i(TAG, "imported $config")
         return EXIT_OK
     }

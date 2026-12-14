@@ -4,12 +4,11 @@ import io.github.yulbax.erkin.data.HomeCardPosition
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ChannelUse
 import io.github.yulbax.erkin.data.RoutedApps
-import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.data.SettingsEntity
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.util.Telemetry
 import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.ConnectionStats
@@ -43,16 +42,16 @@ class ConnectionViewModel(
     private val commandBus: VpnCommandBus
 ) : ViewModel() {
 
-    val uiState: StateFlow<ErkinUiState> = combine(stored.settings, stored.apps, ::erkinUiState)
+    val uiState: StateFlow<ErkinUiState> = combine(stored.settings, stored.profile, ::erkinUiState)
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000.milliseconds),
-            stored.current.value?.let { erkinUiState(it.settings, it.apps) } ?: ErkinUiState()
+            stored.current.value?.let { erkinUiState(it.settings, it.profile) } ?: ErkinUiState()
         )
 
-    private fun erkinUiState(settings: SettingsEntity, apps: List<App>): ErkinUiState {
-        val use = ChannelUse.of(RoutedApps.from(apps), settings.newAppsConnectionType(platformNewAppsConnectionType))
-        return ErkinUiState(settings.homeHintSeen, use.any, use.vpn, use.byeDpi, settings.bypassLan, use.withoutServer, settings.homeCardPosition())
+    private fun erkinUiState(settings: SettingsEntity, profile: Profile): ErkinUiState {
+        val use = ChannelUse.of(RoutedApps.from(profile.channels), profile.newApps)
+        return ErkinUiState(settings.homeHintSeen, use.any, use.vpn, use.byeDpi, profile.network.bypassLan, use.withoutServer, settings.homeCardPosition())
     }
 
     init {

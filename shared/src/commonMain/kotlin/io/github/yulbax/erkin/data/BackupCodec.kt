@@ -13,6 +13,8 @@ import io.github.yulbax.erkin.data.server.ServerKind
 import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.data.server.isLink
 import io.github.yulbax.erkin.data.server.kind
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.util.readBounded
@@ -40,6 +42,7 @@ object BackupCodec {
     private const val MAX_DNS_LENGTH = 255
     private const val MAX_DNS_LIST_LENGTH = (MAX_DNS_LENGTH + 1) * (DnsList.MAX_SERVERS + 1)
     private const val MAX_SITE_LISTS = 200
+    private const val MAX_UID_LENGTH = 64
 
     private val json = Json {
         prettyPrint = true
@@ -49,59 +52,35 @@ object BackupCodec {
     fun encode(backup: AppConfigBackup): String =
         json.encodeToString(AppConfigBackup.serializer(), backup)
 
-    fun decode(text: String): AppConfigBackup? =
-        runCatching { json.decodeFromString(AppConfigBackup.serializer(), text) }
-            .getOrNull()
-            ?.let { backup ->
-                val legacy = legacySettings(text)
-                backup.copy(
-                    rules = backup.rules?.map(RoutingRuleEntity::upgraded),
-                    directAppsTunneled = legacy?.tunnelDirectApps == true,
-                    settings = backup.settings?.withLegacySort(legacy)
-                )
-            }
-            ?.takeIf(::isValid)
+    fun decode(text: String, appsCanBypass: Boolean): AppConfigBackup? = runCatching {
+        val version = json.decodeFromString(FormatVersion.serializer(), text).version
+        if (version in LegacyBackup.OLDEST_VERSION..LegacyBackup.LAST_VERSION) {
+            json.decodeFromString(LegacyBackup.serializer(), text).upgraded(json, appsCanBypass)
+        } else {
+            json.decodeFromString(AppConfigBackup.serializer(), text)
+        }
+    }.getOrNull()?.takeIf(::isValid)?.let { if (appsCanBypass) it else it.copy(profiles = it.profiles?.map(::withoutBypassForNewApps)) }
 
-    private fun legacySettings(text: String): LegacySettings? =
-        runCatching { json.decodeFromString(LegacyBackup.serializer(), text).settings }.getOrNull()
+    private fun withoutBypassForNewApps(profile: ProfileBackup): ProfileBackup =
+        if (profile.settings.newAppsConnectionType != ConnectionType.BYPASS.wire) profile
+        else profile.copy(settings = profile.settings.copy(newAppsConnectionType = ConnectionType.DIRECT.wire))
 
     @Serializable
-    private class LegacyBackup(val settings: LegacySettings? = null)
+    private class FormatVersion(val version: Int = LegacyBackup.OLDEST_VERSION)
 
-    private fun SettingsEntity.withLegacySort(legacy: LegacySettings?): SettingsEntity =
-        if (legacy?.serverSort == null && legacy?.sortServersByPing == false) copy(serverSort = ServerSort.MANUAL.wire) else this
-
-    @Serializable
-    private class LegacySettings(
-        val tunnelDirectApps: Boolean = false,
-        val sortServersByPing: Boolean? = null,
-        val serverSort: String? = null
-    )
-
-    fun read(input: Source): AppConfigBackup? =
+    fun read(input: Source, appsCanBypass: Boolean): AppConfigBackup? =
         runCatching { input.readBounded(AppConfigBackup.MAX_IMPORT_BYTES).decodeToString() }
             .getOrNull()
-            ?.let(::decode)
+            ?.let { decode(it, appsCanBypass) }
 
-    fun isValid(backup: AppConfigBackup): Boolean {
-        if (backup.version !in AppConfigBackup.MIN_SUPPORTED_VERSION..AppConfigBackup.CURRENT_VERSION) {
-            return false
-        }
-        if (backup.apps == null && backup.settings == null && backup.servers == null && backup.rules == null && backup.hwid == null) return false
-        if (backup.hwid?.let(DeviceIdentity::isValidHwid) == false) return false
-        if ((backup.apps?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
-        if ((backup.servers?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
-        if ((backup.rules?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
-        if ((backup.appServers?.size ?: 0) > AppConfigBackup.MAX_ENTRIES_PER_SECTION) return false
-        if ((backup.servers?.count { it.selected } ?: 0) > 1) return false
-        if (backup.apps?.any(::isInvalidAppBackup) == true) return false
-        if (backup.settings?.let(::isValidSettingsBackup) == false) return false
-        if (backup.servers?.let(::isValidServersBackup) == false) return false
-        if (backup.rules?.any { !isValidRuleBackup(it) } == true) return false
-        if ((backup.siteLists?.size ?: 0) > MAX_SITE_LISTS) return false
-        if (backup.siteLists?.any { !isValidSiteListBackup(it) } == true) return false
-        return true
-    }
+    fun isValid(backup: AppConfigBackup): Boolean =
+        backup.version == AppConfigBackup.CURRENT_VERSION &&
+            BackupSection.offeredBy(backup).isNotEmpty() &&
+            backup.hwid?.let(DeviceIdentity::isValidHwid) != false &&
+            backup.settings?.let(::isValidSettingsBackup) != false &&
+            backup.profiles?.let(::isValidProfilesBackup) != false &&
+            backup.servers?.let { it.size <= AppConfigBackup.MAX_ENTRIES_PER_SECTION && isValidServersBackup(it) } != false &&
+            backup.siteLists?.let { lists -> lists.size <= MAX_SITE_LISTS && lists.all(::isValidSiteListBackup) } != false
 
     private fun isValidSiteListBackup(list: SiteListBackup): Boolean =
         (list.name?.length ?: 0) <= SiteListDraft.MAX_NAME_LENGTH && (list.sites?.size ?: 0) <= SiteHosts.MAX_SITES
@@ -115,6 +94,31 @@ object BackupCodec {
     }
 
     private fun isValidSettingsBackup(settings: SettingsEntity): Boolean =
+        ServerSort.fromWire(settings.serverSort) != null &&
+            HomeCardPosition.fromWire(settings.homeCardPosition) != null &&
+            ThemeMode.fromWire(settings.themeMode) != null &&
+            Palette.fromWire(settings.palette) != null &&
+            BalancerMode.fromWire(settings.balancerMode) != null &&
+            settings.byeDpiSearchSni.length <= MAX_DNS_LENGTH
+
+    private fun isValidProfilesBackup(profiles: List<ProfileBackup>): Boolean =
+        profiles.size in 1..AppConfigBackup.MAX_PROFILES &&
+            profiles.count { it.active } <= 1 &&
+            profiles.distinctBy { it.uid }.size == profiles.size &&
+            profiles.all(::isValidProfileBackup)
+
+    private fun isValidProfileBackup(profile: ProfileBackup): Boolean =
+        profile.uid.isNotBlank() && profile.uid.length <= MAX_UID_LENGTH &&
+            (profile.name.isEmpty() || Profile.normalizedName(profile.name) == profile.name) &&
+            (profile.mainServer == null || profile.mainGroup == null) &&
+            isValidProfileSettings(profile.settings) &&
+            profile.apps.size <= AppConfigBackup.MAX_ENTRIES_PER_SECTION &&
+            profile.appServers.size <= AppConfigBackup.MAX_ENTRIES_PER_SECTION &&
+            profile.rules.size <= AppConfigBackup.MAX_ENTRIES_PER_SECTION &&
+            profile.apps.none(::isInvalidAppBackup) &&
+            profile.rules.all(::isValidRuleBackup)
+
+    private fun isValidProfileSettings(settings: ProfileSettings): Boolean =
         settings.mtu in NetworkOptions.MTU_RANGE &&
             settings.byeDpiArgs.length <= MAX_BYEDPI_ARGS_LENGTH &&
             Ipv6Mode.isKnownWire(settings.ipv6Mode) &&
@@ -123,14 +127,7 @@ object BackupCodec {
             DnsList.isNormalized(settings.byeDpiDnsAddress, ByeDpiDns::normalizeAddress) &&
             DnsTransport.isKnownWire(settings.byeDpiDnsTransport) &&
             (settings.newAppsConnectionType.isBlank() || ConnectionType.fromWire(settings.newAppsConnectionType) != null) &&
-            ServerSort.fromWire(settings.serverSort) != null &&
-            HomeCardPosition.fromWire(settings.homeCardPosition) != null &&
-            ThemeMode.fromWire(settings.themeMode) != null &&
-            Palette.fromWire(settings.palette) != null &&
-            BalancerMode.fromWire(settings.balancerMode) != null &&
-            settings.byeDpiSearchSni.length <= MAX_DNS_LENGTH &&
-            (settings.preferredFingerprint.isBlank() ||
-                TlsFingerprint.fromWire(settings.preferredFingerprint) != null)
+            (settings.preferredFingerprint.isBlank() || TlsFingerprint.fromWire(settings.preferredFingerprint) != null)
 
     private fun isValidRuleBackup(rule: RoutingRuleEntity): Boolean {
         val match = RuleMatch.fromWire(rule.type) ?: return false

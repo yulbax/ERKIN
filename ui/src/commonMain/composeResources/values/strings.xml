@@ -69,7 +69,7 @@
     <string name="export_logs">Export logs</string>
     <string name="export_app_config">Export app config</string>
     <string name="import_app_config">Import app config</string>
-    <string name="import_done">Apps: %1$d applied, %2$d once installed · Servers: %3$d added · Rules: %4$d added</string>
+    <string name="import_done">Profiles: %1$d added, %2$d already here · Servers: %3$d added</string>
     <string name="import_failed">Import failed: %1$s</string>
     <string name="import_invalid_file">Invalid or unreadable file</string>
     <string name="backup_export_title">What to export</string>
@@ -182,7 +182,7 @@
     <string name="byedpi_pin">Pin</string>
     <string name="byedpi_unpin">Unpin</string>
     <string name="byedpi_delete_title">Delete strategies?</string>
-    <string name="byedpi_delete_message">Delete %1$d selected strategies? The active one is kept.</string>
+    <string name="byedpi_delete_message">Delete %1$d selected strategies? The ones profiles use are kept.</string>
     <string name="network_cellular">Mobile</string>
     <string name="network_unknown">Network</string>
     <string name="network_wifi">Wi-Fi</string>
@@ -361,7 +361,7 @@
     <string name="rename">Rename</string>
     <string name="rule_set_delete_title">Delete the rule set?</string>
     <string name="rule_set_delete_message">“%1$s” will be deleted.</string>
-    <string name="rule_set_delete_rules">Rules that use it (%1$d) will be deleted too.</string>
+    <string name="rule_set_delete_rules">Rules with this set in all profiles (%1$d) will be deleted too.</string>
     <string name="rule_set_hagezi_light">HaGeZi Light</string>
     <string name="rule_set_hagezi_normal">HaGeZi Normal</string>
     <string name="rule_set_hagezi_pro">HaGeZi Pro</string>
@@ -516,4 +516,22 @@
     <string name="palette">Palette</string>
     <string name="palette_system">System</string>
     <string name="palette_neon_sunset">Neon sunset</string>
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_frame">Profiles · %1$d</string>
+    <string name="profile_default_name">Main</string>
+    <string name="profile_contents">In “%1$s”</string>
+    <plurals name="profile_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="profile_summary">%1$s · %2$s</string>
+    <string name="profile_fact_apps">Apps on their own channel</string>
+    <string name="profile_fact_server">Server</string>
+    <string name="profile_no_server">Not chosen</string>
+    <string name="profile_shared_note">Servers and subscriptions are shared by all profiles.</string>
+    <string name="profile_new">New profile</string>
+    <string name="profile_new_hint">A new profile starts as a copy of the current one and becomes active right away.</string>
+    <string name="profile_delete_title">Delete profile?</string>
+    <string name="profile_delete_message">“%1$s” will be deleted with its app channels and rules. Servers stay.</string>
+    <string name="backup_settings">General settings</string>
 </resources>

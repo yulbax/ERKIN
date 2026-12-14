@@ -1,16 +1,18 @@
 package io.github.yulbax.erkin.di
 
-import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import android.content.Context
 import androidx.room.Room
 import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.ConfigBackupRepository
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsDao
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.server.ServerDao
@@ -82,8 +84,12 @@ class AppModule {
         SettingsRepository(database, settingsDao)
 
     @Single
-    fun byeDpiHistory(database: AppDatabase, settingsRepository: SettingsRepository): ByeDpiHistory =
-        ByeDpiHistory(database, settingsRepository)
+    fun profileRepository(database: AppDatabase): ProfileRepository =
+        ProfileRepository(database, PlatformChannels(newApps = ConnectionType.VPN, localAppsBypass = true))
+
+    @Single
+    fun byeDpiHistory(database: AppDatabase, profiles: ProfileRepository): ByeDpiHistory =
+        ByeDpiHistory(database, profiles)
 
     @Single
     fun testNetworkSource(context: Context): TestNetworkSource = AndroidTestNetworkSource(context.applicationContext)
@@ -149,18 +155,20 @@ class AppModule {
     @Single
     fun vpnSessionStore(
         database: AppDatabase,
-        serverRepository: ServerRepository,
+        settings: SettingsRepository,
+        profiles: ProfileRepository,
+        servers: ServerRepository,
         dueSubscriptions: DueSubscriptionRefresher
-    ): VpnSessionStore =
-        RoomVpnSessionStore(database, serverRepository, dueSubscriptions, platformNewAppsConnectionType)
+    ): VpnSessionStore = RoomVpnSessionStore(database, settings, profiles, servers, dueSubscriptions)
 
     @Single
     fun configBackupRepository(
         database: AppDatabase,
+        profiles: ProfileRepository,
         serverRepository: ServerRepository,
         siteLists: ByeDpiSiteLists,
         deviceIdentity: DeviceIdentitySource
-    ): ConfigBackupRepository = ConfigBackupRepository(database, serverRepository, siteLists, deviceIdentity, appsCanBypass)
+    ): ConfigBackupRepository = ConfigBackupRepository(database, profiles, serverRepository, siteLists, deviceIdentity, appsCanBypass)
 
     @Single
     fun deviceIdentitySource(context: Context): DeviceIdentitySource = AndroidDeviceIdentity.source(context)
@@ -194,6 +202,6 @@ class AppModule {
     fun incomingServers(): IncomingServers = IncomingServers()
 
     @Single
-    fun storedDataCache(settings: SettingsRepository, apps: AppDao, servers: ServerRepository, log: AppLog): StoredDataCache =
-        StoredDataCache(settings, apps, servers, log)
+    fun storedDataCache(settings: SettingsRepository, profiles: ProfileRepository, servers: ServerRepository, log: AppLog): StoredDataCache =
+        StoredDataCache(settings, profiles, servers, log)
 }

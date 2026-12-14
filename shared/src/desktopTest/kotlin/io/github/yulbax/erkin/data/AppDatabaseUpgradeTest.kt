@@ -4,6 +4,11 @@ import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.github.yulbax.erkin.data.profile.Channel
+import io.github.yulbax.erkin.data.profile.MainRoute
+import io.github.yulbax.erkin.data.profile.PlatformChannels
+import io.github.yulbax.erkin.data.profile.Profile
+import io.github.yulbax.erkin.data.server.MainServer
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.server.ProxyChain
@@ -18,6 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import io.github.yulbax.erkin.vpn.core.ServiceDns
+import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,11 +46,12 @@ class AppDatabaseUpgradeTest {
 
         open().useDatabase { database ->
             val settings = requireNotNull(database.settingsDao().getSettings())
-            assertEquals(1500, settings.mtu)
-            assertEquals("", settings.preferredFingerprint)
-            assertEquals(ByeDpiDns.DEFAULT, settings.networkOptions().byeDpiDns)
+            val profile = active(database)
+            assertEquals(1500, profile.network.mtu)
+            assertNull(profile.network.preferredFingerprint)
+            assertEquals(ByeDpiDns.DEFAULT, profile.network.byeDpiDns)
             assertFalse(settings.homeHintSeen)
-            assertEquals(ConnectionType.DIRECT, settings.newAppsConnectionType(ConnectionType.DIRECT))
+            assertEquals(ConnectionType.DIRECT, profile.newApps)
             assertSeededRows(database)
         }
         open().useDatabase { database -> assertSeededRows(database) }
@@ -55,9 +62,9 @@ class AppDatabaseUpgradeTest {
         seed(version = 3, settingsColumns = SETTINGS_V3_COLUMNS, settingsValues = SETTINGS_V3_VALUES, identityHash = V3_IDENTITY_HASH)
 
         open().useDatabase { database ->
-            val settings = requireNotNull(database.settingsDao().getSettings())
-            assertEquals("chrome", settings.preferredFingerprint)
-            assertEquals(ConnectionType.DIRECT, settings.newAppsConnectionType(ConnectionType.DIRECT))
+            val profile = active(database)
+            assertEquals(TlsFingerprint.CHROME, profile.network.preferredFingerprint)
+            assertEquals(ConnectionType.DIRECT, profile.newApps)
             assertSeededRows(database)
         }
     }
@@ -67,8 +74,7 @@ class AppDatabaseUpgradeTest {
         seed(version = 4, settingsColumns = SETTINGS_V4_COLUMNS, settingsValues = SETTINGS_V4_VALUES, identityHash = "legacy")
 
         open().useDatabase { database ->
-            val settings = requireNotNull(database.settingsDao().getSettings())
-            assertEquals(ConnectionType.VPN, settings.newAppsConnectionType(ConnectionType.DIRECT))
+            assertEquals(ConnectionType.VPN, active(database).newApps)
             assertSeededRows(database)
         }
     }
@@ -120,20 +126,19 @@ class AppDatabaseUpgradeTest {
         seedVersion27()
 
         open().useDatabase { database ->
-            val pending = requireNotNull(database.appDao().getApp("org.pending"))
-            assertEquals("org.pending", pending.name)
-            assertEquals(ConnectionType.BYEDPI, pending.connectionType)
-            assertNull(pending.serverId)
-            val installed = requireNotNull(database.appDao().getApp("org.installed"))
-            assertEquals("Installed", installed.name)
-            assertEquals(ConnectionType.VPN, installed.connectionType)
+            assertEquals(
+                mapOf("org.pending" to "org.pending", "org.installed" to "Installed"),
+                database.appDao().getAll().associate { it.packageName to it.name }
+            )
+            assertEquals(Channel(ConnectionType.BYEDPI), database.channelOf("org.pending"))
+            assertEquals(ConnectionType.VPN, database.channelOf("org.installed")?.type)
         }
     }
 
     private suspend fun assertSeededRows(database: AppDatabase) {
-        assertEquals(ConnectionType.BYEDPI, database.appDao().getApp("com.example.app")?.connectionType)
-        assertNull(database.appDao().getApp("com.example.app")?.path)
-        val server: ServerEntity = database.serverDao().observeSelected().first()!!
+        assertEquals(Channel(ConnectionType.BYEDPI), database.channelOf("com.example.app"))
+        assertEquals(listOf(AppEntity("com.example.app", "Example", isSystemApp = false)), database.appDao().getAll())
+        val server = requireNotNull(database.running().server)
         assertEquals(ProxyProtocol.VLESS.wire, server.type)
         assertEquals(ProxyProtocol.VLESS, server.protocol)
         assertEquals("Example", server.name)
@@ -151,8 +156,9 @@ class AppDatabaseUpgradeTest {
             servers.insert(ServerEntity(name = "a", link = "vless://a", groupId = forgetful, position = 1))
             servers.insert(ServerEntity(name = "b", link = "vless://b", groupId = stale, position = 2))
             val kept = servers.insert(ServerEntity(name = "c", link = "vless://c", groupId = mismatched, position = 3))
-            servers.insert(ServerEntity(name = "d", link = "vless://d", groupId = mismatched, position = 4, selected = true))
+            val main = servers.insert(ServerEntity(name = "d", link = "vless://d", groupId = mismatched, position = 4))
             groups.updateCurrent(mismatched, kept)
+            database.profileDao().setMain(active(database).id.value, serverId = main, groupId = null)
         }
 
         open().useDatabase { database ->
@@ -171,8 +177,7 @@ class AppDatabaseUpgradeTest {
         seedSchema(38) { connection -> insertSettings(connection, 38, dnsDirect = "8.8.8.8\n1.1.1.1") }
 
         open().useDatabase { database ->
-            val settings = requireNotNull(database.settingsDao().getSettings())
-            assertEquals(ServiceDns(listOf("8.8.8.8", "1.1.1.1"), system = true), settings.networkOptions().serviceDns)
+            assertEquals(ServiceDns(listOf("8.8.8.8", "1.1.1.1"), system = true), active(database).network.serviceDns)
         }
     }
 
@@ -184,6 +189,75 @@ class AppDatabaseUpgradeTest {
             assertEquals(BalancerMode.BY_SITE, requireNotNull(database.settingsDao().getSettings()).balancerMode())
         }
     }
+
+    @Test
+    fun theUpgradeMovesRoutingAndNetworkSettingsIntoTheFirstProfile() = runBlocking {
+        seedSchema(43) { connection ->
+            insertSettings(connection, 43, dnsDirect = "system")
+            connection.execSQL("UPDATE `settings` SET mtu = 1400, byeDpiArgs = '-o1', newAppsConnectionType = 'BYEDPI', autoConnect = 1")
+            connection.execSQL(
+                "INSERT INTO `servers` (id, name, type, link, outboundJson, selected, groupId, position, hidden, chainPosition) VALUES " +
+                    "(1, 'A', 'vless', 'vless://id@a.example:443', '{}', 0, NULL, 1, 0, 0), " +
+                    "(2, 'B', 'vless', 'vless://id@b.example:443', '{}', 1, NULL, 2, 0, 0)"
+            )
+            connection.execSQL("INSERT INTO `apps` VALUES ('org.vpn', 'Vpn', 0, 'VPN', NULL, 1), ('org.direct', 'Direct', 0, 'DIRECT', '/usr/bin/direct', NULL)")
+            connection.execSQL("INSERT INTO `routing_rules` (type, value, target, position, serverId, app) VALUES ('suffix', 'ru', 'DIRECT', 1, NULL, NULL)")
+        }
+
+        open().useDatabase { database ->
+            val profile = active(database)
+            assertEquals(listOf(profile), testProfiles(database).all())
+            assertEquals("", profile.name)
+            assertEquals(1400, profile.network.mtu)
+            assertEquals("-o1", profile.byeDpiArgs)
+            assertEquals(ConnectionType.BYEDPI, profile.newApps)
+            assertEquals(MainRoute.Server(2), profile.main)
+            assertEquals(true, database.settingsDao().getSettings()?.autoConnect)
+            assertEquals(mapOf("org.vpn" to Channel(ConnectionType.VPN, 1), "org.direct" to Channel(ConnectionType.DIRECT)), profile.channels)
+            assertEquals("/usr/bin/direct", database.appDao().getAll().single { it.packageName == "org.direct" }.path)
+            assertEquals(listOf("ru"), profile.rules.map { it.value })
+        }
+    }
+
+    @Test
+    fun theUpgradeGivesEveryProfileItsOwnMainServer() = runBlocking {
+        val settings = "'VPN', '', 1400, 'enable', '1.1.1.1', 'system', '1.1.1.1', 'tls', 1, 0, 0, ''"
+        seedSchema(44) { connection ->
+            connection.execSQL("INSERT INTO `server_groups` (id, name, rulesEnabled, wholeGroup, updatedAt, currentId) VALUES (5, 'Office', 0, 1, 0, 2)")
+            connection.execSQL(
+                "INSERT INTO `servers` (id, name, type, link, outboundJson, selected, groupId, position, hidden, chainPosition) VALUES " +
+                    "(1, 'Own', 'vless', 'vless://id@a.example:443', '{}', 0, NULL, 1, 0, 0), " +
+                    "(2, 'B', 'vless', 'vless://id@b.example:443', '{}', 1, 5, 2, 0, 0), " +
+                    "(3, 'C', 'vless', 'vless://id@c.example:443', '{}', 0, 5, 3, 0, 0)"
+            )
+            connection.execSQL(
+                "INSERT INTO `profiles` (id, name, position, active, serverId, newAppsConnectionType, byeDpiArgs, mtu, ipv6Mode, dnsRemote, dnsDirect, " +
+                    "byeDpiDnsAddress, byeDpiDnsTransport, sniff, bypassLan, blockQuic, preferredFingerprint) VALUES " +
+                    "(1, '', 1, 0, 1, $settings), (2, 'Work', 2, 1, 1, $settings), (3, 'Lost', 3, 0, 77, $settings)"
+            )
+            connection.execSQL("INSERT INTO `apps` VALUES ('org.vpn', 'Vpn', 0, NULL)")
+            connection.execSQL("INSERT INTO `app_routes` VALUES (1, 'org.vpn', 'VPN', 3), (2, 'org.vpn', 'VPN', 77)")
+            connection.execSQL(
+                "INSERT INTO `routing_rules` (profileId, type, value, target, position, serverId, app) VALUES " +
+                    "(1, 'suffix', 'ru', 'VPN', 1, 3, NULL), (2, 'suffix', 'by', 'VPN', 1, 77, NULL)"
+            )
+        }
+
+        open().useDatabase { database ->
+            val (main, work, lost) = testProfiles(database).all()
+            assertEquals(listOf(MainRoute.Server(1), MainRoute.WholeGroup(5), MainRoute.Server(1)), listOf(main, work, lost).map { it.main })
+            assertEquals(listOf(false, true, false), listOf(main, work, lost).map { it.active })
+            assertEquals(3, listOf(main, work, lost).map { it.uid }.toSet().size)
+            assertEquals(Channel(ConnectionType.VPN, 3), main.channels["org.vpn"])
+            assertEquals(Channel(ConnectionType.VPN), work.channels["org.vpn"])
+            assertEquals(listOf(3L), main.rules.map { it.serverId })
+            assertEquals(listOf(null), work.rules.map { it.serverId })
+            assertEquals(5L, (database.running() as MainServer.Whole).group.id)
+            assertEquals(1400, work.network.mtu)
+        }
+    }
+
+    private suspend fun active(database: AppDatabase): Profile = testProfiles(database, PlatformChannels(ConnectionType.DIRECT)).active()
 
     @Test
     fun chainsKeepTheirOrderAfterTheUpgradeAndThenMoveOnTheirOwn() = runBlocking {

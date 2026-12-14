@@ -112,7 +112,7 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
         val state = models.servers.uiState.value
         val rows = session.rows()
         if (state.loaded && rows.isEmpty()) pageMessage(Tr(if (session.query.isNullOrBlank()) Text.servers_empty else Text.servers_search_empty))
-        val whole = state.tree.wholeGroupOf(state.selected)
+        val whole = state.tree.wholeGroup
         val selectedAt = rows.indexOfFirst { it.parent != null && it.isActive(state, whole) }
         val items = rows.mapIndexed { index, row ->
             homeRow(row, state, row.isActive(state, whole), pathMark(rows, index, selectedAt))
