@@ -1,4 +1,4 @@
-package io.github.yulbax.erkin.ui.screens.rules
+package io.github.yulbax.erkin.ui.viewmodel
 
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.RuleTarget

@@ -24,7 +24,41 @@ data class BackupSelection(
     val profiles: Boolean,
     val rules: Boolean,
     val hwid: Boolean = false
-)
+) {
+    companion object {
+        fun of(sections: Collection<BackupSection>) = BackupSelection(
+            settings = BackupSection.SETTINGS in sections,
+            apps = BackupSection.APPS in sections,
+            profiles = BackupSection.PROFILES in sections,
+            rules = BackupSection.RULES in sections,
+            hwid = BackupSection.HWID in sections
+        )
+
+        fun defaultFor(offered: Collection<BackupSection>) = of(BackupSection.checkedAmong(offered))
+    }
+}
+
+enum class BackupSection(private val checkedByDefault: Boolean = true) {
+    SETTINGS,
+    APPS,
+    PROFILES,
+    RULES,
+    HWID(checkedByDefault = false);
+
+    fun isIn(backup: AppConfigBackup): Boolean = when (this) {
+        SETTINGS -> backup.settings != null
+        APPS -> backup.apps != null
+        PROFILES -> backup.profiles != null
+        RULES -> backup.rules != null
+        HWID -> backup.hwid != null
+    }
+
+    companion object {
+        fun offeredBy(backup: AppConfigBackup): List<BackupSection> = entries.filter { it.isIn(backup) }
+
+        fun checkedAmong(offered: Collection<BackupSection>): Set<BackupSection> = offered.filterTo(LinkedHashSet()) { it.checkedByDefault }
+    }
+}
 
 data class ImportResult(
     val applied: Int = 0,

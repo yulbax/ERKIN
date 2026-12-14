@@ -63,6 +63,16 @@ class ConfigBackupRepositoryTest {
     }
 
     @Test
+    fun aFileOffersOnlyItsSectionsAndTheHwidStaysUncheckedByDefault() {
+        val backup = AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, settings = SettingsEntity(), rules = emptyList(), hwid = "abcdef123456")
+        val offered = BackupSection.offeredBy(backup)
+
+        assertEquals(listOf(BackupSection.SETTINGS, BackupSection.RULES, BackupSection.HWID), offered)
+        assertEquals(BackupSelection(settings = true, apps = false, profiles = false, rules = true, hwid = false), BackupSelection.defaultFor(offered))
+        assertEquals(BackupSelection(settings = true, apps = true, profiles = true, rules = true, hwid = true), BackupSelection.of(BackupSection.entries))
+    }
+
+    @Test
     fun aBackupWithABrokenHwidIsRejected() {
         assertFalse(BackupCodec.isValid(AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, hwid = "has space")))
         assertTrue(BackupCodec.isValid(AppConfigBackup(version = AppConfigBackup.CURRENT_VERSION, hwid = "abcdef123456")))

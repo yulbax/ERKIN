@@ -1,9 +1,9 @@
-package io.github.yulbax.erkin.ui.screens.chains
+package io.github.yulbax.erkin.ui.viewmodel
 
 import io.github.yulbax.erkin.data.profile.ChainEntry
 import io.github.yulbax.erkin.data.profile.ProxyChain
 
-internal data class ChainDraft(val nodes: List<ChainEntry>) {
+data class ChainDraft(val nodes: List<ChainEntry>) {
 
     val chain: ProxyChain?
         get() {

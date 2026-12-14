@@ -1,0 +1,3 @@
+headers = opentui.h
+staticLibraries = libopentui.a
+linkerOpts = -lm -lpthread -ldl

@@ -8,7 +8,6 @@ import io.github.yulbax.erkin.data.byedpi.ByeDpiArgsEntity
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteResultEntity
-import io.github.yulbax.erkin.ui.res.Res
 import io.github.yulbax.erkin.vpn.ByeDpiStrategyRunner
 import io.github.yulbax.erkin.vpn.StrategyRunKind
 import io.github.yulbax.erkin.vpn.core.ByeDpiArgs
@@ -25,12 +24,17 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
+fun interface BuiltInStrategies {
+    suspend fun read(): String
+}
+
 class ByeDpiViewModel(
     private val settingsRepository: SettingsRepository,
     private val history: ByeDpiHistory,
     private val runner: ByeDpiStrategyRunner,
     private val networkSource: TestNetworkSource,
-    private val siteLists: ByeDpiSiteLists
+    private val siteLists: ByeDpiSiteLists,
+    private val builtInStrategies: BuiltInStrategies
 ) : ViewModel() {
 
     data class GroupScore(val group: String, val reachability: ByeDpiReachability)
@@ -146,7 +150,7 @@ class ByeDpiViewModel(
     fun search(sni: String, custom: String?) {
         rememberSni(sni)
         viewModelScope.launch {
-            val source = custom ?: Res.readBytes(BUILT_IN_STRATEGIES).decodeToString()
+            val source = custom ?: builtInStrategies.read()
             val quoted = "\"${sni.trim().ifBlank { DEFAULT_SNI }}\""
             val strategies = source.lines().map { it.trim().replace(SNI_PLACEHOLDER, quoted) }.filter { it.isNotEmpty() }
             run(StrategyRunKind.Search, strategies, save = false)
@@ -214,7 +218,6 @@ class ByeDpiViewModel(
     private fun List<ByeDpiSiteResultEntity>.reachability() = ByeDpiReachability(count { it.reachable }, size)
 
     private companion object {
-        const val BUILT_IN_STRATEGIES = "files/byedpi_strategies.list"
         const val SNI_PLACEHOLDER = "{sni}"
         const val DEFAULT_SNI = "google.com"
         const val BEST_TO_ADD = 5

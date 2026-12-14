@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.res.local_network_denied
 import io.github.yulbax.erkin.data.AppConfigBackup
+import io.github.yulbax.erkin.data.BackupSection
 import io.github.yulbax.erkin.data.BackupSelection
 import io.github.yulbax.erkin.ui.components.ClickableRow
 import io.github.yulbax.erkin.ui.components.CommittedTextField
@@ -343,11 +344,7 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
         BackupSelectionDialog(
             title = stringResource(Res.string.backup_export_title),
             confirmLabel = stringResource(Res.string.export),
-            settingsAvailable = true,
-            appsAvailable = true,
-            profilesAvailable = true,
-            rulesAvailable = true,
-            hwidAvailable = true,
+            offered = BackupSection.entries,
             onConfirm = { selection ->
                 showExportDialog = false
                 viewModel.exportConfig(selection) { content ->
@@ -364,11 +361,7 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
         BackupSelectionDialog(
             title = stringResource(Res.string.backup_import_title),
             confirmLabel = stringResource(Res.string.ok),
-            settingsAvailable = backup.settings != null,
-            appsAvailable = backup.apps != null,
-            profilesAvailable = backup.profiles != null,
-            rulesAvailable = backup.rules != null,
-            hwidAvailable = backup.hwid != null,
+            offered = BackupSection.offeredBy(backup),
             onConfirm = { selection ->
                 importPreview = null
                 viewModel.applyImport(backup, selection) { result ->
@@ -389,49 +382,40 @@ internal fun BackupSection(viewModel: SettingsViewModel) {
 private fun BackupSelectionDialog(
     title: String,
     confirmLabel: String,
-    settingsAvailable: Boolean,
-    appsAvailable: Boolean,
-    profilesAvailable: Boolean,
-    rulesAvailable: Boolean,
-    hwidAvailable: Boolean,
+    offered: List<BackupSection>,
     onConfirm: (BackupSelection) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var settings by remember { mutableStateOf(settingsAvailable) }
-    var apps by remember { mutableStateOf(appsAvailable) }
-    var profiles by remember { mutableStateOf(profilesAvailable) }
-    var rules by remember { mutableStateOf(rulesAvailable) }
-    var hwid by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(BackupSection.checkedAmong(offered)) }
 
     EditorDialog(
         title = title,
         onDismiss = onDismiss,
-        confirm = DialogAction(confirmLabel, enabled = settings || apps || profiles || rules || hwid) {
-            onConfirm(BackupSelection(settings, apps, profiles, rules, hwid))
+        confirm = DialogAction(confirmLabel, enabled = checked.isNotEmpty()) {
+            onConfirm(BackupSelection.of(checked))
         }
     ) {
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            items = buildList {
-                if (settingsAvailable) {
-                    add { CheckRow(stringResource(Res.string.settings), settings) { settings = it } }
-                }
-                if (appsAvailable) {
-                    add { CheckRow(stringResource(Res.string.applications), apps) { apps = it } }
-                }
-                if (profilesAvailable) {
-                    add { CheckRow(stringResource(Res.string.backup_servers), profiles) { profiles = it } }
-                }
-                if (rulesAvailable) {
-                    add { CheckRow(stringResource(Res.string.rules_title), rules) { rules = it } }
-                }
-                if (hwidAvailable) {
-                    add { CheckRow(stringResource(Res.string.hwid), hwid) { hwid = it } }
+            items = offered.map { section ->
+                @Composable {
+                    CheckRow(stringResource(section.title), section in checked) { on ->
+                        checked = if (on) checked + section else checked - section
+                    }
                 }
             }
         )
     }
 }
+
+private val BackupSection.title: StringResource
+    get() = when (this) {
+        BackupSection.SETTINGS -> Res.string.settings
+        BackupSection.APPS -> Res.string.applications
+        BackupSection.PROFILES -> Res.string.backup_servers
+        BackupSection.RULES -> Res.string.rules_title
+        BackupSection.HWID -> Res.string.hwid
+    }
 
 @Composable
 private fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {

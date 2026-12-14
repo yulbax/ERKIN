@@ -1,23 +1,50 @@
 package io.github.yulbax.erkin.cli
 
 import androidx.room.Room
+import io.github.yulbax.erkin.cli.screens.TuiModels
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.data.DataFiles
+import io.github.yulbax.erkin.data.BackupSection
 import io.github.yulbax.erkin.data.BackupSelection
 import io.github.yulbax.erkin.data.ConfigBackupRepository
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.ProcessInstalledApps
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
+import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.byedpi.ByeDpiHistory
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.profile.DueSubscriptionRefresher
 import io.github.yulbax.erkin.data.profile.HttpSubscriptionProfileSource
 import io.github.yulbax.erkin.data.profile.ProfileRepository
+import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
+import io.github.yulbax.erkin.cli.text.BYEDPI_STRATEGIES
+import io.github.yulbax.erkin.cli.text.Tr
+import io.github.yulbax.erkin.service.ServiceConnectionTable
 import io.github.yulbax.erkin.service.ServiceEngine
 import io.github.yulbax.erkin.service.ServiceLatencyTester
 import io.github.yulbax.erkin.service.ServiceRuleListStore
 import io.github.yulbax.erkin.service.ServiceSiteTester
+import io.github.yulbax.erkin.ui.platform.platformNewAppsConnectionType
+import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.BuiltInStrategies
+import io.github.yulbax.erkin.ui.viewmodel.ByeDpiViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ConnectionsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.ProfileViewModel
+import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
+import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.SiteListsViewModel
+import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
+import io.github.yulbax.erkin.util.CrashLog
+import io.github.yulbax.erkin.util.catchUncaught
 import io.github.yulbax.erkin.util.FileAppLog
 import io.github.yulbax.erkin.util.LogSource
+import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.ByeDpiSiteCheck
+import io.github.yulbax.erkin.vpn.ByeDpiStrategyRunner
 import io.github.yulbax.erkin.vpn.DownloadRoute
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.ProbeUrls
@@ -30,27 +57,39 @@ import io.github.yulbax.erkin.vpn.VpnHost
 import io.github.yulbax.erkin.vpn.VpnSessionFactory
 import io.github.yulbax.erkin.vpn.VpnState
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import io.github.yulbax.erkin.vpn.connections.ConnectionMonitor
+import io.github.yulbax.erkin.vpn.core.TestNetwork
+import io.github.yulbax.erkin.vpn.core.TestNetworkSource
 import io.github.yulbax.erkin.vpn.mihomo.DesktopOs
 import io.github.yulbax.erkin.vpn.mihomo.ResolvConfDns
-import kotlinx.coroutines.CompletableDeferred
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 
-class CliApp(workDir: String) : AutoCloseable {
+class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val log = FileAppLog(Path(workDir, LOG_FILE)) { level, tag, text -> println("${level.symbol}/$tag: ${ConsoleText.of(text)}") }
-    private val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), APPS_CAN_BYPASS)
+    val logFile = Path(dataDir, DataFiles.LOG)
+    private val log = FileAppLog(logFile) { level, tag, text -> if (echoLog) println("${level.symbol}/$tag: ${ConsoleText.of(text)}") }
+    private val database = AppDatabase.build(Room.databaseBuilder<AppDatabase>(Path(dataDir, AppDatabase.FILE_NAME).toString()), APPS_CAN_BYPASS)
+    private val settings = SettingsRepository(database, database.settingsDao())
     private val downloadRoute = DownloadRoute()
-    private val identity = HostIdentity.source()
-    private val siteLists = ByeDpiSiteLists(database, HostIdentity::language)
+    private val identity = HostIdentity.source(Path(dataDir))
+    private val siteLists = ByeDpiSiteLists(database) { Tr.language }
     private val profiles = ProfileRepository(
         database,
         database.profileDao(),
@@ -59,21 +98,27 @@ class CliApp(workDir: String) : AutoCloseable {
     )
     private val backups = ConfigBackupRepository(database, profiles, siteLists, identity, APPS_CAN_BYPASS)
     private val core = CoreService(workDir, log)
+    private val siteCheck = ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active)
     private val store = RoomVpnSessionStore(database, profiles, DueSubscriptionRefresher(profiles, log), NEW_APPS_CHANNEL)
     private val state = VpnStateRepository()
     private val host = CliHost()
+    private val commands = VpnCommandBus()
+    private val probeResults = ProbeResults()
+    private val ruleLists: RuleListDatabase
+    private val checks: ServerChecks
     private val controller: VpnController
 
     init {
-        val ruleLists = RuleListDatabase(
+        CrashLog(log).catchUncaught()
+        ruleLists = RuleListDatabase(
             ServiceRuleListStore(core, Path(workDir, STAGING_DIR), PosixFiles::modifiedAt),
             database.ruleListDao(),
             downloadRoute
         )
         val probe = ServerLatencyProbe(store, { state.stats.value.byeDpiPort }, ServiceLatencyTester(core))
-        val checks = ServerChecks(probe, ProbeResults(), log)
-        val sessions = VpnSessionFactory(store, state, ruleLists, downloadRoute, ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active), log, checks)
-        controller = VpnController(scope, VpnCommandBus(), state, host, log) { controller ->
+        checks = ServerChecks(probe, probeResults, log)
+        val sessions = VpnSessionFactory(store, state, ruleLists, downloadRoute, siteCheck, log, checks)
+        controller = VpnController(scope, commands, state, host, log) { controller ->
             sessions.create(
                 controller = controller,
                 scope = scope,
@@ -93,20 +138,76 @@ class CliApp(workDir: String) : AutoCloseable {
         controller.launch()
     }
 
-    suspend fun run(config: Path, stopSignal: Deferred<Int>): Int {
+    val models: TuiModels by lazy {
+        val stored = StoredDataCache(settings, database.appDao(), profiles, log)
+        val installedApps = ProcessInstalledApps(
+            database = database,
+            own = CliPrograms.own,
+            scope = scope + Dispatchers.IO,
+            hostProcesses = { ruled -> core.running()?.processes(ruled).orEmpty() },
+            programs = CliPrograms { Tr.language }
+        ) { settings.settings.first().newAppsConnectionType(platformNewAppsConnectionType) }
+        val routingRules = RoutingRuleRepository(database)
+        val monitor = ConnectionMonitor(ServiceConnectionTable(core), state, log, scope)
+        TuiModels(
+            connection = ConnectionViewModel(VpnLauncher(::connect), state, stored, settings, commands),
+            servers = ProfileViewModel(profiles, settings, checks, probeResults, log, state, stored, ruleLists) { "Group $it" },
+            apps = AppsViewModel(database.appDao(), installedApps, settings, state, probeResults, stored),
+            connections = ConnectionsViewModel(monitor, database.appDao(), installedApps, settings, profiles, state, routingRules, probeResults, stored),
+            rules = RulesViewModel(routingRules, settings, ruleLists, state, database.appDao(), installedApps, probeResults, stored),
+            ruleSets = RuleSetsViewModel(ruleLists, routingRules, commands, state, database.appDao(), installedApps, probeResults, stored),
+            chains = ChainsViewModel(profiles, settings, state, probeResults, stored),
+            byeDpi = ByeDpiViewModel(
+                settings,
+                ByeDpiHistory(database, settings),
+                ByeDpiStrategyRunner(
+                    newProcess = { EmbeddedCiadpi(core.protectPath, log.of(LogSource.BYEDPI)) },
+                    siteCheck = siteCheck,
+                    scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                    log = log
+                ),
+                TestNetworkSource.fixed(TestNetwork.Unknown),
+                siteLists,
+                BuiltInStrategies { BYEDPI_STRATEGIES }
+            ),
+            siteLists = SiteListsViewModel(siteLists),
+            settings = SettingsViewModel(settings, backups, profiles, installedApps, identity, stored),
+            diagnostics = CliDiagnostics(log, core, identity, profiles)
+        )
+    }
+
+    suspend fun import(config: Path): Int {
         val backup = backups.inspect { SystemFileSystem.source(config).buffered() }
             ?: return failure("$config is not an ERKIN config export")
-        backups.apply(backup, EVERYTHING).error?.let { return failure("could not import $config: $it") }
-        controller.start(token = null, systemInitiated = false)
-        select {
-            stopSignal.onAwait {
-                controller.stop(token = null, force = true, end = SessionEnd.QUIT)
-                host.stopped.await()
-            }
-            host.stopped.onAwait { }
-        }
-        return if (state.state.value is VpnState.Error) EXIT_FAILED else EXIT_OK
+        val selection = BackupSelection.defaultFor(BackupSection.offeredBy(backup))
+        backups.apply(backup, selection).error?.let { return failure("could not import $config: $it") }
+        log.i(TAG, "imported $config")
+        return EXIT_OK
     }
+
+    suspend fun runHeadless(stopSignal: Deferred<Int>): Int = coroutineScope {
+        val stops = host.stops.value
+        connect()
+        val ended = async { host.stops.first { it > stops } }
+        select {
+            stopSignal.onAwait { shutdown() }
+            ended.onAwait { }
+        }
+        ended.cancel()
+        if (state.state.value is VpnState.Error) EXIT_FAILED else EXIT_OK
+    }
+
+    fun reportTuiFailure(error: Throwable) = log.e(TAG, "terminal interface failed", error)
+
+    suspend fun shutdown() {
+        val current = state.state.value
+        if (!current.isActive && !current.isBusy) return
+        val stops = host.stops.value
+        controller.stop(token = null, force = true, end = SessionEnd.QUIT)
+        withTimeoutOrNull(SHUTDOWN_TIMEOUT) { host.stops.first { it > stops } }
+    }
+
+    private fun connect() = controller.start(token = null, systemInitiated = false)
 
     private fun failure(message: String): Int {
         log.e(TAG, message)
@@ -116,11 +217,10 @@ class CliApp(workDir: String) : AutoCloseable {
     override fun close() {
         core.close()
         scope.cancel()
-        database.close()
     }
 
     private class CliHost : VpnHost {
-        val stopped = CompletableDeferred<Unit>()
+        val stops = MutableStateFlow(0)
 
         override fun onSessionStarting() = Unit
 
@@ -129,7 +229,7 @@ class CliApp(workDir: String) : AutoCloseable {
         override fun allowsUserStop(): Boolean = true
 
         override fun onSessionStopped(stopToken: Int?, stopHost: Boolean, end: SessionEnd) {
-            stopped.complete(Unit)
+            stops.update { it + 1 }
         }
     }
 
@@ -137,10 +237,9 @@ class CliApp(workDir: String) : AutoCloseable {
         const val EXIT_OK = 0
         const val EXIT_FAILED = 1
         private const val TAG = "ErkinCli"
-        private const val LOG_FILE = "erkin.log"
+        private val SHUTDOWN_TIMEOUT = 15.seconds
         private const val STAGING_DIR = "staging"
-        private const val APPS_CAN_BYPASS = false
+        const val APPS_CAN_BYPASS = false
         private val NEW_APPS_CHANNEL = ConnectionType.VPN
-        private val EVERYTHING = BackupSelection(settings = true, apps = true, profiles = true, rules = true, hwid = true)
     }
 }
