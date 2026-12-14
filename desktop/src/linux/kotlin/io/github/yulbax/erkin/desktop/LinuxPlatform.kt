@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.DataFiles
 import io.github.yulbax.erkin.data.DesktopLaunchers
 import io.github.yulbax.erkin.data.ProgramIds
 import io.github.yulbax.erkin.data.ProgramSearch
@@ -22,14 +23,13 @@ object LinuxSystem : DesktopSystem {
 
     override fun executableName(base: String): String = base
 
-    override fun instanceSocket(dataDir: File): File = File(dataDir, "instance.sock")
+    override fun instanceSocket(dataDir: File): File = File(dataDir, DataFiles.INSTANCE_SOCKET)
 
     override fun userDataDir(windowsName: String, unixName: String): File =
-        System.getenv("XDG_DATA_HOME")?.takeIf { FlatpakSandbox.isActive }?.let { File(it, unixName) }
-            ?: File(System.getProperty("user.home"), ".local/share/$unixName")
+        File(System.getProperty("user.home"), ".local/share/$unixName")
 
-    override fun hostDataDir(unixName: String): File? =
-        File(System.getProperty("user.home"), ".local/share/$unixName").takeIf { FlatpakSandbox.isActive }
+    override fun sandboxDataDir(unixName: String): File? =
+        System.getenv("XDG_DATA_HOME")?.takeIf { FlatpakSandbox.isActive }?.let { File(it, unixName) }
 }
 
 object LinuxServiceHost : ServiceHost {

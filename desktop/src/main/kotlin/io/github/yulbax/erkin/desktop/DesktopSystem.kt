@@ -22,7 +22,7 @@ interface DesktopSystem {
 
     fun userDataDir(windowsName: String, unixName: String): File
 
-    fun hostDataDir(unixName: String): File?
+    fun sandboxDataDir(unixName: String): File?
 }
 
 interface ServiceHost {

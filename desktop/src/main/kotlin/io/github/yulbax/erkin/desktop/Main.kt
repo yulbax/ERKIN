@@ -23,7 +23,8 @@ import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.desktop.WindowMemory.Remember
 import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.ui.components.DataTooNewMessage
+import io.github.yulbax.erkin.ui.components.StartupMessage
+import io.github.yulbax.erkin.ui.components.StartupMessageContent
 import io.github.yulbax.erkin.ui.components.ExitConfirmDialog
 import io.github.yulbax.erkin.ui.components.trayLabels
 import io.github.yulbax.erkin.ui.di.uiModule
@@ -51,10 +52,14 @@ fun main() {
     DesktopShell.install(desktopSystem.newAppsChannel, fileShell.executableIcon, fileShell.revealInFolder)
     val activations = Channel<Unit>(Channel.CONFLATED)
     val instance = SingleInstance(DesktopPaths.dataDir, DesktopPaths.instanceSocket)
-    if (!instance.claim { activations.trySend(Unit) }) return
+    when (instance.claim { activations.trySend(Unit) }) {
+        InstanceClaim.OWNED -> Unit
+        InstanceClaim.ACTIVATED -> return
+        InstanceClaim.UNREACHABLE -> return showStartupMessage(StartupMessage.RUNNING_ELSEWHERE)
+    }
     AppLocale.storeIn(DesktopPaths.languageFile, importFromPreferences = !DesktopPaths.isPortable)
     if (AppDatabase.isNewerThanThisBuild(Path(DesktopPaths.database.path))) {
-        showDataTooNew()
+        showStartupMessage(StartupMessage.DATA_TOO_NEW)
         instance.release()
         return
     }
@@ -178,7 +183,7 @@ private fun appIconBytes(): ByteArray =
 
 private const val APP_ICON = "erkin-icon.png"
 
-private fun showDataTooNew() = application {
+private fun showStartupMessage(message: StartupMessage) = application {
     DialogWindow(
         onCloseRequest = ::exitApplication,
         title = "ERKIN",
@@ -186,7 +191,7 @@ private fun showDataTooNew() = application {
         resizable = false,
         state = rememberDialogState(width = 420.dp, height = 240.dp)
     ) {
-        ERKINTheme { DataTooNewMessage(onClose = ::exitApplication) }
+        ERKINTheme { StartupMessageContent(message, onClose = ::exitApplication) }
     }
 }
 

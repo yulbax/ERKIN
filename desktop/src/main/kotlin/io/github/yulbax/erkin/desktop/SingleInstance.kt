@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.desktop
 
+import io.github.yulbax.erkin.data.DataFiles
 import java.io.File
 import java.io.IOException
 import java.net.StandardProtocolFamily
@@ -14,12 +15,18 @@ import java.nio.file.StandardOpenOption
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.milliseconds
 
+enum class InstanceClaim {
+    OWNED,
+    ACTIVATED,
+    UNREACHABLE
+}
+
 class SingleInstance(dir: File, private val socketFile: File) {
-    private val lockFile = File(dir, "instance.lock")
+    private val lockFile = File(dir, DataFiles.INSTANCE_LOCK)
     private var lock: FileLock? = null
     private var server: ServerSocketChannel? = null
 
-    fun claim(onActivate: () -> Unit): Boolean {
+    fun claim(onActivate: () -> Unit): InstanceClaim {
         lockFile.parentFile.mkdirs()
         val channel = FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
         val acquired = try {
@@ -29,8 +36,7 @@ class SingleInstance(dir: File, private val socketFile: File) {
         }
         if (acquired == null) {
             channel.close()
-            activateRunning()
-            return false
+            return if (activateRunning()) InstanceClaim.ACTIVATED else InstanceClaim.UNREACHABLE
         }
         lock = acquired
         socketFile.delete()
@@ -45,7 +51,7 @@ class SingleInstance(dir: File, private val socketFile: File) {
                 onActivate()
             }
         }
-        return true
+        return InstanceClaim.OWNED
     }
 
     fun release() {
@@ -55,17 +61,18 @@ class SingleInstance(dir: File, private val socketFile: File) {
         runCatching { lock?.channel()?.close() }
     }
 
-    private fun activateRunning() {
+    private fun activateRunning(): Boolean {
         repeat(CONNECT_ATTEMPTS) {
             try {
                 SocketChannel.open(UnixDomainSocketAddress.of(socketFile.toPath())).use {
                     it.write(ByteBuffer.wrap(byteArrayOf(ACTIVATE)))
                 }
-                return
+                return true
             } catch (_: IOException) {
                 Thread.sleep(CONNECT_RETRY.inWholeMilliseconds)
             }
         }
+        return false
     }
 
     private companion object {

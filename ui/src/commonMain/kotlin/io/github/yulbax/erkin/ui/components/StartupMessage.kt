@@ -18,19 +18,27 @@ import io.github.yulbax.erkin.ui.res.Res
 import io.github.yulbax.erkin.ui.res.data_too_new_text
 import io.github.yulbax.erkin.ui.res.data_too_new_title
 import io.github.yulbax.erkin.ui.res.ok
+import io.github.yulbax.erkin.ui.res.running_elsewhere_text
+import io.github.yulbax.erkin.ui.res.running_elsewhere_title
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+enum class StartupMessage(val title: StringResource, val text: StringResource) {
+    DATA_TOO_NEW(Res.string.data_too_new_title, Res.string.data_too_new_text),
+    RUNNING_ELSEWHERE(Res.string.running_elsewhere_title, Res.string.running_elsewhere_text)
+}
+
 @Composable
-fun DataTooNewMessage(onClose: () -> Unit) {
+fun StartupMessageContent(message: StartupMessage, onClose: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp)) {
             Text(
-                text = stringResource(Res.string.data_too_new_title),
+                text = stringResource(message.title),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             Text(
-                text = stringResource(Res.string.data_too_new_text),
+                text = stringResource(message.text),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

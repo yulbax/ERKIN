@@ -20,7 +20,7 @@ finish-args:
   - --filesystem=xdg-data/flatpak/app:ro
   - --filesystem=xdg-data/applications:ro
   - --filesystem=xdg-data/icons:ro
-  - --filesystem=~/.local/share/erkin:ro
+  - --filesystem=~/.local/share/erkin:create
   - --filesystem=~/.icons:ro
   - --filesystem=xdg-config/kdeglobals:ro
   - --filesystem=xdg-config/gtk-3.0:ro

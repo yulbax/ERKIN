@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.DataFiles
 import io.github.yulbax.erkin.data.ProcessInstalledApps
 import io.github.yulbax.erkin.data.RunningProcess
 import io.github.yulbax.erkin.service.HostProcess
@@ -24,13 +25,13 @@ object WindowsSystem : DesktopSystem {
     override fun executableName(base: String): String = "$base.exe"
 
     override fun instanceSocket(dataDir: File): File =
-        System.getenv("TEMP")?.let { File(it, "erkin-instance.sock") } ?: File(dataDir, "instance.sock")
+        System.getenv("TEMP")?.let { File(it, "erkin-instance.sock") } ?: File(dataDir, DataFiles.INSTANCE_SOCKET)
 
     override fun userDataDir(windowsName: String, unixName: String): File =
         System.getenv("APPDATA")?.let { File(it, windowsName) }
             ?: File(System.getProperty("user.home"), ".local/share/$unixName")
 
-    override fun hostDataDir(unixName: String): File? = null
+    override fun sandboxDataDir(unixName: String): File? = null
 }
 
 object WindowsServiceHost : ServiceHost {

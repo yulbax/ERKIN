@@ -254,6 +254,8 @@
     <string name="exit_confirm_tray">کوچک‌سازی به سینی سیستم</string>
     <string name="data_too_new_title">این نسخه ERKIN از داده‌هایش قدیمی‌تر است</string>
     <string name="data_too_new_text">داده‌های شما با نسخه جدیدتری از ERKIN ذخیره شده‌اند و این نسخه آن‌ها را پاک می‌کند. به‌جای آن نسخه جدیدتر را باز کنید.</string>
+    <string name="running_elsewhere_title">ERKIN از قبل در حال اجراست</string>
+    <string name="running_elsewhere_text">ERKIN در پنجره‌ای دیگر یا در ترمینال باز است. آن را همان‌جا ببندید و سپس این پنجره را دوباره باز کنید.</string>
     <string name="tray_open">باز کردن ERKIN</string>
     <string name="channel_status_no_servers">سروری نیست</string>
     <string name="delete_last_server_message">«%1$s» حذف شود؟ این آخرین سرور است: برنامه‌های کانال VPN به کانال مستقیم منتقل می‌شوند.</string>

@@ -260,6 +260,8 @@
     <string name="exit_confirm_tray">Свернуть в трей</string>
     <string name="data_too_new_title">Эта версия ERKIN устарела для этих данных</string>
     <string name="data_too_new_text">Ваши данные сохранены более новой версией ERKIN, и эта версия их сотрёт. Запустите более новую версию.</string>
+    <string name="running_elsewhere_title">ERKIN уже запущен</string>
+    <string name="running_elsewhere_text">ERKIN уже открыт в другом окне или в терминале. Закройте его там и откройте это окно снова.</string>
     <string name="tray_open">Открыть ERKIN</string>
     <string name="channel_status_no_servers">нет серверов</string>
     <string name="delete_last_server_message">Удалить «%1$s»? Это последний сервер: приложения из канала VPN будут переведены в прямой канал.</string>

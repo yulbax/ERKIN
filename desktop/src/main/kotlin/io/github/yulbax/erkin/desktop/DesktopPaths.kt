@@ -1,19 +1,21 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.data.DataFiles
 import io.github.yulbax.erkin.data.OwnApp
 import io.github.yulbax.erkin.ui.platform.BundledResources
 import java.io.File
+import java.time.LocalDate
 
 object DesktopPaths {
     val isPortable: Boolean = System.getProperty("erkin.portable").toBoolean()
 
     val dataDir: File = adoptLegacyData(desktopSystem.userDataDir("ERKIN", "erkin"), desktopSystem.userDataDir("FRKN", "frkn"))
         .apply { mkdirs() }
-        .also { HostDataImport.into(it, desktopSystem.hostDataDir("erkin")) }
+        .also { SandboxDataMove.into(it, desktopSystem.sandboxDataDir("erkin"), LocalDate.now().toString()) }
 
     val database: File = File(dataDir, AppDatabase.FILE_NAME)
-    val logFile: File = File(dataDir, "erkin.log")
+    val logFile: File = File(dataDir, DataFiles.LOG)
     val languageFile: File = File(dataDir, LANGUAGE_FILE)
     val windowFile: File = File(dataDir, "window")
 
