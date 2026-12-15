@@ -3,7 +3,12 @@ package io.github.yulbax.erkin.desktop
 import io.github.yulbax.erkin.service.ServiceConnectionTable
 import io.github.yulbax.erkin.service.ServiceEngine
 import io.github.yulbax.erkin.service.ServiceLatencyTester
+import io.github.yulbax.erkin.service.ServiceGeoDataStore
 import io.github.yulbax.erkin.service.ServiceRuleListStore
+import io.github.yulbax.erkin.geodata.GeoDatabase
+import io.github.yulbax.erkin.vpn.BackgroundRefresher
+import io.github.yulbax.erkin.vpn.RuleDownloads
+import io.github.yulbax.erkin.vpn.StoredRuleDownloads
 import io.github.yulbax.erkin.service.ServiceSiteTester
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
@@ -123,6 +128,9 @@ val desktopModule = module {
     }
     single<VersionInfo> { DesktopVersionInfo(get()) }
     single { RuleListDatabase(desktopRuleListStore(get()), get<AppDatabase>().ruleListDao(), get()) }
+    single { GeoDatabase(desktopGeoDataStore(get()), get<AppDatabase>().geoBaseDao(), get()) }
+    single<RuleDownloads> { StoredRuleDownloads(get(), get(), get()) }
+    single { BackgroundRefresher(get(), get(), get(), get(), get(), get()) }
     single { ServerLatencyProbe(get(), { get<VpnStateRepository>().stats.value.byeDpiPort }, ServiceLatencyTester(get<DesktopService>())) }
     single { ConnectionMonitor(ServiceConnectionTable(get<DesktopService>()), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<InstalledAppsSource>(createdAtStart = true) {
@@ -171,6 +179,14 @@ val desktopModule = module {
     single { UpdateDownloader(get()) }
     single<UpdatePlatform> { DesktopUpdatePlatform(get(), get()) }
 }
+
+private fun desktopGeoDataStore(service: DesktopService) = ServiceGeoDataStore(
+    service = service,
+    staging = Path(DesktopPaths.dataDir.path, GEO_STAGING_DIR),
+    modifiedAt = { path -> File(path.toString()).takeIf(File::isFile)?.lastModified() }
+)
+
+private const val GEO_STAGING_DIR = "geodata"
 
 private fun desktopRuleListStore(service: DesktopService) = ServiceRuleListStore(
     service = service,

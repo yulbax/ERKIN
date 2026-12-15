@@ -55,8 +55,8 @@ class BackupFormatHistoryTest {
         val chain = requireNotNull(read(6).servers).single { it.type == "chain" }
         assertEquals(chain.id, active(6).mainServer)
         val rule = active(6).rules.single()
-        assertEquals(RuleMatch.RULE_SET.wire, rule.type)
-        assertEquals(RuleLists.country("RU").url, rule.value)
+        assertEquals(RuleMatch.COUNTRY.wire, rule.type)
+        assertEquals("RU", rule.value)
     }
 
     @Test

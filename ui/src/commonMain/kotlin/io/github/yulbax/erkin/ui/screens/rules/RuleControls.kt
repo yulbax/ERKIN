@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListFailure
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -49,6 +50,7 @@ import io.github.yulbax.erkin.ui.components.AllAppsIcon
 import io.github.yulbax.erkin.ui.components.AppIcon
 import io.github.yulbax.erkin.ui.components.ConnectionTypeIcon
 import io.github.yulbax.erkin.ui.components.GroupCard
+import io.github.yulbax.erkin.ui.components.formatBytes
 import io.github.yulbax.erkin.ui.components.label
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.res.*
@@ -199,6 +201,10 @@ internal fun RuleDialog(
                 selected = text,
                 onSelect = { text = it },
                 onOpenRuleSets = onOpenRuleSets
+            )
+            RuleInput.Country -> GroupCard(
+                itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                items = listOf { CountryPicker(code = text, onSelect = { text = it }, modifier = Modifier.fillMaxWidth()) }
             )
             RuleInput.Text -> {
                 GroupCard(
@@ -402,6 +408,22 @@ internal fun RuleListState.textColor(): Color =
     if (!downloading && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
 
 @Composable
+internal fun GeoBaseState.text(): String {
+    val error = error
+    val updatedAt = updatedAt
+    return when {
+        downloading -> stringResource(Res.string.rule_list_downloading)
+        error != null -> error.text()
+        updatedAt != null -> stringResource(Res.string.geo_base_info, formatBytes(bytes), updatedAt.date())
+        else -> stringResource(Res.string.rule_list_missing)
+    }
+}
+
+@Composable
+internal fun GeoBaseState.textColor(): Color =
+    if (!downloading && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+
+@Composable
 internal fun RuleListError.text(): String = when (failure) {
     RuleListFailure.DOWNLOAD -> stringResource(Res.string.rule_list_failed_download, detail.orEmpty())
     RuleListFailure.NOT_A_LIST -> stringResource(Res.string.rule_list_failed_not_a_list)
@@ -412,7 +434,7 @@ internal fun RuleListError.text(): String = when (failure) {
     RuleListFailure.SAVE -> stringResource(Res.string.rule_list_failed_save, detail.orEmpty())
 }
 
-private fun Long.date(): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(this))
+internal fun Long.date(): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(this))
 
 @Composable
 internal fun RuleMatch.label(): String = stringResource(ui.label)

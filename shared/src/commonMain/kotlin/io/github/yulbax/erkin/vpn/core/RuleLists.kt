@@ -24,39 +24,13 @@ data class RuleListSource(val url: String, val kind: RuleSetKind?)
 
 object RuleLists {
     const val DIRECTORY = "lists"
-    const val COUNTRY_URL_PREFIX = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/"
-    const val COUNTRY_URL_SUFFIX = ".mrs"
-    const val COUNTRY_DOMAINS_URL_PREFIX = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/"
-    private val COUNTRY_DOMAIN_LISTS = mapOf(
-        "RU" to "category-ru",
-        "IR" to "category-ir",
-        "PT" to "category-pt",
-        "TM" to "category-tm",
-        "CN" to "cn"
-    )
     private const val KEY_BYTES = 8
     private const val EXTENSION = "mrs"
 
     fun url(rule: RoutingRule): String? = when (rule.match) {
         RuleMatch.RULE_SET -> rule.value
-        RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR -> null
+        RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.COUNTRY -> null
     }
-
-    fun country(code: String): RuleListSource =
-        RuleListSource(COUNTRY_URL_PREFIX + code.lowercase() + COUNTRY_URL_SUFFIX, RuleSetKind.IPCIDR)
-
-    fun geoSite(name: String): RuleListSource =
-        RuleListSource(COUNTRY_DOMAINS_URL_PREFIX + name.lowercase() + COUNTRY_URL_SUFFIX, RuleSetKind.DOMAIN)
-
-    fun parts(source: RuleListSource): List<RuleListSource> {
-        val domains = countryOf(source.url)?.let(COUNTRY_DOMAIN_LISTS::get) ?: return listOf(source)
-        return listOf(RuleListSource(COUNTRY_DOMAINS_URL_PREFIX + domains + COUNTRY_URL_SUFFIX, RuleSetKind.DOMAIN), source)
-    }
-
-    fun countryOf(url: String): String? =
-        url.takeIf { it.startsWith(COUNTRY_URL_PREFIX) && it.endsWith(COUNTRY_URL_SUFFIX) }
-            ?.removePrefix(COUNTRY_URL_PREFIX)?.removeSuffix(COUNTRY_URL_SUFFIX)
-            ?.let(RuleValues.Country::normalize)
 
     fun key(url: String): String =
         SHA256().digest(url.encodeToByteArray()).copyOf(KEY_BYTES).toHexString()

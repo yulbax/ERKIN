@@ -143,6 +143,13 @@
     <string name="vpn_establishing_tunnel">در حال برقراری تونل</string>
     <string name="vpn_checking_connectivity">در حال بررسی اتصال</string>
     <string name="vpn_tap_to_disconnect">برای قطع بزنید</string>
+    <string name="vpn_loading_rules">در حال بارگیری قوانین</string>
+    <string name="vpn_loading_rules_hint">برنامه‌ها پس از بارگیری قوانین متصل می‌شوند</string>
+    <string name="vpn_loading_rules_progress">در حال بارگیری قوانین…</string>
+    <string name="vpn_rules_failed">قوانین بارگیری نشدند</string>
+    <string name="vpn_rules_failed_hint">این قوانین را غیرفعال کنید یا سرور را عوض کنید</string>
+    <string name="vpn_rules_failed_more">%1$s و %2$d مورد دیگر</string>
+    <string name="vpn_rules_subscription">قوانین اشتراک</string>
     <string name="toggle_connection_cd">تغییر وضعیت اتصال</string>
     <string name="channel_status_off">خاموش</string>
     <string name="channel_status_choose_lists">فهرست‌ها را انتخاب کنید</string>
@@ -324,6 +331,8 @@
     <string name="back">بازگشت</string>
     <string name="rule_type_set">مجموعه قوانین: دامنه‌ها یا آدرس‌های IP از یک فهرست دانلودشده</string>
     <string name="rule_type_set_short">مجموعه</string>
+    <string name="rule_type_country">کشور: سایت‌ها و آدرس‌های IP کشور</string>
+    <string name="rule_type_country_short">کشور</string>
     <string name="rule_set_choose">یک مجموعه انتخاب کنید</string>
     <string name="rule_sets_title">مجموعه‌های قوانین</string>
     <string name="rule_sets_none">هنوز مجموعه‌ای وجود ندارد. از کاتالوگ دانلود کنید یا مجموعه خود را اضافه کنید.</string>
@@ -337,9 +346,14 @@
     <string name="rule_sets_group_services">سرویس‌ها</string>
     <string name="rule_sets_group_telemetry">تله‌متری</string>
     <string name="rule_sets_countries">کشورها</string>
-    <string name="rule_sets_countries_description">آدرس‌های IP یک کشور، از MetaCubeX.</string>
+    <string name="rule_sets_countries_description">سایت‌ها (در صورت وجود) و آدرس‌های IP یک کشور، از پایگاه‌های داده جغرافیایی MetaCubeX.</string>
     <string name="rule_sets_pick_country">انتخاب کشور</string>
-    <string name="rule_set_country">%1$s (آدرس‌های IP)</string>
+    <string name="geo_bases">پایگاه‌های داده جغرافیایی</string>
+    <string name="geo_bases_description">پایگاه‌های داده سایت‌ها و آدرس‌های IP از MetaCubeX. هنگامی که قانونی به آن‌ها نیاز دارد دانلود می‌شوند و روزی یک بار به‌روزرسانی می‌شوند.</string>
+    <string name="geo_base_site">سایت‌ها بر اساس دسته</string>
+    <string name="geo_base_ip">آدرس‌های IP کشورها</string>
+    <string name="geo_base_asn">شبکه‌های ارائه‌دهندگان (ASN)</string>
+    <string name="geo_base_info">%1$s، به‌روزرسانی %2$s</string>
     <string name="rule_set_download">دانلود</string>
     <string name="rule_set_source">منبع</string>
     <string name="rule_set_link">پیوند</string>
@@ -427,7 +441,6 @@
     <string name="subscription_rules_apply_hint">تا زمانی که سروری از این اشتراک وصل است. بعد از قوانین شما و پیش از کانال‌های برنامه‌ها قرار می‌گیرند.</string>
     <string name="subscription_rules_skipped_title">ردشده · %1$d</string>
     <string name="subscription_rules_waiting_list">در انتظار دانلود فهرست</string>
-    <string name="subscription_rules_skip_geodata">به پایگاه داده جغرافیایی نیاز دارد که ERKIN ندارد</string>
     <string name="subscription_rules_skip_unsupported">نوع قانون پشتیبانی نمی‌شود</string>
     <string name="subscription_rules_skip_no_target">گروه سیاست مقصد قابل استفاده‌ای ندارد</string>
     <string name="subscription_rules_skip_no_provider">فهرست قوانین وجود ندارد یا دانلود نمی‌شود</string>

@@ -377,54 +377,59 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
-    fun ruleListsAndCountriesBecomeLocalProvidersInTheRulesPosition() {
+    fun ruleListsBecomeLocalProvidersAndCountriesGeoRulesInTheRulesPosition() {
         val url = "https://example.com/ads.txt"
-        val countryUrl = RuleLists.country("RU").url
-        val country = RoutingRule(RuleMatch.RULE_SET, countryUrl, RuleTarget.DIRECT)
         val rules = listOf(
             RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN),
             RoutingRule(RuleMatch.RULE_SET, url, RuleTarget.BLOCK),
-            country
+            RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT),
+            RoutingRule(RuleMatch.COUNTRY, "DE", RuleTarget.VPN)
         )
         val engine = engine(listOf(vless), "p1", listOf("org.dpi"), emptyList(), rules = rules).copy(
-            ruleLists = mapOf(url to setOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR), countryUrl to setOf(RuleSetKind.IPCIDR))
+            ruleLists = mapOf(url to setOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR)),
+            countrySites = mapOf("RU" to "category-ru")
         )
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE)).jsonObject
         val domains = RuleLists.providerName(url, RuleSetKind.DOMAIN)
         val cidrs = RuleLists.providerName(url, RuleSetKind.IPCIDR)
-        val countryCidrs = RuleLists.providerName(countryUrl, RuleSetKind.IPCIDR)
 
         val all = config.rules()
         val first = all.indexOf("DOMAIN,a.example,p1")
         assertEquals(
-            listOf("RULE-SET,$domains,REJECT", "RULE-SET,$cidrs,REJECT", "RULE-SET,$countryCidrs,DIRECT"),
-            all.subList(first + 1, first + 4)
+            listOf(
+                "RULE-SET,$domains,REJECT",
+                "RULE-SET,$cidrs,REJECT",
+                "GEOSITE,category-ru,DIRECT",
+                "GEOIP,ru,DIRECT",
+                "GEOIP,de,p1"
+            ),
+            all.subList(first + 1, first + 6)
         )
-        assertFalse(all.any { it.startsWith("GEOIP") })
         val provider = config.getValue("rule-providers").jsonObject.getValue(domains).jsonObject
         assertEquals("file", provider.getValue("type").jsonPrimitive.content)
         assertEquals("domain", provider.getValue("behavior").jsonPrimitive.content)
         assertEquals("mrs", provider.getValue("format").jsonPrimitive.content)
         assertEquals(RuleLists.path(url, RuleSetKind.DOMAIN), provider.getValue("path").jsonPrimitive.content)
+        assertEquals(setOf(domains, cidrs), config.getValue("rule-providers").jsonObject.keys)
         assertFalse("rule-providers" in build(rules = rules.take(1)))
     }
 
     @Test
-    fun aListsDomainRuleComesBeforeItsAddressRule() {
-        val countryUrl = RuleLists.country("RU").url
-        val rules = listOf(RoutingRule(RuleMatch.RULE_SET, countryUrl, RuleTarget.DIRECT))
-        val engine = engine(listOf(vless), "p1", listOf("org.dpi"), emptyList(), rules = rules)
-            .copy(ruleLists = mapOf(countryUrl to setOf(RuleSetKind.IPCIDR, RuleSetKind.DOMAIN)))
+    fun aClosedConfigLetsOnlyErkinsOwnTrafficThrough() {
+        val url = "https://example.com/ads.txt"
+        val rules = listOf(RoutingRule(RuleMatch.RULE_SET, url, RuleTarget.BLOCK))
+        val engine = engine(listOf(vless), "p1", listOf("org.dpi"), listOf("org.vpn"), rules = rules)
+            .copy(ruleLists = mapOf(url to setOf(RuleSetKind.DOMAIN)), loading = true)
 
-        val listed = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE)).jsonObject.rules().filter { it.startsWith("RULE-SET") }
+        val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE)).jsonObject
+        val desktop = Json.parseToJsonElement(
+            MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Desktop(DesktopOs.LINUX, listOf("ciadpi")))
+        ).jsonObject
 
-        assertEquals(
-            listOf(
-                "RULE-SET,${RuleLists.providerName(countryUrl, RuleSetKind.DOMAIN)},DIRECT",
-                "RULE-SET,${RuleLists.providerName(countryUrl, RuleSetKind.IPCIDR)},DIRECT"
-            ),
-            listed
-        )
+        assertEquals(listOf("IN-NAME,probe-in,p1", "MATCH,REJECT"), config.rules())
+        assertFalse("rule-providers" in config)
+        assertEquals("MATCH,REJECT", desktop.rules().last())
+        assertTrue(desktop.rules().none { it.startsWith("RULE-SET") || it.contains("org.vpn") })
     }
 
     @Test

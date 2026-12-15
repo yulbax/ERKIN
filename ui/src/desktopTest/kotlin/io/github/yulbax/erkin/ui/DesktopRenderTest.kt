@@ -3,7 +3,12 @@ package io.github.yulbax.erkin.ui
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.data.Palette
+import io.github.yulbax.erkin.data.geo.GeoBaseEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoDataStore
+import io.github.yulbax.erkin.geodata.GeoDatabase
+import io.github.yulbax.erkin.vpn.PendingRule
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.rulelist.InstalledSet
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
@@ -180,6 +185,7 @@ class DesktopRenderTest {
                     single { ServerRepository(get(), get(), get(), get()) }
                     single { ProfileRepository(get(), PlatformChannels(ConnectionType.DIRECT)) }
                     single { DueSubscriptionRefresher(get(), get()) }
+                    single { GeoDatabase(TestGeoStore, get<AppDatabase>().geoBaseDao()) }
                     single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass = true) }
                     single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), get(), get())) { _, _, _, _, _, _ -> "{}" } }
                     single { ProbeResults() }
@@ -230,12 +236,10 @@ class DesktopRenderTest {
             val custom = "https://example.com/lists/blocked.txt"
             database.ruleListDao().upsert(RuleListEntity(ads, title = "HaGeZi's Multi NORMAL", entries = 164947))
             database.ruleListDao().upsert(RuleListEntity(custom, failure = RuleListFailure.NOT_A_LIST.wire))
-            database.ruleListDao().upsert(RuleListEntity(RuleLists.country("RU").url, entries = 25194, kind = RuleSetKind.IPCIDR.behavior))
             File(ruleLists.dir, RuleLists.fileName(ads, RuleSetKind.DOMAIN)).writeText("")
-            File(ruleLists.dir, RuleLists.fileName(RuleLists.country("RU").url, RuleSetKind.IPCIDR)).writeText("")
             val rules = get<RoutingRuleRepository>()
             rules.add(active(), RuleMatch.RULE_SET, ads, RuleTarget.BLOCK)
-            rules.add(active(), RuleMatch.RULE_SET, RuleLists.country("RU").url, RuleTarget.DIRECT)
+            rules.add(active(), RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
             rules.add(active(), RuleMatch.RULE_SET, custom, RuleTarget.VPN)
             rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.BYEDPI)
         }
@@ -294,6 +298,29 @@ class DesktopRenderTest {
             render("palette-${palette.wire}-light", width = 420, height = 860, palette = palette) { MainScreen(updates = updates) }
         }
         render("palette-catppuccin-settings-dark", width = 420, height = 860, dark = true, palette = Palette.CATPPUCCIN) { Settings() }
+    }
+
+    @Test
+    fun rendersTheRulesLoadingStates() {
+        val repository = get<VpnStateRepository>()
+        repository.update(VpnState.LoadingRules())
+        repository.updateStats { it.copy(loadingRules = true, rulesProgress = 0.4f) }
+        render("connection-loading-rules", width = 420, height = 860) { MainScreen() }
+        repository.update(VpnState.LoadingRules(listOf(PendingRule.Country("RU"), PendingRule.RuleList("https://example.com/ads.txt"), PendingRule.Subscription("Home"))))
+        render("connection-rules-failed", width = 420, height = 860) { MainScreen() }
+        repository.update(VpnState.Connected(80))
+        render("connection-connected-loading-rules", width = 420, height = 860) { MainScreen() }
+    }
+
+    @Test
+    fun rendersTheGeoBases() {
+        runBlocking {
+            val dao = database.geoBaseDao()
+            dao.upsert(GeoBaseEntity(GeoBase.SITE.wire, codes = "ru,us,cn", bytes = 5_400_000))
+            dao.upsert(GeoBaseEntity(GeoBase.IP.wire, codes = "ru,us,cn", bytes = 3_900_000))
+            dao.upsert(GeoBaseEntity(GeoBase.ASN.wire, failure = RuleListFailure.DOWNLOAD.wire, failureDetail = "timeout"))
+        }
+        render("rule-sets-geo", width = 420, height = 1900) { RuleSets() }
     }
 
     @Test
@@ -549,6 +576,12 @@ class DesktopRenderTest {
 
     private val ruleLists = TestRuleLists()
 
+    private object TestGeoStore : GeoDataStore {
+        override fun installedAt(base: GeoBase): Long? = INSTALLED_AT
+        override fun stagingDir(): Path = Path(Files.createTempDirectory("geo").toString())
+        override suspend fun install(base: GeoBase, source: Path): Set<String> = emptySet()
+    }
+
     private class TestRuleLists : RuleListStore {
         val dir: File = Files.createTempDirectory("rule-lists").toFile()
         override fun installedAt(fileName: String): Long? = File(dir, fileName).takeIf(File::isFile)?.lastModified()
@@ -559,6 +592,7 @@ class DesktopRenderTest {
     }
 
     private companion object {
+        const val INSTALLED_AT = 1_765_000_000_000L
         const val DOC_SCREENSHOTS = "erkin.docScreenshots"
         const val WEBP_QUALITY = 90
         const val CONNECTION_TABLE = """{"rows":[

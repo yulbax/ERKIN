@@ -21,6 +21,11 @@ import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.update.UpdateChecker
 import io.github.yulbax.erkin.update.UpdatePlatform
 import io.github.yulbax.erkin.vpn.mihomo.AndroidRuleListStore
+import io.github.yulbax.erkin.vpn.mihomo.AndroidGeoDataStore
+import io.github.yulbax.erkin.geodata.GeoDatabase
+import io.github.yulbax.erkin.vpn.BackgroundRefresher
+import io.github.yulbax.erkin.vpn.RuleDownloads
+import io.github.yulbax.erkin.vpn.StoredRuleDownloads
 import io.github.yulbax.erkin.update.UpdateDownloader
 import io.github.yulbax.erkin.util.AndroidDeviceIdentity
 import io.github.yulbax.erkin.util.AppLog
@@ -131,15 +136,32 @@ class AppModule {
         RuleListDatabase(AndroidRuleListStore(context.applicationContext), database.ruleListDao(), route)
 
     @Single
+    fun geoDatabase(context: Context, database: AppDatabase, route: DownloadRoute, log: AppLog): GeoDatabase =
+        GeoDatabase(AndroidGeoDataStore(context.applicationContext, log), database.geoBaseDao(), route)
+
+    @Single
+    fun ruleDownloads(ruleLists: RuleListDatabase, geo: GeoDatabase, log: AppLog): RuleDownloads = StoredRuleDownloads(ruleLists, geo, log)
+
+    @Single
+    fun backgroundRefresher(
+        subscriptions: DueSubscriptionRefresher,
+        servers: ServerRepository,
+        ruleLists: RuleListDatabase,
+        geo: GeoDatabase,
+        commands: VpnCommandBus,
+        log: AppLog
+    ): BackgroundRefresher = BackgroundRefresher(subscriptions, servers, ruleLists, geo, commands, log)
+
+    @Single
     fun vpnSessionFactory(
         store: VpnSessionStore,
         stateRepository: VpnStateRepository,
-        ruleLists: RuleListDatabase,
+        downloads: RuleDownloads,
         route: DownloadRoute,
         siteCheck: ByeDpiSiteCheck,
         log: AppLog,
         checks: ServerChecks
-    ): VpnSessionFactory = VpnSessionFactory(store, stateRepository, ruleLists, route, siteCheck, log, checks)
+    ): VpnSessionFactory = VpnSessionFactory(store, stateRepository, downloads, route, siteCheck, log, checks)
 
     @Single
     fun serverChecks(latency: ServerLatencyProbe, results: ProbeResults, log: AppLog): ServerChecks =

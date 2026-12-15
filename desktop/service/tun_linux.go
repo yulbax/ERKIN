@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/user"
 	"slices"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -45,6 +46,7 @@ const (
 )
 
 type userTunnel struct {
+	mutex     sync.Mutex
 	bus       *dbus.Conn
 	active    dbus.ObjectPath
 	profile   dbus.ObjectPath
@@ -296,7 +298,7 @@ func (t *userTunnel) waitUntilReady() error {
 	return errors.New("the connection did not come up in time")
 }
 
-func (t *userTunnel) followResolvers(apply func(config string)) {
+func (t *userTunnel) followResolvers(changed func()) {
 	err := t.bus.AddMatchSignal(
 		dbus.WithMatchObjectPath(dnsManagerPath),
 		dbus.WithMatchInterface(propertiesInterface),
@@ -313,15 +315,29 @@ func (t *userTunnel) followResolvers(apply func(config string)) {
 			if change.Path != dnsManagerPath {
 				continue
 			}
-			if adopted, changed := t.adoptResolvers(networkResolvers(t.bus, t.name)); changed {
-				log.Warnln("[DNS] network resolvers changed to %v", t.resolvers)
-				apply(adopted)
+			next := networkResolvers(t.bus, t.name)
+			if _, adopted := t.adoptResolvers(next); adopted {
+				log.Warnln("[DNS] network resolvers changed to %v", next)
+				changed()
 			}
 		}
 	}()
 }
 
+func (t *userTunnel) adopt(config string) (string, error) {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+	adopted, err := adoptTun(config, t.fd, t.resolvers)
+	if err != nil {
+		return "", err
+	}
+	t.config = config
+	return adopted, nil
+}
+
 func (t *userTunnel) adoptResolvers(resolvers []string) (string, bool) {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
 	if len(resolvers) == 0 || slices.Equal(slices.Sorted(slices.Values(resolvers)), slices.Sorted(slices.Values(t.resolvers))) {
 		return "", false
 	}

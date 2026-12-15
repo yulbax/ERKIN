@@ -144,43 +144,6 @@ class RuleListDatabaseTest {
     }
 
     @Test
-    fun aCountryListAlsoInstallsItsDomainList() = runBlocking {
-        val country = RuleListSource(serve("/geoip/ru.mrs", MRS).url, RuleSetKind.IPCIDR)
-        val domains = RuleListSource(serve("/geosite/category-ru.mrs", MRS).url, RuleSetKind.DOMAIN)
-        val countries = RuleListDatabase(store, database.ruleListDao(), parts = { if (it.url == country.url) listOf(domains, it) else listOf(it) })
-
-        assertTrue(countries.add(country).isSuccess)
-
-        assertEquals(setOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR), countries.installed(country.url)?.kinds)
-        assertNull(countries.installed(domains.url))
-    }
-
-    @Test
-    fun aCountryListWithoutItsDomainPartIsRefreshedEvenWhenFresh() = runBlocking {
-        val country = RuleListSource(serve("/geoip/ru.mrs", MRS).url, RuleSetKind.IPCIDR)
-        assertTrue(lists.add(country).isSuccess)
-        val domains = RuleListSource(serve("/geosite/category-ru.mrs", MRS).url, RuleSetKind.DOMAIN)
-        val countries = RuleListDatabase(store, database.ruleListDao(), parts = { if (it.url == country.url) listOf(domains, it) else listOf(it) })
-
-        assertTrue(countries.refreshStale())
-
-        assertEquals(setOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR), countries.installed(country.url)?.kinds)
-        assertFalse(countries.refreshStale())
-    }
-
-    @Test
-    fun aMissingDomainPartFailsTheCountryAndKeepsItsAddresses() = runBlocking {
-        val country = RuleListSource(serve("/geoip/ru.mrs", MRS).url, RuleSetKind.IPCIDR)
-        assertTrue(lists.add(country).isSuccess)
-        val domains = RuleListSource(url("/geosite/missing.mrs"), RuleSetKind.DOMAIN)
-        val countries = RuleListDatabase(store, database.ruleListDao(), parts = { if (it.url == country.url) listOf(domains, it) else listOf(it) })
-
-        assertTrue(countries.download(country.url).isFailure)
-
-        assertEquals(setOf(RuleSetKind.IPCIDR), countries.installed(country.url)?.kinds)
-    }
-
-    @Test
     fun aDeletedSetLeavesTheLibrary() = runBlocking {
         val kept = serve("/kept.txt", "kept.example.com\n")
         val dropped = serve("/dropped.txt", "dropped.example.com\n")
@@ -198,17 +161,16 @@ class RuleListDatabaseTest {
     fun managedListsAreInstalledWithoutJoiningTheLibraryAndOnlyRefreshedWhenStaleOrMissing() = runBlocking {
         val managed = ManagedList(serve("/geoip/ru.mrs", MRS).url, RuleSetKind.IPCIDR)
         val broken = ManagedList(url("/missing.mrs"), RuleSetKind.DOMAIN)
-        val countries = RuleListDatabase(store, database.ruleListDao(), parts = { listOf(it, it.copy(kind = RuleSetKind.DOMAIN)) })
 
-        assertTrue(countries.refreshManaged(listOf(managed, broken)))
+        assertTrue(lists.refreshManaged(listOf(managed, broken)))
 
-        assertEquals(setOf(RuleSetKind.IPCIDR), countries.installed(managed.url)?.kinds)
-        assertNull(countries.installed(broken.url))
-        assertEquals(setOf(managed), countries.installedAmong(listOf(managed, broken)).first())
-        assertTrue(countries.states.first().isEmpty())
-        assertFalse(countries.refreshManaged(listOf(managed)))
+        assertEquals(setOf(RuleSetKind.IPCIDR), lists.installed(managed.url)?.kinds)
+        assertNull(lists.installed(broken.url))
+        assertEquals(setOf(managed), lists.installedAmong(listOf(managed, broken)).first())
+        assertTrue(lists.states.first().isEmpty())
+        assertFalse(lists.refreshManaged(listOf(managed)))
         store.modifiedAt(managed.url, System.currentTimeMillis() - RuleListDatabase.REFRESH_AFTER.inWholeMilliseconds)
-        assertTrue(countries.refreshManaged(listOf(managed)))
+        assertTrue(lists.refreshManaged(listOf(managed)))
     }
 
     private val MRS = byteArrayOf(0x28, 0xB5.toByte(), 0x2F, 0xFD.toByte(), 0x01)

@@ -1,11 +1,12 @@
 package io.github.yulbax.erkin.ui.screens.rules
 
 import androidx.compose.runtime.Composable
+import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetGroup
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetPreset
-import io.github.yulbax.erkin.vpn.core.RuleLists
+import io.github.yulbax.erkin.vpn.PendingRule
 import java.net.URI
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -30,12 +31,18 @@ internal val RuleSetPreset.label: StringResource
         RuleSetPreset.SAMSUNG -> Res.string.rule_set_samsung
     }
 
+internal val GeoBase.label: StringResource
+    get() = when (this) {
+        GeoBase.SITE -> Res.string.geo_base_site
+        GeoBase.IP -> Res.string.geo_base_ip
+        GeoBase.ASN -> Res.string.geo_base_asn
+    }
+
 @Composable
 internal fun ruleSetName(url: String, state: RuleListState?): String {
     state?.name?.let { return it }
     RuleSetPreset.of(url)?.let { return stringResource(it.label) }
     RuleSetPreset.extraOf(url)?.let { return "${stringResource(it.label)} ($IP_SUFFIX)" }
-    RuleLists.countryOf(url)?.let { return stringResource(Res.string.rule_set_country, countryName(it)) }
     return state?.title ?: linkName(url)
 }
 
@@ -47,3 +54,19 @@ internal fun linkName(url: String): String {
 }
 
 internal fun linkHost(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
+
+private const val PENDING_NAMES_SHOWN = 2
+
+@Composable
+private fun PendingRule.name(): String = when (this) {
+    is PendingRule.RuleList -> ruleSetName(url, null)
+    is PendingRule.Country -> countryName(code)
+    is PendingRule.Subscription -> name.ifBlank { stringResource(Res.string.vpn_rules_subscription) }
+}
+
+@Composable
+internal fun pendingRulesText(rules: List<PendingRule>): String {
+    val names = rules.take(PENDING_NAMES_SHOWN).map { it.name() }.joinToString(", ")
+    val rest = rules.size - PENDING_NAMES_SHOWN
+    return if (rest > 0) stringResource(Res.string.vpn_rules_failed_more, names, rest) else names
+}

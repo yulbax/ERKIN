@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +46,7 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.screens.apps.channelColor
 import io.github.yulbax.erkin.ui.screens.apps.channelTint
 import io.github.yulbax.erkin.ui.screens.apps.warningColor
+import io.github.yulbax.erkin.ui.screens.rules.pendingRulesText
 import androidx.compose.ui.graphics.compositeOver
 import io.github.yulbax.erkin.ui.components.formatRate
 import io.github.yulbax.erkin.vpn.ConnectionStats
@@ -61,10 +64,11 @@ internal fun ConnectionCard(
     modifier: Modifier = Modifier,
     server: String? = null
 ) {
-    val busy = state.isBusy
+    val failedRules = (state as? VpnState.LoadingRules)?.failed.orEmpty()
+    val busy = state.isBusy && failedRules.isEmpty()
     val tone = when {
         state is VpnState.Error -> CardTone.ERROR
-        busy || state is VpnState.ChannelDown -> CardTone.BUSY
+        state.isBusy || state is VpnState.ChannelDown -> CardTone.BUSY
         connected -> CardTone.ON
         else -> CardTone.OFF
     }
@@ -78,6 +82,7 @@ internal fun ConnectionCard(
         VpnState.Disconnected -> stringResource(Res.string.vpn_disconnected)
         VpnState.Connecting -> stringResource(Res.string.vpn_connecting)
         VpnState.Verifying -> stringResource(Res.string.vpn_verifying)
+        is VpnState.LoadingRules -> stringResource(if (failedRules.isEmpty()) Res.string.vpn_loading_rules else Res.string.vpn_rules_failed)
         is VpnState.Connected -> stringResource(Res.string.vpn_connected)
         is VpnState.ChannelDown -> stringResource(Res.string.vpn_server_down)
         is VpnState.Error -> stringResource(Res.string.vpn_not_connected)
@@ -86,13 +91,18 @@ internal fun ConnectionCard(
         VpnState.Disconnected -> server ?: stringResource(Res.string.vpn_tap_to_connect)
         VpnState.Connecting -> stringResource(Res.string.vpn_establishing_tunnel)
         VpnState.Verifying -> stringResource(Res.string.vpn_checking_connectivity)
-        is VpnState.Connected -> stringResource(Res.string.vpn_tap_to_disconnect)
+        is VpnState.LoadingRules -> if (failedRules.isEmpty()) stringResource(Res.string.vpn_loading_rules_hint) else pendingRulesText(failedRules)
+        is VpnState.Connected -> stringResource(if (stats.loadingRules) Res.string.vpn_loading_rules_progress else Res.string.vpn_tap_to_disconnect)
         is VpnState.ChannelDown -> when (state.channel) {
             HealthChannel.VPN -> stringResource(Res.string.vpn_server_down_hint)
             HealthChannel.BYEDPI -> stringResource(Res.string.byedpi_down_hint)
         }
         is VpnState.Error -> state.failure.text()
     }
+    val hint = if (failedRules.isEmpty()) null else stringResource(Res.string.vpn_rules_failed_hint)
+    val loadingRules = state is VpnState.LoadingRules && failedRules.isEmpty()
+    val knownProgress = stats.rulesProgress
+    val rulesProgress by animateFloatAsState(if (loadingRules) knownProgress ?: 0f else 0f, tween(300), label = "rulesProgress")
     val shape = RoundedCornerShape(CONNECTION_CARD_CORNER)
     Box(
         modifier = modifier
@@ -127,12 +137,29 @@ internal fun ConnectionCard(
                 )
                 val showSpeed = connected && (stats.vpnUp || stats.byedpiUp)
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (showSpeed) {
-                        "↓ ${formatRate(stats.downlink)}   ↑ ${formatRate(stats.uplink)}"
-                    } else " ",
+                if (loadingRules) {
+                    Box(Modifier.height(LOADING_LINE_HEIGHT), contentAlignment = Alignment.Center) {
+                        val trackColor = content.copy(alpha = 0.2f)
+                        if (knownProgress == null) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = content, trackColor = trackColor)
+                        } else LinearProgressIndicator(
+                            progress = { rulesProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = content,
+                            trackColor = trackColor,
+                            drawStopIndicator = {}
+                        )
+                    }
+                } else Text(
+                    text = when {
+                        hint != null -> hint
+                        showSpeed -> "↓ ${formatRate(stats.downlink)}   ↑ ${formatRate(stats.uplink)}"
+                        else -> " "
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = content.copy(alpha = if (showSpeed) 0.85f else 0f)
+                    color = content.copy(alpha = if (showSpeed || hint != null) 0.85f else 0f),
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
                 )
             }
 
@@ -187,6 +214,7 @@ private fun PowerToggle(
 
 internal val CONNECTION_CARD_CORNER = 28.dp
 private val CARD_SHADOW = 6.dp
+private val LOADING_LINE_HEIGHT = 16.dp
 
 private class ToneColors(val card: Paint, val button: Paint)
 

@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.data.server.MainServer
-import io.github.yulbax.erkin.rulelist.InstalledRuleList
+import io.github.yulbax.erkin.rulelist.Transfer
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ByeDpiArgs
 import io.github.yulbax.erkin.vpn.core.ByeDpiProcess
@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -39,7 +41,7 @@ class VpnSession(
     private val scope: CoroutineScope,
     private val requestWork: (Command) -> Unit,
     private val onByeDpiExit: (run: Long, code: Int) -> Unit,
-    private val ruleLists: (String) -> InstalledRuleList? = { null },
+    private val downloads: RuleDownloads = RuleDownloads.None,
     private val downloadRoute: DownloadRoute? = null
 ) {
     private enum class Phase { Idle, Starting, Running, Stopping }
@@ -57,6 +59,9 @@ class VpnSession(
     private var routeWatchJob: Job? = null
     private var byeDpiCheckJob: Job? = null
     private var failoverJob: Job? = null
+    private var downloadJob: Job? = null
+    @Volatile private var pending = PendingDownloads()
+    @Volatile private var round: DownloadRound? = null
     @Volatile private var serverAnswered = false
     private val missedChecks = MissedChecks()
     private val recovery = RecoveryLadder()
@@ -83,7 +88,8 @@ class VpnSession(
         missedChecks.toSwitch = inputs.missesToSwitch
         byeDpiArgs = ByeDpiArgs.parse(inputs.profile.byeDpiArgs)
         byeDpiPort = freeLoopbackPort()
-        val config = EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists)
+        val composed = compose(inputs)
+        val config = if (composed.pending.isEmpty) composed else composed.closed()
         log.i(
             TAG,
             "config: server='${config.configName}' servers=${config.engineConfig.proxies.size} " +
@@ -96,9 +102,15 @@ class VpnSession(
         commit(config)
         phase = Phase.Running
         log.i(TAG, "engine started")
-        stateRepository.update(VpnState.Verifying)
         watchRouting()
-        startHealth()
+        followDownloads(composed)
+        if (config.isClosed) {
+            log.i(TAG, "rules are still downloading; only ERKIN's own traffic passes")
+            stateRepository.update(VpnState.LoadingRules())
+        } else {
+            stateRepository.update(VpnState.Verifying)
+            startHealth()
+        }
         scope.launch { store.refreshDueSubscriptions() }
     }
 
@@ -107,12 +119,18 @@ class VpnSession(
         val inputs = store.load()
         missedChecks.toSwitch = inputs.missesToSwitch
         val current = checkNotNull(appliedConfig) { "VPN has no applied config" }
-        val desired = runCatching { EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, ruleLists) }.getOrElse { error ->
+        val composed = runCatching { compose(inputs) }.getOrElse { error ->
             if (inputs.main == MainServer.None) {
                 log.i(TAG, "selected server removed and nothing else to run; stopping")
                 return ReloadOutcome.SelectionRemoved
             }
             throw error
+        }
+        val staysClosed = current.isClosed && !composed.pending.isEmpty
+        val desired = if (staysClosed) composed.closed() else composed
+        followDownloads(composed)
+        if (staysClosed) {
+            stateRepository.update(VpnState.LoadingRules(round?.failed(composed.pending).orEmpty()))
         }
         if (!desired.runsDifferentlyFrom(current)) {
             if (desired.configName != current.configName) commit(desired)
@@ -124,6 +142,11 @@ class VpnSession(
             serverAnswered = false
             missedChecks.reset()
         }
+        if (staysClosed) {
+            applyReload(desired)
+            return ReloadOutcome.Done
+        }
+        if (current.isClosed) log.i(TAG, "rules are ready; opening the tunnel to every app")
         resetChannels()
         applyReload(desired)
         startHealth()
@@ -152,7 +175,7 @@ class VpnSession(
             RecoveryStep.RECONNECT -> {
                 log.i(TAG, "vpn channel down; reloading service")
                 resetChannels()
-                applyReload(EngineConfigComposer.compose(store.load(), ownPackage, byeDpiPort, ruleLists))
+                applyReload(compose(store.load()))
                 startHealth()
             }
             RecoveryStep.REFRESH_SUBSCRIPTION -> {
@@ -274,6 +297,10 @@ class VpnSession(
             byeDpiCheckJob = null
             runCatching { failoverJob?.cancel() }
             failoverJob = null
+            runCatching { downloadJob?.cancel() }
+            downloadJob = null
+            pending = PendingDownloads()
+            round = null
             runCatching { engine.stop() }
                 .onFailure { log.w(TAG, "failed to stop engine", it) }
             runCatching { stopByeDpi() }
@@ -297,6 +324,52 @@ class VpnSession(
                 configName = config.configName,
                 byeDpiPort = if (config.needsByeDpi) byeDpiProbePort else 0
             )
+        }
+    }
+
+    private suspend fun compose(inputs: SessionInputs): AppliedConfig =
+        EngineConfigComposer.compose(inputs, ownPackage, byeDpiPort, downloads.inventory(), downloads::installed)
+
+    private fun followDownloads(composed: AppliedConfig) {
+        val next = composed.pending
+        val route = composed.selectedTag
+        pending = next
+        if (next.isEmpty) {
+            downloadJob?.cancel()
+            downloadJob = null
+            round = null
+            stateRepository.updateStats { it.copy(loadingRules = false) }
+            return
+        }
+        val current = round
+        if (current != null && !current.needsRestartFor(next, route)) return
+        if (current != null) {
+            val added = next.files - current.downloads.files.toSet()
+            log.i(DOWNLOADS_TAG, "restarting the round: ${if (added.isNotEmpty()) "new files $added" else "server changed"}")
+        }
+        downloadJob?.cancel()
+        round = DownloadRound(next, route)
+        val sessionGeneration = generation
+        downloadJob = scope.launch {
+            var attempt = 0
+            while (generation == sessionGeneration) {
+                val wanted = pending
+                round = DownloadRound(wanted, route)
+                stateRepository.updateStats { it.copy(loadingRules = true, rulesProgress = null) }
+                log.i(DOWNLOADS_TAG, "${if (attempt == 0) "round" else "retry $attempt"} via ${route.ifEmpty { "direct" }}: ${wanted.files}")
+                try {
+                    downloads.fetch(wanted) { transfer -> stateRepository.updateStats { it.copy(rulesProgress = progressStep(transfer)) } }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (t: Throwable) {
+                    log.w(TAG, "rule download failed", t)
+                }
+                round = DownloadRound(wanted, route, finished = true)
+                stateRepository.updateStats { it.copy(loadingRules = false) }
+                requestWork(Command.Reload)
+                delay(DOWNLOAD_RETRY_DELAYS[attempt.coerceAtMost(DOWNLOAD_RETRY_DELAYS.lastIndex)])
+                attempt++
+            }
         }
     }
 
@@ -354,7 +427,7 @@ class VpnSession(
     }
 
     private fun startHealth() {
-        val config = appliedConfig ?: return
+        val config = appliedConfig?.takeUnless { it.isClosed } ?: return
         health.start(
             scope = scope,
             params = HealthParams(
@@ -379,7 +452,13 @@ class VpnSession(
 
     private companion object {
         const val TAG = "VpnSession"
+        const val DOWNLOADS_TAG = "RuleDownloads"
         val BYEDPI_STABLE_RUNTIME = 30_000.milliseconds
         const val MAX_RAPID_BYEDPI_EXITS = 3
+        val DOWNLOAD_RETRY_DELAYS = listOf(5.seconds, 15.seconds, 30.seconds, 60.seconds)
+        const val PROGRESS_STEPS = 200
+
+        fun progressStep(transfer: Transfer): Float? =
+            transfer.total?.let { (transfer.fraction * PROGRESS_STEPS).toInt() / PROGRESS_STEPS.toFloat() }
     }
 }

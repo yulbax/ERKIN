@@ -40,8 +40,12 @@ import io.github.yulbax.erkin.util.CrashLog
 import io.github.yulbax.erkin.util.FileAppLog
 import io.github.yulbax.erkin.util.catchUncaught
 import io.github.yulbax.erkin.util.VpnLauncher
+import io.github.yulbax.erkin.vpn.BackgroundRefresher
 import io.github.yulbax.erkin.vpn.VpnController
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -76,6 +80,7 @@ fun main() {
     val chrome = koin.get<WindowChrome>()
     val controller = koin.get<VpnController>()
     controller.launch()
+    koin.get<BackgroundRefresher>().launchIn(CoroutineScope(SupervisorJob() + Dispatchers.IO))
     autoConnect(koin.get(), koin.get(), koin.get())
 
     val vpnState = koin.get<VpnStateRepository>().state

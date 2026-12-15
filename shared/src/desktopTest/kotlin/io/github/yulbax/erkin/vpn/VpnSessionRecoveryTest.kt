@@ -7,7 +7,15 @@ import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerOperationResult
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.proxy.LinkParser
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoInventory
+import io.github.yulbax.erkin.rulelist.InstalledRuleList
+import io.github.yulbax.erkin.rulelist.Transfer
 import io.github.yulbax.erkin.util.AppLog
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RuleSetKind
+import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.ByeDpiProcess
 import io.github.yulbax.erkin.vpn.core.ByeDpiReachability
 import io.github.yulbax.erkin.vpn.core.EngineConfig
@@ -27,7 +35,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -112,16 +122,90 @@ class VpnSessionRecoveryTest {
         }
     }
 
+    @Test
+    fun rulesStillDownloadingKeepTheTunnelClosedAndOnlyANewFileStartsARoundAtOnce() = runBlocking {
+        val country = RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
+        val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
+        val inputs = sessionInputs(listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)), SERVERS)
+        val store = SwitchingStore(inputs.withRules(listOf(country)))
+        val engine = Engine()
+        val states = VpnStateRepository()
+        val downloads = Downloads()
+        val requested = CopyOnWriteArrayList<Command>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val session = sessionOf(store, engine, scope, requested, states, downloads)
+        try {
+            session.start(systemInitiated = false)
+            assertTrue(engine.started.single().loading)
+            assertEquals(emptyList<RoutingRule>(), engine.started.single().rules)
+            assertEquals(VpnState.LoadingRules(), states.state.value)
+
+            withTimeout(2_000) { while (downloads.done.get() < 1 || states.stats.value.loadingRules) delay(10) }
+            session.reload()
+            assertEquals(VpnState.LoadingRules(listOf(PendingRule.Country("RU"))), states.state.value)
+            assertEquals(setOf(GeoBase.SITE, GeoBase.IP), downloads.asked.single().bases)
+
+            session.reload()
+            delay(200)
+            assertEquals(1, downloads.asked.size)
+
+            downloads.arrive = true
+            store.current.value = inputs.withRules(listOf(country, list))
+            session.reload()
+            withTimeout(2_000) { while (downloads.done.get() < 2) delay(10) }
+            assertEquals(setOf(list.value), downloads.asked.last().lists)
+            session.reload()
+
+            val opened = engine.reloaded.single()
+            assertFalse(opened.loading)
+            assertEquals(listOf(country, list), opened.rules)
+            assertEquals(mapOf("RU" to "category-ru"), opened.countrySites)
+            assertEquals(VpnState.Verifying, states.state.value)
+            assertFalse(states.stats.value.loadingRules)
+        } finally {
+            session.stop(VpnState.Disconnected)
+            scope.cancel()
+        }
+    }
+
+    private class Downloads : RuleDownloads {
+        @Volatile var arrive = false
+        @Volatile private var codes = emptyMap<GeoBase, Set<String>>()
+        @Volatile private var lists = emptySet<String>()
+        val asked = CopyOnWriteArrayList<PendingDownloads>()
+        val done = AtomicInteger()
+
+        override fun installed(url: String): InstalledRuleList? = InstalledRuleList(setOf(RuleSetKind.DOMAIN), 1).takeIf { url in lists }
+
+        override suspend fun inventory(): GeoInventory = GeoInventory(codes)
+
+        override suspend fun fetch(pending: PendingDownloads, onTransfer: (Transfer) -> Unit) {
+            asked += pending
+            if (arrive) {
+                codes = mapOf(GeoBase.IP to setOf("ru"), GeoBase.SITE to setOf("category-ru"))
+                lists = pending.lists
+            }
+            done.incrementAndGet()
+        }
+    }
+
     private class SwitchingStore(inputs: SessionInputs) : FixedStore(inputs) {
         val current = MutableStateFlow(inputs)
         override fun inputs(): Flow<SessionInputs> = current
     }
 
-    private fun sessionOf(store: FixedStore, engine: Engine, scope: CoroutineScope, requested: CopyOnWriteArrayList<Command>) = VpnSession(
+    private fun sessionOf(
+        store: FixedStore,
+        engine: Engine,
+        scope: CoroutineScope,
+        requested: CopyOnWriteArrayList<Command>,
+        states: VpnStateRepository = VpnStateRepository(),
+        downloads: RuleDownloads = RuleDownloads.None
+    ) = VpnSession(
         engine = engine,
         byeDpi = NoByeDpi,
         store = store,
-        stateRepository = VpnStateRepository(),
+        stateRepository = states,
         health = HealthMonitor(
             VpnStateRepository(),
             SilentLog,
@@ -138,7 +222,8 @@ class VpnSessionRecoveryTest {
         ownPackage = "io.github.yulbax.erkin",
         scope = scope,
         requestWork = { requested += it },
-        onByeDpiExit = { _, _ -> }
+        onByeDpiExit = { _, _ -> },
+        downloads = downloads
     )
 
     private class Store(private val refreshing: CompletableDeferred<Unit>, private val release: CompletableDeferred<Unit>) :
@@ -164,10 +249,13 @@ class VpnSessionRecoveryTest {
     private class Engine : VpnEngine {
         val reloads = AtomicInteger()
         val reloaded = CopyOnWriteArrayList<EngineConfig>()
+        val started = CopyOnWriteArrayList<EngineConfig>()
         override val probeSocksPort: Int = 0
         override val probeUsername: String = ""
         override val probePassword: String = ""
-        override fun start(config: EngineConfig) = Unit
+        override fun start(config: EngineConfig) {
+            started += config
+        }
         override fun reloadRouting(config: EngineConfig) {
             reloads.incrementAndGet()
             reloaded += config

@@ -50,6 +50,7 @@ type response struct {
 	Down    int64           `json:"down,omitempty"`
 	Kind    string          `json:"kind,omitempty"`
 	Count   int64           `json:"count,omitempty"`
+	Codes   string          `json:"codes,omitempty"`
 	Log     *logEvent       `json:"log,omitempty"`
 	Group   *groupHealth    `json:"group,omitempty"`
 	Procs   []hostProcess   `json:"processes,omitempty"`
@@ -257,6 +258,9 @@ func (s *server) dispatch(conn io.ReadWriteCloser, message request) response {
 			s.claim(conn)
 		}
 		return fail(err)
+	case "reload":
+		setConnectionOwners(message.Helpers, message.Ruled)
+		return fail(s.engine.reload(message.Config, message.Resolved, message.Resolver))
 	case "stop":
 		s.claim(nil)
 		return fail(s.engine.stop())
@@ -286,6 +290,12 @@ func (s *server) dispatch(conn io.ReadWriteCloser, message request) response {
 			return fail(err)
 		}
 		result.Kind, result.Count, result.OK = set.Behavior, set.Count, true
+	case "geodata":
+		installed, err := importGeoData(message.Path, message.Name)
+		if err != nil {
+			return fail(err)
+		}
+		result.Codes, result.Count, result.OK = installed.Codes, installed.Count, true
 	case "rulelistRemove":
 		return fail(removeRuleList(s.workDir, message.Name))
 	case "processes":

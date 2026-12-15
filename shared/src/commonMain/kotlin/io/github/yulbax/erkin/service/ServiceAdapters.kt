@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.service
 
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoDataStore
 import io.github.yulbax.erkin.rulelist.InstalledSet
 import io.github.yulbax.erkin.rulelist.RuleListStore
 import io.github.yulbax.erkin.vpn.ProxyLatencyTester
@@ -62,4 +64,17 @@ class ServiceRuleListStore(
     override suspend fun remove(fileName: String) = withContext(Dispatchers.IO) {
         service.connect().removeRuleList(fileName)
     }
+}
+
+class ServiceGeoDataStore(
+    private val service: ServiceConnector,
+    private val staging: Path,
+    private val modifiedAt: (Path) -> Long?
+) : GeoDataStore {
+    override fun installedAt(base: GeoBase): Long? = service.peek()?.workDir?.let { modifiedAt(Path(it, base.fileName)) }
+
+    override fun stagingDir(): Path = staging
+
+    override suspend fun install(base: GeoBase, source: Path): Set<String> =
+        withContext(Dispatchers.IO) { service.connect().importGeoData(source.toString(), base.wire) }
 }

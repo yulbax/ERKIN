@@ -64,7 +64,7 @@ internal class RuleDraft(
 
     fun cycleMatch(by: Int) {
         val next = RuleMatch.entries[(match.ordinal + by).mod(RuleMatch.entries.size)]
-        if ((next == RuleMatch.RULE_SET) != (match == RuleMatch.RULE_SET)) value = ""
+        if (next != match && (next in CHOICE_MATCHES || match in CHOICE_MATCHES)) value = ""
         match = next
     }
 
@@ -153,5 +153,6 @@ private fun TuiFrame.pickers(draft: RuleDraft, env: RuleEnvironment) {
     }
 }
 
+private val CHOICE_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.COUNTRY)
 private const val RULE_VALUE_KEY = "rule.value"
 private const val RULE_SET_KEY = "rule.set"

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"slices"
 	"sync"
 
 	"github.com/metacubex/mihomo/log"
@@ -17,16 +18,22 @@ type tunDevice struct {
 }
 
 type tunnelSession interface {
-	followResolvers(apply func(config string))
+	followResolvers(changed func())
+	adopt(config string) (string, error)
 	close()
 }
 
 type engine struct {
-	mutex   sync.Mutex
-	running bool
-	tun     tunDevice
-	tunnel  tunnelSession
+	mutex    sync.Mutex
+	running  bool
+	tun      tunDevice
+	tunnel   tunnelSession
+	config   string
+	resolved string
+	resolver string
 }
+
+var errTunChanged = errors.New("tun-changed")
 
 func check(config string) error {
 	return mihomocore.Validate(config, true)
@@ -62,19 +69,48 @@ func (e *engine) start(config string, resolvedProxy string, resolver string) err
 	e.running = true
 	e.tun = tun
 	e.tunnel = tunnel
+	e.config, e.resolved, e.resolver = config, resolvedProxy, resolver
 	if tunnel != nil {
-		tunnel.followResolvers(func(adopted string) { e.reapply(tunnel, adopted, resolvedProxy, resolver) })
+		tunnel.followResolvers(func() { e.reapply(tunnel) })
 	}
 	return nil
 }
 
-func (e *engine) reapply(tunnel tunnelSession, config string, resolvedProxy string, resolver string) {
+func (e *engine) reload(config string, resolvedProxy string, resolver string) error {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	if !e.running {
+		return errors.New("mihomo is not running")
+	}
+	if !e.tun.same(tunDeviceOf(config)) {
+		return errTunChanged
+	}
+	applied := config
+	if e.tunnel != nil {
+		adopted, err := e.tunnel.adopt(config)
+		if err != nil {
+			return err
+		}
+		applied = adopted
+	}
+	if err := mihomocore.Reapply(applied, resolvedProxy, resolver); err != nil {
+		return err
+	}
+	e.config, e.resolved, e.resolver = config, resolvedProxy, resolver
+	return nil
+}
+
+func (e *engine) reapply(tunnel tunnelSession) {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
 	if !e.running || e.tunnel != tunnel {
 		return
 	}
-	if err := mihomocore.Apply(config, true, resolvedProxy, resolver); err != nil {
+	adopted, err := tunnel.adopt(e.config)
+	if err == nil {
+		err = mihomocore.Apply(adopted, true, e.resolved, e.resolver)
+	}
+	if err != nil {
 		log.Errorln("[DNS] could not switch to the new network resolvers: %s", err)
 	}
 }
@@ -124,6 +160,10 @@ func (e *engine) defaultInterfaceIndex() (int, error) {
 		return 0, err
 	}
 	return defaultInterface.Index, nil
+}
+
+func (d tunDevice) same(other tunDevice) bool {
+	return d.name == other.name && slices.Equal(d.addresses, other.addresses)
 }
 
 func tunDeviceOf(config string) tunDevice {

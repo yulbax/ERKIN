@@ -11,8 +11,6 @@ import io.github.yulbax.erkin.ui.viewmodel.ConnectionsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.DefaultGroupName
 import io.github.yulbax.erkin.ui.viewmodel.ProfilesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ServersViewModel
-import io.github.yulbax.erkin.ui.viewmodel.RuleListRefreshViewModel
-import io.github.yulbax.erkin.ui.viewmodel.SubscriptionRefreshViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
@@ -32,12 +30,10 @@ val uiModule = module {
     viewModelOf(::ConnectionsViewModel)
     viewModelOf(::ProfilesViewModel)
     viewModelOf(::ServersViewModel)
-    viewModelOf(::RuleListRefreshViewModel)
     viewModelOf(::RuleSetsViewModel)
     viewModelOf(::RulesViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::SiteListsViewModel)
-    viewModelOf(::SubscriptionRefreshViewModel)
     viewModelOf(::UpdateViewModel)
 }
 

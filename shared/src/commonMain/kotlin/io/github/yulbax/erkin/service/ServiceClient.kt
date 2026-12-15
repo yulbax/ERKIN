@@ -91,6 +91,15 @@ class ServiceClient(
             putJsonArray("ruled") { ruled.forEach { add(it) } }
         }.throwIfFailed()
 
+    fun reload(config: String, resolvedProxy: String, resolver: String, helpers: List<String>, ruled: List<String> = emptyList()) =
+        call("reload", timeout = START_TIMEOUT) {
+            put("config", config)
+            put("resolved", resolvedProxy)
+            put("resolver", resolver)
+            putJsonArray("helpers") { helpers.forEach { add(it) } }
+            putJsonArray("ruled") { ruled.forEach { add(it) } }
+        }.throwIfFailed()
+
     fun stop() = call("stop", timeout = STOP_TIMEOUT).throwIfFailed()
 
     fun clearLog() = call("clearLog").throwIfFailed()
@@ -107,6 +116,15 @@ class ServiceClient(
         reply.throwIfFailed()
         val installed = checkNotNull(RuleSetKind.fromBehavior(reply.string("kind"))) { "Unknown rule list kind" }
         return InstalledSet(installed, reply["count"]?.jsonPrimitive?.longOrNull ?: 0)
+    }
+
+    fun importGeoData(path: String, base: String): Set<String> {
+        val reply = call("geodata", timeout = RULE_LIST_TIMEOUT) {
+            put("path", path)
+            put("name", base)
+        }
+        reply.throwIfFailed()
+        return reply.string("codes").split(CODE_SEPARATOR).filterTo(HashSet()) { it.isNotEmpty() }
     }
 
     fun removeRuleList(name: String) = call("rulelistRemove") { put("name", name) }.throwIfFailed()
@@ -235,5 +253,6 @@ class ServiceClient(
         val URL_TEST_MARGIN = 2_000.milliseconds
         val SITES_TEST_TIMEOUT = 60_000.milliseconds
         val RULE_LIST_TIMEOUT = 60_000.milliseconds
+        const val CODE_SEPARATOR = "\n"
     }
 }

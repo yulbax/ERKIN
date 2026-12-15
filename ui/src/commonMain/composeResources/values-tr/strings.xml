@@ -143,6 +143,13 @@
     <string name="vpn_establishing_tunnel">Tünel kuruluyor</string>
     <string name="vpn_checking_connectivity">Bağlantı kontrol ediliyor</string>
     <string name="vpn_tap_to_disconnect">Bağlantıyı kesmek için dokunun</string>
+    <string name="vpn_loading_rules">Kurallar yükleniyor</string>
+    <string name="vpn_loading_rules_hint">Uygulamalar kurallar yüklendikten sonra bağlanır</string>
+    <string name="vpn_loading_rules_progress">Kurallar yükleniyor…</string>
+    <string name="vpn_rules_failed">Kurallar yüklenemedi</string>
+    <string name="vpn_rules_failed_hint">Bu kuralları kapatın veya sunucuyu değiştirin</string>
+    <string name="vpn_rules_failed_more">%1$s ve %2$d tane daha</string>
+    <string name="vpn_rules_subscription">Abonelik kuralları</string>
     <string name="toggle_connection_cd">Bağlantıyı aç/kapat</string>
     <string name="channel_status_off">kapalı</string>
     <string name="channel_status_choose_lists">liste seçin</string>
@@ -324,6 +331,8 @@
     <string name="back">Geri</string>
     <string name="rule_type_set">Kural seti: indirilen bir listedeki alan adları veya IP adresleri</string>
     <string name="rule_type_set_short">Set</string>
+    <string name="rule_type_country">Ülke: ülkenin siteleri ve IP adresleri</string>
+    <string name="rule_type_country_short">Ülke</string>
     <string name="rule_set_choose">Kural seti seçin</string>
     <string name="rule_sets_title">Kural setleri</string>
     <string name="rule_sets_none">Henüz kural seti yok. Katalogdan indirin veya kendinizinkini ekleyin.</string>
@@ -337,9 +346,14 @@
     <string name="rule_sets_group_services">Hizmetler</string>
     <string name="rule_sets_group_telemetry">Telemetri</string>
     <string name="rule_sets_countries">Ülkeler</string>
-    <string name="rule_sets_countries_description">Bir ülkenin IP adresleri, MetaCubeX’ten.</string>
+    <string name="rule_sets_countries_description">Bir ülkenin siteleri (varsa) ve IP adresleri, MetaCubeX coğrafi veritabanlarından.</string>
     <string name="rule_sets_pick_country">Ülke seçin</string>
-    <string name="rule_set_country">%1$s (IP adresleri)</string>
+    <string name="geo_bases">Coğrafi veritabanları</string>
+    <string name="geo_bases_description">MetaCubeX site ve IP adresi veritabanları. Bir kural gerektirdiğinde indirilir ve günde bir güncellenir.</string>
+    <string name="geo_base_site">Kategoriye göre siteler</string>
+    <string name="geo_base_ip">Ülkelerin IP adresleri</string>
+    <string name="geo_base_asn">Sağlayıcı ağları (ASN)</string>
+    <string name="geo_base_info">%1$s, %2$s güncellendi</string>
     <string name="rule_set_download">İndir</string>
     <string name="rule_set_source">Kaynak</string>
     <string name="rule_set_link">Bağlantı</string>
@@ -427,7 +441,6 @@
     <string name="subscription_rules_apply_hint">Bu aboneliğin bir sunucusu bağlıyken geçerlidir. Kurallarınızdan sonra, uygulama kanallarından önce gelir.</string>
     <string name="subscription_rules_skipped_title">Atlananlar · %1$d</string>
     <string name="subscription_rules_waiting_list">listenin indirilmesi bekleniyor</string>
-    <string name="subscription_rules_skip_geodata">ERKIN’de olmayan bir coğrafi veritabanı gerekiyor</string>
     <string name="subscription_rules_skip_unsupported">kural türü desteklenmiyor</string>
     <string name="subscription_rules_skip_no_target">ilke grubunun kullanılabilir bir hedefi yok</string>
     <string name="subscription_rules_skip_no_provider">kural listesi eksik veya indirilemiyor</string>

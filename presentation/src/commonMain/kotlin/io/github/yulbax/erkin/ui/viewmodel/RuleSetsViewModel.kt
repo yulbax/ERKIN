@@ -6,6 +6,9 @@ import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
+import io.github.yulbax.erkin.geodata.GeoDatabase
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.vpn.ProbeResults
@@ -27,6 +30,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class RuleSetsViewModel(
     private val ruleListDatabase: RuleListDatabase,
+    private val geoDatabase: GeoDatabase,
     private val ruleRepository: RoutingRuleRepository,
     private val profiles: ProfileRepository,
     private val commandBus: VpnCommandBus,
@@ -44,6 +48,9 @@ class RuleSetsViewModel(
 
     val states: StateFlow<Map<String, RuleListState>> =
         ruleListDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
+
+    val geoStates: StateFlow<Map<GeoBase, GeoBaseState>> =
+        geoDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
     val usage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byRuleSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
@@ -69,6 +76,14 @@ class RuleSetsViewModel(
     fun update(url: String, onResult: (Throwable?) -> Unit) {
         viewModelScope.launch {
             val result = ruleListDatabase.download(url)
+            if (result.isSuccess) commandBus.reload()
+            onResult(result.exceptionOrNull())
+        }
+    }
+
+    fun updateGeo(base: GeoBase, onResult: (Throwable?) -> Unit) {
+        viewModelScope.launch {
+            val result = geoDatabase.download(base)
             if (result.isSuccess) commandBus.reload()
             onResult(result.exceptionOrNull())
         }

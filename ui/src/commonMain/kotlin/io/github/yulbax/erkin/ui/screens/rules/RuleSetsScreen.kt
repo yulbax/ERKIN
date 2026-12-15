@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListException
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -58,7 +60,6 @@ import io.github.yulbax.erkin.ui.viewmodel.RuleSetGroup
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetPreset
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
 import io.github.yulbax.erkin.vpn.core.RuleListSource
-import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
@@ -71,6 +72,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
     val states by viewModel.states.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val usage by viewModel.usage.collectAsStateWithLifecycle()
+    val geoStates by viewModel.geoStates.collectAsStateWithLifecycle()
     val showMessage = rememberShowMessage()
     val uriHandler = LocalUriHandler.current
     var error by remember { mutableStateOf<RuleListError?>(null) }
@@ -158,6 +160,23 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
                 }
             )
         }
+        if (geoStates.isNotEmpty()) {
+            item(key = GEO_KEY) {
+                GroupCard(
+                    title = stringResource(Res.string.geo_bases),
+                    description = stringResource(Res.string.geo_bases_description),
+                    items = geoStates.entries.sortedBy { it.key }.map<Map.Entry<GeoBase, GeoBaseState>, @Composable () -> Unit> { (base, state) ->
+                        {
+                            GeoBaseRow(
+                                name = stringResource(base.label),
+                                state = state,
+                                onUpdate = { viewModel.updateGeo(base, report) }
+                            )
+                        }
+                    }
+                )
+            }
+        }
     }
 
     if (addingLink) {
@@ -176,7 +195,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
             onDismiss = { pickingCountry = false },
             onPick = { code ->
                 pickingCountry = false
-                download(RuleLists.country(code), RuleTarget.DIRECT, null)
+                draft = RoutingRuleEntity(type = RuleMatch.COUNTRY.wire, value = code, target = RuleTarget.DIRECT.wire)
             }
         )
     }
@@ -259,6 +278,26 @@ private fun LibraryRow(
         }
         IconButton(onClick = onDelete) {
             Icon(Icons.Default.Delete, contentDescription = stringResource(Res.string.delete))
+        }
+    }
+}
+
+@Composable
+private fun GeoBaseRow(name: String, state: GeoBaseState, onUpdate: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowText(name, state.text(), state.textColor(), Modifier.weight(1f))
+        if (state.downloading) {
+            Progress()
+        } else {
+            IconButton(onClick = onUpdate) {
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(Res.string.rule_list_update))
+            }
         }
     }
 }
@@ -378,7 +417,7 @@ private fun CountryDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     EditorDialog(
         title = stringResource(Res.string.rule_sets_pick_country),
         onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.rule_set_download), enabled = valid != null) { valid?.let(onPick) }
+        confirm = DialogAction(stringResource(Res.string.add), enabled = valid != null) { valid?.let(onPick) }
     ) {
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -389,3 +428,4 @@ private fun CountryDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
 
 private const val MINE_KEY = "mine"
 private const val COUNTRIES_KEY = "countries"
+private const val GEO_KEY = "geo"

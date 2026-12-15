@@ -198,8 +198,7 @@ class ConfigBackupRepository(
     private suspend fun add(profile: Profile, taken: Boolean): ProfileId {
         database.appDao().insertMissing(profile.channels.keys.map { AppEntity(it, name = it, isSystemApp = false) })
         profile.rules.mapNotNull { it.toRule()?.let(RuleLists::url) }.distinct().forEach { url ->
-            val kind = RuleLists.countryOf(url)?.let { RuleSetKind.IPCIDR.behavior }
-            database.ruleListDao().insertIfAbsent(RuleListEntity(source = url, kind = kind))
+            database.ruleListDao().insertIfAbsent(RuleListEntity(source = url))
         }
         return profiles.add(if (taken) profile.copy(uid = ProfileEntity.newUid()) else profile)
     }

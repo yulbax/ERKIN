@@ -1,6 +1,5 @@
 package io.github.yulbax.erkin.vpn
 
-import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ByeDpiProcess
 import io.github.yulbax.erkin.vpn.core.ByeDpiQualityCheck
@@ -10,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 class VpnSessionFactory(
     private val store: VpnSessionStore,
     private val stateRepository: VpnStateRepository,
-    private val ruleLists: RuleListDatabase,
+    private val downloads: RuleDownloads,
     private val downloadRoute: DownloadRoute,
     private val quality: ByeDpiQualityCheck,
     private val log: AppLog,
@@ -36,7 +35,7 @@ class VpnSessionFactory(
         scope = scope,
         requestWork = controller::requestWork,
         onByeDpiExit = controller::onByeDpiExit,
-        ruleLists = ruleLists::installed,
+        downloads = downloads,
         downloadRoute = downloadRoute
     )
 }

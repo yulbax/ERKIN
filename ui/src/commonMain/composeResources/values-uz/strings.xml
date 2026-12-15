@@ -143,6 +143,13 @@
     <string name="vpn_establishing_tunnel">Tunnel oʻrnatilmoqda</string>
     <string name="vpn_checking_connectivity">Ulanish tekshirilmoqda</string>
     <string name="vpn_tap_to_disconnect">Uzish uchun bosing</string>
+    <string name="vpn_loading_rules">Qoidalar yuklanmoqda</string>
+    <string name="vpn_loading_rules_hint">Ilovalar qoidalar yuklangach ulanadi</string>
+    <string name="vpn_loading_rules_progress">Qoidalar yuklanmoqda…</string>
+    <string name="vpn_rules_failed">Qoidalar yuklanmadi</string>
+    <string name="vpn_rules_failed_hint">Bu qoidalarni oʻchiring yoki serverni almashtiring</string>
+    <string name="vpn_rules_failed_more">%1$s va yana %2$d ta</string>
+    <string name="vpn_rules_subscription">Obuna qoidalari</string>
     <string name="toggle_connection_cd">Ulanishni yoqish/oʻchirish</string>
     <string name="channel_status_off">oʻchiq</string>
     <string name="channel_status_choose_lists">roʻyxatlarni tanlang</string>
@@ -324,6 +331,8 @@
     <string name="back">Orqaga</string>
     <string name="rule_type_set">Qoidalar toʻplami: yuklab olingan roʻyxatdagi domenlar yoki IP manzillar</string>
     <string name="rule_type_set_short">Toʻplam</string>
+    <string name="rule_type_country">Davlat: davlatning saytlari va IP manzillari</string>
+    <string name="rule_type_country_short">Davlat</string>
     <string name="rule_set_choose">Qoidalar toʻplamini tanlang</string>
     <string name="rule_sets_title">Qoidalar toʻplamlari</string>
     <string name="rule_sets_none">Hozircha toʻplamlar yoʻq. Katalogdan yuklab oling yoki oʻzingiznikini qoʻshing.</string>
@@ -337,9 +346,14 @@
     <string name="rule_sets_group_services">Xizmatlar</string>
     <string name="rule_sets_group_telemetry">Telemetriya</string>
     <string name="rule_sets_countries">Davlatlar</string>
-    <string name="rule_sets_countries_description">Davlatning IP manzillari, MetaCubeX’dan.</string>
+    <string name="rule_sets_countries_description">Davlatning saytlari (mavjud boʻlsa) va IP manzillari, MetaCubeX geo-bazalaridan.</string>
     <string name="rule_sets_pick_country">Davlatni tanlang</string>
-    <string name="rule_set_country">%1$s (IP manzillar)</string>
+    <string name="geo_bases">Geo-bazalar</string>
+    <string name="geo_bases_description">MetaCubeX’ning saytlar va IP manzillar bazalari. Qoida talab qilganda yuklab olinadi va kuniga bir marta yangilanadi.</string>
+    <string name="geo_base_site">Kategoriyalar boʻyicha saytlar</string>
+    <string name="geo_base_ip">Davlatlarning IP manzillari</string>
+    <string name="geo_base_asn">Provayder tarmoqlari (ASN)</string>
+    <string name="geo_base_info">%1$s, %2$s yangilangan</string>
     <string name="rule_set_download">Yuklab olish</string>
     <string name="rule_set_source">Manba</string>
     <string name="rule_set_link">Havola</string>
@@ -427,7 +441,6 @@
     <string name="subscription_rules_apply_hint">Shu obunaning serveri ulangan paytda ishlaydi. Qoidalaringizdan keyin va ilova kanallaridan oldin keladi.</string>
     <string name="subscription_rules_skipped_title">O‘tkazib yuborilgan · %1$d</string>
     <string name="subscription_rules_waiting_list">ro‘yxat yuklanishi kutilmoqda</string>
-    <string name="subscription_rules_skip_geodata">ERKINda mavjud bo‘lmagan geo-baza kerak</string>
     <string name="subscription_rules_skip_unsupported">qoida turi qo‘llab-quvvatlanmaydi</string>
     <string name="subscription_rules_skip_no_target">guruhning yaroqli yo‘nalishi yo‘q</string>
     <string name="subscription_rules_skip_no_provider">qoidalar ro‘yxati yo‘q yoki yuklab bo‘lmaydi</string>

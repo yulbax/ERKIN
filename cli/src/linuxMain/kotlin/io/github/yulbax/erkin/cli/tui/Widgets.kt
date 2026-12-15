@@ -224,12 +224,12 @@ fun toggleSpans(checked: Boolean): List<Span> = listOf(
 
 fun TuiFrame.toggleBox(checked: Boolean) = row { spans(toggleSpans(checked)) }
 
-fun TuiFrame.progressBar(fraction: Double, color: UInt, width: Int) {
+fun TuiFrame.progressBar(fraction: Double, color: UInt, width: Int) = row { progressCells(fraction, color, width) }
+
+fun TuiFrame.progressCells(fraction: Double, color: UInt, width: Int) {
     val filled = (fraction.coerceIn(0.0, 1.0) * width).toInt()
-    row {
-        text(BAR_FILLED.repeat(filled), Look.Foreground(color))
-        text(BAR_EMPTY.repeat(width - filled), Look.Foreground(theme.outlineVariant))
-    }
+    text(BAR_FILLED.repeat(filled), Look.Foreground(color))
+    text(BAR_EMPTY.repeat(width - filled), Look.Foreground(theme.outlineVariant))
 }
 
 fun TuiFrame.note(value: String, vararg looks: Look) = row {

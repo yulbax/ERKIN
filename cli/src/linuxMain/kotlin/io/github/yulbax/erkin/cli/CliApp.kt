@@ -25,7 +25,11 @@ import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.service.ServiceConnectionTable
 import io.github.yulbax.erkin.service.ServiceEngine
 import io.github.yulbax.erkin.service.ServiceLatencyTester
+import io.github.yulbax.erkin.service.ServiceGeoDataStore
 import io.github.yulbax.erkin.service.ServiceRuleListStore
+import io.github.yulbax.erkin.geodata.GeoDatabase
+import io.github.yulbax.erkin.vpn.BackgroundRefresher
+import io.github.yulbax.erkin.vpn.StoredRuleDownloads
 import io.github.yulbax.erkin.service.ServiceSiteTester
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.BuiltInStrategies
@@ -102,12 +106,14 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     private val backups = ConfigBackupRepository(database, profiles, servers, siteLists, identity, APPS_CAN_BYPASS)
     private val core = CoreService(workDir, log)
     private val siteCheck = ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active)
-    private val store = RoomVpnSessionStore(database, settings, profiles, servers, DueSubscriptionRefresher(servers, log))
+    private val dueSubscriptions = DueSubscriptionRefresher(servers, log)
+    private val store = RoomVpnSessionStore(database, settings, profiles, servers, dueSubscriptions)
     private val state = VpnStateRepository()
     private val host = CliHost()
     private val commands = VpnCommandBus()
     private val probeResults = ProbeResults()
     private val ruleLists: RuleListDatabase
+    private val geo: GeoDatabase
     private val checks: ServerChecks
     private val controller: VpnController
 
@@ -120,7 +126,12 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         )
         val probe = ServerLatencyProbe(store, { state.stats.value.byeDpiPort }, ServiceLatencyTester(core))
         checks = ServerChecks(probe, probeResults, log)
-        val sessions = VpnSessionFactory(store, state, ruleLists, downloadRoute, siteCheck, log, checks)
+        geo = GeoDatabase(
+            ServiceGeoDataStore(core, Path(workDir, STAGING_DIR), PosixFiles::modifiedAt),
+            database.geoBaseDao(),
+            downloadRoute
+        )
+        val sessions = VpnSessionFactory(store, state, StoredRuleDownloads(ruleLists, geo, log), downloadRoute, siteCheck, log, checks)
         controller = VpnController(scope, commands, state, host, log) { controller ->
             sessions.create(
                 controller = controller,
@@ -139,6 +150,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
             )
         }
         controller.launch()
+        BackgroundRefresher(dueSubscriptions, servers, ruleLists, geo, commands, log).launchIn(scope)
     }
 
     val models: TuiModels by lazy {
@@ -158,7 +170,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
             apps = AppsViewModel(installedApps, settings, profiles, state, probeResults, stored),
             connections = ConnectionsViewModel(monitor, installedApps, profiles, servers, state, routingRules, probeResults, stored),
             rules = RulesViewModel(routingRules, profiles, settings, ruleLists, state, installedApps, probeResults, stored),
-            ruleSets = RuleSetsViewModel(ruleLists, routingRules, profiles, commands, state, installedApps, probeResults, stored),
+            ruleSets = RuleSetsViewModel(ruleLists, geo, routingRules, profiles, commands, state, installedApps, probeResults, stored),
             chains = ChainsViewModel(servers, settings, state, probeResults, stored),
             byeDpi = ByeDpiViewModel(
                 settings,

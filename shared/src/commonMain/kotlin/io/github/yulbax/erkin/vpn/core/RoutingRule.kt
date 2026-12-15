@@ -10,7 +10,8 @@ enum class RuleMatch(val wire: String, val mihomo: String, val format: RuleValue
     DOMAIN("domain", "DOMAIN", RuleValues.Domain),
     DOMAIN_KEYWORD("keyword", "DOMAIN-KEYWORD", RuleValues.Keyword),
     IP_CIDR("ip_cidr", "IP-CIDR", RuleValues.Cidr),
-    RULE_SET("ruleset", "RULE-SET", RuleValues.Link);
+    RULE_SET("ruleset", "RULE-SET", RuleValues.Link),
+    COUNTRY("country", "GEOIP", RuleValues.Country);
 
     fun normalize(raw: String): String? = format.normalize(raw)
 

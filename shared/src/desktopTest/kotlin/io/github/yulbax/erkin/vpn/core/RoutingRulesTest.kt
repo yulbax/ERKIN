@@ -1,5 +1,10 @@
 package io.github.yulbax.erkin.vpn.core
 
+import io.github.yulbax.erkin.data.geo.GeoMigrations
+import io.github.yulbax.erkin.geodata.CountryGeo
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoNeed
+import io.github.yulbax.erkin.geodata.GeoNeeds
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -72,34 +77,40 @@ class RoutingRulesTest {
     }
 
     @Test
-    fun countriesAreIpSetsNamedByIsoCode() {
-        val russia = RuleLists.country("RU")
-        assertEquals(RuleSetKind.IPCIDR, russia.kind)
-        assertEquals("RU", RuleLists.countryOf(russia.url))
-        assertNull(RuleLists.countryOf(RuleLists.COUNTRY_URL_PREFIX + "xx" + RuleLists.COUNTRY_URL_SUFFIX))
-        assertNull(RuleLists.countryOf("https://example.com/ru.mrs"))
-    }
-
-    @Test
-    fun aCountryWithADomainListAlsoLoadsIt() {
-        val russia = RuleLists.country("RU")
+    fun aCountryNeedsItsAddressesAndItsDomainCategoryWhenItHasOne() {
         assertEquals(
-            listOf(RuleListSource(RuleLists.COUNTRY_DOMAINS_URL_PREFIX + "category-ru.mrs", RuleSetKind.DOMAIN), russia),
-            RuleLists.parts(russia)
+            listOf(GeoNeed(GeoBase.SITE, "category-ru"), GeoNeed(GeoBase.IP, "ru")),
+            GeoNeeds.of(RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT))
         )
-        assertEquals(RuleLists.COUNTRY_DOMAINS_URL_PREFIX + "cn.mrs", RuleLists.parts(RuleLists.country("CN")).first().url)
-        val germany = RuleLists.country("DE")
-        assertEquals(listOf(germany), RuleLists.parts(germany))
-        val list = RuleListSource("https://example.com/ru.mrs", null)
-        assertEquals(listOf(list), RuleLists.parts(list))
+        assertEquals(listOf(GeoNeed(GeoBase.SITE, "cn"), GeoNeed(GeoBase.IP, "cn")), CountryGeo.needs("CN"))
+        assertEquals(listOf(GeoNeed(GeoBase.IP, "de")), CountryGeo.needs("DE"))
+        assertEquals(emptyList<GeoNeed>(), GeoNeeds.of(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)))
+        assertEquals("RU", RuleMatch.COUNTRY.normalize(" ru "))
+        assertNull(RuleMatch.COUNTRY.normalize("xx"))
     }
 
     @Test
-    fun legacyCountryAndListRulesBecomeRuleSets() {
-        val country = RoutingRuleEntity(type = "country", value = "RU", target = "DIRECT").upgraded()
+    fun geoConditionsNameTheirDatabaseAndCode() {
+        assertEquals(
+            listOf(GeoNeed(GeoBase.SITE, "google"), GeoNeed(GeoBase.SITE, "category-ads"), GeoNeed(GeoBase.ASN)),
+            GeoNeeds.of("OR,((GEOSITE,google@cn),(NOT,((GEOSITE,!category-ads))),(IP-ASN,13335))")
+        )
+        assertEquals(emptyList<GeoNeed>(), GeoNeeds.of("GEOIP,lan"))
+        assertEquals(emptyList<GeoNeed>(), GeoNeeds.of("RULE-SET,geoip-ru"))
+    }
+
+    @Test
+    fun legacyCountryAndListRulesBecomeCountryAndRuleSetRules() {
+        val country = RoutingRuleEntity(type = "country", value = "ru", target = "DIRECT").upgraded()
+        val countryList = RoutingRuleEntity(
+            type = "ruleset",
+            value = GeoMigrations.LEGACY_COUNTRY_URL_PREFIX + "ir" + GeoMigrations.LEGACY_COUNTRY_URL_SUFFIX,
+            target = "VPN"
+        ).upgraded()
         val list = RoutingRuleEntity(type = "list", value = "https://example.com/ads.txt", target = "BLOCK").upgraded()
 
-        assertEquals(RoutingRule(RuleMatch.RULE_SET, RuleLists.country("RU").url, RuleTarget.DIRECT), country.toRule())
+        assertEquals(RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT), country.toRule())
+        assertEquals(RoutingRule(RuleMatch.COUNTRY, "IR", RuleTarget.VPN), countryList.toRule())
         assertEquals(RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK), list.toRule())
     }
 }

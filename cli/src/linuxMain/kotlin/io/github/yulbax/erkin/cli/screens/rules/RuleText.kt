@@ -1,15 +1,18 @@
 package io.github.yulbax.erkin.cli.screens.rules
 
+import io.github.yulbax.erkin.cli.screens.formatBytes
 import io.github.yulbax.erkin.cli.screens.formatDate
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Theme
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListFailure
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetGroup
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetPreset
-import io.github.yulbax.erkin.vpn.core.RuleLists
+import io.github.yulbax.erkin.vpn.PendingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 
@@ -22,6 +25,7 @@ internal val RuleMatch.shortLabel: Text
         RuleMatch.DOMAIN_KEYWORD -> Text.rule_type_keyword_short
         RuleMatch.IP_CIDR -> Text.rule_type_ip_short
         RuleMatch.RULE_SET -> Text.rule_type_set_short
+        RuleMatch.COUNTRY -> Text.rule_type_country_short
     }
 
 internal val RuleMatch.example: Text
@@ -31,6 +35,7 @@ internal val RuleMatch.example: Text
         RuleMatch.DOMAIN_KEYWORD -> Text.rule_example_keyword
         RuleMatch.IP_CIDR -> Text.rule_example_ip
         RuleMatch.RULE_SET -> Text.rule_set_choose
+        RuleMatch.COUNTRY -> Text.rule_country_search
     }
 
 internal val RuleSetGroup.label: Text
@@ -57,7 +62,6 @@ internal fun ruleSetName(url: String, state: RuleListState?): String {
     state?.name?.let { return it }
     RuleSetPreset.of(url)?.let { return Tr(it.label) }
     RuleSetPreset.extraOf(url)?.let { return "${Tr(it.label)} ($IP_SUFFIX)" }
-    RuleLists.countryOf(url)?.let { return Tr(Text.rule_set_country, it) }
     return state?.title ?: linkName(url)
 }
 
@@ -82,6 +86,39 @@ internal fun RuleListState.text(): String {
     }
 }
 
+internal val GeoBase.label: Text
+    get() = when (this) {
+        GeoBase.SITE -> Text.geo_base_site
+        GeoBase.IP -> Text.geo_base_ip
+        GeoBase.ASN -> Text.geo_base_asn
+    }
+
+internal fun GeoBaseState.text(): String {
+    val error = error
+    val updatedAt = updatedAt
+    return when {
+        downloading -> Tr(Text.rule_list_downloading)
+        error != null -> error.text()
+        updatedAt != null -> Tr(Text.geo_base_info, formatBytes(bytes), formatDate(updatedAt / MILLIS))
+        else -> Tr(Text.rule_list_missing)
+    }
+}
+
+internal fun GeoBaseState.textColor(): UInt =
+    if (!downloading && error != null) Theme.current.error else Theme.current.onSurfaceVariant
+
+private fun PendingRule.name(): String = when (this) {
+    is PendingRule.RuleList -> ruleSetName(url, null)
+    is PendingRule.Country -> code
+    is PendingRule.Subscription -> name.ifBlank { Tr(Text.vpn_rules_subscription) }
+}
+
+internal fun pendingRulesText(rules: List<PendingRule>): String {
+    val names = rules.take(PENDING_NAMES_SHOWN).joinToString(", ") { it.name() }
+    val rest = rules.size - PENDING_NAMES_SHOWN
+    return if (rest > 0) Tr(Text.vpn_rules_failed_more, names, rest) else names
+}
+
 internal fun RuleListState.textColor(): UInt =
     if (!downloading && error != null) Theme.current.error else Theme.current.onSurfaceVariant
 
@@ -99,4 +136,5 @@ private fun grouped(number: Long): String = number.toString().reversed().chunked
 
 private const val IP_SUFFIX = "IP"
 private const val MILLIS = 1000L
+private const val PENDING_NAMES_SHOWN = 2
 private const val GROUP_DIGITS = 3

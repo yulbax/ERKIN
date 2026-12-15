@@ -146,6 +146,13 @@
     <string name="vpn_establishing_tunnel">Establishing tunnel</string>
     <string name="vpn_checking_connectivity">Checking connectivity</string>
     <string name="vpn_tap_to_disconnect">Tap to disconnect</string>
+    <string name="vpn_loading_rules">Loading rules</string>
+    <string name="vpn_loading_rules_hint">Apps connect once the rules are loaded</string>
+    <string name="vpn_loading_rules_progress">Loading rules…</string>
+    <string name="vpn_rules_failed">Rules failed to load</string>
+    <string name="vpn_rules_failed_hint">Turn off these rules or change the server</string>
+    <string name="vpn_rules_failed_more">%1$s and %2$d more</string>
+    <string name="vpn_rules_subscription">Subscription rules</string>
     <string name="toggle_connection_cd">Toggle connection</string>
     <string name="channel_status_off">off</string>
     <string name="channel_status_choose_lists">choose lists</string>
@@ -338,6 +345,8 @@
     <string name="back">Back</string>
     <string name="rule_type_set">Rule set: domains or IP addresses from a downloaded list</string>
     <string name="rule_type_set_short">Set</string>
+    <string name="rule_type_country">Country: sites and IP addresses of the country</string>
+    <string name="rule_type_country_short">Country</string>
     <string name="rule_set_choose">Choose a rule set</string>
     <string name="rule_sets_title">Rule sets</string>
     <string name="rule_sets_none">No rule sets yet. Download one from the catalog or add your own.</string>
@@ -351,9 +360,14 @@
     <string name="rule_sets_group_services">Services</string>
     <string name="rule_sets_group_telemetry">Telemetry</string>
     <string name="rule_sets_countries">Countries</string>
-    <string name="rule_sets_countries_description">IP addresses of a country, from MetaCubeX.</string>
+    <string name="rule_sets_countries_description">Sites (where available) and IP addresses of a country, from MetaCubeX geo databases.</string>
     <string name="rule_sets_pick_country">Choose a country</string>
-    <string name="rule_set_country">%1$s (IP addresses)</string>
+    <string name="geo_bases">Geo databases</string>
+    <string name="geo_bases_description">MetaCubeX databases of sites and IP addresses. Downloaded when a rule needs them and updated daily.</string>
+    <string name="geo_base_site">Sites by category</string>
+    <string name="geo_base_ip">IP addresses of countries</string>
+    <string name="geo_base_asn">Provider networks (ASN)</string>
+    <string name="geo_base_info">%1$s, updated %2$s</string>
     <string name="rule_set_download">Download</string>
     <string name="rule_set_source">Source</string>
     <string name="rule_set_link">Link</string>
@@ -451,7 +465,6 @@
     <string name="subscription_rules_apply_hint">While a server of this subscription is connected. They come after your rules and before app channels.</string>
     <string name="subscription_rules_skipped_title">Skipped · %1$d</string>
     <string name="subscription_rules_waiting_list">waiting for the list to download</string>
-    <string name="subscription_rules_skip_geodata">needs a geo database, which ERKIN does not have</string>
     <string name="subscription_rules_skip_unsupported">rule type is not supported</string>
     <string name="subscription_rules_skip_no_target">its policy group has no usable target</string>
     <string name="subscription_rules_skip_no_provider">rule list is missing or not downloadable</string>

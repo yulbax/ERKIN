@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.data.server
 
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoInventory
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -25,7 +27,7 @@ class SubscriptionRulesTest {
                     JsonObject(mapOf("type" to JsonPrimitive("inline"), "payload" to JsonArray(listOf(JsonPrimitive("DOMAIN,a.example")))))
                 )
             ),
-            skipped = listOf(SkippedRule("GEOIP,CN,DIRECT", SkipReason.GEODATA))
+            skipped = listOf(SkippedRule("SCRIPT,quic,DIRECT", SkipReason.UNSUPPORTED))
         )
 
         assertEquals(rules, SubscriptionRules.decode(rules.encode()))
@@ -81,27 +83,41 @@ class SubscriptionRulesTest {
             skipped = emptyList()
         )
 
-        val available = rules.available { it.url == "https://example.org/ready.mrs" }
+        val available = rules.available({ it.url == "https://example.org/ready.mrs" }, { true })
 
         assertEquals(listOf("RULE-SET,ready", "DOMAIN,a.example"), available.rules.map { it.condition })
         assertEquals(listOf(ready), available.providers)
-        assertEquals(rules, rules.available { true })
+        assertEquals(rules, rules.available({ true }, { true }))
         assertTrue(rules.isWaiting(rules.rules[1], setOf("https://example.org/missing.mrs")))
         assertFalse(rules.isWaiting(rules.rules[0], setOf("https://example.org/missing.mrs")))
     }
 
     @Test
-    fun convertedGeoRulesDisplayAsTheirOriginalType() {
-        assertEquals("GEOIP" to "RU", SubscriptionRule("RULE-SET,geoip-ru", emptyList(), SubscriptionTarget.DIRECT).display)
-        assertEquals("GEOSITE" to "YOUTUBE", SubscriptionRule("RULE-SET,geosite-youtube", emptyList(), SubscriptionTarget.DIRECT).display)
-        assertEquals("RULE-SET" to "voice", SubscriptionRule("RULE-SET,voice", emptyList(), SubscriptionTarget.DIRECT).display)
+    fun geoRulesWaitForTheDatabaseAndTheirCode() {
+        val rules = SubscriptionRules(
+            rules = listOf(
+                SubscriptionRule("GEOIP,RU", emptyList(), SubscriptionTarget.DIRECT),
+                SubscriptionRule("GEOSITE,youtube@cn", emptyList(), SubscriptionTarget.VPN),
+                SubscriptionRule("AND,((NETWORK,udp),(IP-ASN,13335))", emptyList(), SubscriptionTarget.BLOCK),
+                SubscriptionRule("GEOIP,lan", emptyList(), SubscriptionTarget.DIRECT),
+                SubscriptionRule("DOMAIN,a.example", emptyList(), SubscriptionTarget.VPN)
+            ),
+            providers = emptyList(),
+            skipped = emptyList()
+        )
+        val inventory = GeoInventory(mapOf(GeoBase.IP to setOf("ru"), GeoBase.SITE to setOf("google")))
+
+        val available = rules.available({ true }, inventory::has)
+
+        assertEquals(listOf("GEOIP,RU", "GEOIP,lan", "DOMAIN,a.example"), available.rules.map { it.condition })
+        assertEquals(setOf(GeoBase.ASN), inventory.missing(rules.geoNeeds))
     }
 
     @Test
-    fun aBlobStoredBeforeGeoRulesWereConvertedStillDecodes() {
+    fun aBlobStoredWithTheRetiredGeoSkipReasonDropsIt() {
         val blob = """{"rules":[{"condition":"DOMAIN,a.example","options":[],"target":"VPN"}],"providers":{},"skipped":[{"text":"GEOIP,CN,DIRECT","reason":"GEODATA"}]}"""
 
-        assertEquals(listOf(SkippedRule("GEOIP,CN,DIRECT", SkipReason.GEODATA)), SubscriptionRules.decode(blob)?.skipped)
+        assertEquals(emptyList<SkippedRule>(), SubscriptionRules.decode(blob)?.skipped)
     }
 
     @Test
@@ -109,13 +125,13 @@ class SubscriptionRulesTest {
         val rules = SubscriptionRules(
             rules = listOf(SubscriptionRule("RULE-SET,ads", listOf("no-resolve"), SubscriptionTarget.BLOCK)),
             providers = listOf(managedProvider("ads", "https://example.org/ads.mrs")),
-            skipped = listOf(SkippedRule("IP-ASN,13335,DIRECT", SkipReason.GEODATA))
+            skipped = listOf(SkippedRule("SCRIPT,quic,DIRECT", SkipReason.UNSUPPORTED))
         )
 
         assertEquals(
             """{"rules":[{"condition":"RULE-SET,ads","options":["no-resolve"],"target":"BLOCK"}],""" +
                 """"providers":{"ads":{"type":"http","format":"mrs","behavior":"domain","url":"https://example.org/ads.mrs"}},""" +
-                """"skipped":[{"text":"IP-ASN,13335,DIRECT","reason":"GEODATA"}]}""",
+                """"skipped":[{"text":"SCRIPT,quic,DIRECT","reason":"UNSUPPORTED"}]}""",
             rules.encode()
         )
     }

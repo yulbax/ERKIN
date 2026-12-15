@@ -1,5 +1,8 @@
 package io.github.yulbax.erkin.vpn.connections
 
+import io.github.yulbax.erkin.geodata.CountryGeo
+import io.github.yulbax.erkin.geodata.GeoRuleType
+import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionRule
 import io.github.yulbax.erkin.data.server.SubscriptionRules
@@ -38,9 +41,10 @@ class RuleIndex(own: List<RoutingRule>, subscriptions: List<AppliedSubscriptionR
     companion object {
         val EMPTY = RuleIndex(emptyList(), emptyList())
 
-        private fun conditionsOf(rule: RoutingRule): Set<RuleCondition> = when (val url = RuleLists.url(rule)) {
-            null -> setOf(RuleCondition.of(rule.match.mihomo, rule.value))
-            else -> RuleSetKind.entries.map { RuleCondition.of(rule.match.mihomo, RuleLists.providerName(url, it)) }.toSet()
+        private fun conditionsOf(rule: RoutingRule): Set<RuleCondition> {
+            RuleLists.url(rule)?.let { url -> return RuleSetKind.entries.map { RuleCondition.of(rule.match.mihomo, RuleLists.providerName(url, it)) }.toSet() }
+            val domains = CountryGeo.domains(rule.value)?.code?.takeIf { rule.match == RuleMatch.COUNTRY }
+            return setOfNotNull(RuleCondition.of(rule.match.mihomo, rule.value), domains?.let { RuleCondition.of(GeoRuleType.GEOSITE.mihomo, it) })
         }
     }
 }

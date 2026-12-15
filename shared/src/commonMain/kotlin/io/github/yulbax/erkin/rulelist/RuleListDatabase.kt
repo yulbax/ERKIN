@@ -8,16 +8,13 @@ import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.http.contentLength
-import io.ktor.utils.io.readAvailable
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -25,10 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -62,10 +56,9 @@ data class RuleListState(
 class RuleListDatabase(
     private val store: RuleListStore,
     private val dao: RuleListDao,
-    private val route: DownloadRoute = DownloadRoute(),
-    private val parts: (RuleListSource) -> List<RuleListSource> = RuleLists::parts
+    private val route: DownloadRoute = DownloadRoute()
 ) {
-    private val mutex = Mutex()
+    private val flights = SharedDownloads<String, Result<Unit>>()
     private val downloading = MutableStateFlow(emptySet<String>())
     private val revision = MutableStateFlow(0)
 
@@ -100,15 +93,16 @@ class RuleListDatabase(
         return download(source.url)
     }
 
-    suspend fun download(url: String): Result<Unit> {
+    suspend fun download(url: String, onTransfer: (Transfer) -> Unit = {}): Result<Unit> =
+        flights.run(url, onTransfer) { report -> fetchList(url, report) }
+
+    private suspend fun fetchList(url: String, report: (Transfer) -> Unit): Result<Unit> {
         downloading.update { it + url }
         return try {
-            mutex.withLock {
-                withContext(Dispatchers.IO) {
-                    val record = dao.get(url) ?: RuleListEntity(url)
-                    val installation = install(RuleListSource(url, RuleSetKind.fromBehavior(record.kind)), parts, prune = true)
-                    dao.upsert(record.copy(title = installation.title, entries = installation.entries, failure = null, failureDetail = null))
-                }
+            withContext(Dispatchers.IO) {
+                val record = dao.get(url) ?: RuleListEntity(url)
+                val installation = install(RuleListSource(url, RuleSetKind.fromBehavior(record.kind)), prune = true, report)
+                dao.upsert(record.copy(title = installation.title, entries = installation.entries, failure = null, failureDetail = null))
             }
             Result.success(Unit)
         } catch (cancelled: CancellationException) {
@@ -133,25 +127,28 @@ class RuleListDatabase(
                 now - installed.updatedAt >= REFRESH_AFTER.inWholeMilliseconds || !installed.kinds.containsAll(expectedKinds(record))
             }.map { it.source }
         }
-        return stale.map { download(it) }.any { it.isSuccess }
+        return coroutineScope { stale.map { async { download(it) } }.awaitAll() }.any { it.isSuccess }
     }
 
-    suspend fun refreshManaged(lists: Collection<ManagedList>, now: Long = Clock.System.now().toEpochMilliseconds()): Boolean {
+    suspend fun refreshManaged(
+        lists: Collection<ManagedList>,
+        now: Long = Clock.System.now().toEpochMilliseconds(),
+        onTransfer: (Transfer) -> Unit = {}
+    ): Boolean {
         val stale = withContext(Dispatchers.IO) {
             lists.filter { list ->
                 val installed = installed(list.url)
                 installed == null || list.kind !in installed.kinds || now - installed.updatedAt >= REFRESH_AFTER.inWholeMilliseconds
             }
         }
-        val refreshed = stale.map { list ->
-            try {
-                mutex.withLock { withContext(Dispatchers.IO) { install(list.source, { listOf(it) }, prune = false) } }
-                true
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                false
-            }
+        val transfers = Transfers(stale.size, onTransfer)
+        val refreshed = coroutineScope {
+            stale.mapIndexed { index, list ->
+                async {
+                    flights.run(list.url, transfers.part(index)) { report -> fetchManaged(list, report) }.isSuccess
+                        .also { transfers.finish(index) }
+                }
+            }.awaitAll()
         }
         if (stale.isNotEmpty()) revision.update { it + 1 }
         return refreshed.any { it }
@@ -164,7 +161,18 @@ class RuleListDatabase(
         dao.rename(url, name?.trim()?.takeIf { it.isNotEmpty() })
     }
 
-    suspend fun delete(url: String) = mutex.withLock {
+    private suspend fun fetchManaged(list: ManagedList, report: (Transfer) -> Unit): Result<Unit> =
+        try {
+            withContext(Dispatchers.IO) { install(list.source, prune = false, report) }
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
+    suspend fun delete(url: String) {
+        flights.awaitRunning(url)
         withContext(Dispatchers.IO) {
             RuleSetKind.entries.forEach { runCatching { store.remove(RuleLists.fileName(url, it)) } }
             dao.delete(url)
@@ -172,42 +180,39 @@ class RuleListDatabase(
         }
     }
 
-    private fun expectedKinds(record: RuleListEntity): Set<RuleSetKind> =
-        parts(RuleListSource(record.source, RuleSetKind.fromBehavior(record.kind))).mapNotNullTo(HashSet()) { it.kind }
+    private fun expectedKinds(record: RuleListEntity): Set<RuleSetKind> = setOfNotNull(RuleSetKind.fromBehavior(record.kind))
 
     private data class Installation(val title: String?, val entries: Long)
 
-    private suspend fun install(source: RuleListSource, split: (RuleListSource) -> List<RuleListSource>, prune: Boolean): Installation {
+    private suspend fun install(source: RuleListSource, prune: Boolean, report: (Transfer) -> Unit): Installation {
         val url = source.url
         val key = RuleLists.key(url)
         val dir = store.stagingDir().also(SystemFileSystem::createDirectories)
         val staged = mutableListOf<Path>()
         try {
             var title: String? = null
-            val sets = split(source).withIndex().flatMap { (index, part) ->
-                val raw = Path(dir, "$key.$index$DOWNLOAD_SUFFIX").also(staged::add)
-                fetch(part.url, raw)
-                when (RuleListContent.of(raw)) {
-                    RuleListContent.MRS -> listOf(installSet(key, raw, RuleSetFormat.MRS, part.kind))
-                    RuleListContent.TEXT -> {
-                        val parsed = SystemFileSystem.source(raw).buffered().use { input ->
-                            RuleListParser.parse(generateSequence { input.readLine() })
-                        }
-                        title = parsed.title ?: title
-                        val byKind = RuleSetKind.entries.filter { part.kind == null || it == part.kind }
-                            .associateWith { kind -> parsed.entries(kind) }
-                            .filterValues { it.isNotEmpty() }
-                        if (byKind.isEmpty()) {
-                            throw RuleListException(if (parsed.size > 0) RuleListFailure.WRONG_KIND else RuleListFailure.EMPTY)
-                        }
-                        byKind.map { (kind, entries) ->
-                            val text = Path(dir, "$key.${kind.behavior}$TEXT_SUFFIX").also(staged::add)
-                            SystemFileSystem.sink(text).buffered().use { out -> entries.forEach { out.writeString(it + "\n") } }
-                            installSet(key, text, RuleSetFormat.TEXT, kind)
-                        }
+            val raw = Path(dir, "$key$DOWNLOAD_SUFFIX").also(staged::add)
+            fetch(url, raw, report)
+            val sets = when (RuleListContent.of(raw)) {
+                RuleListContent.MRS -> listOf(installSet(key, raw, RuleSetFormat.MRS, source.kind))
+                RuleListContent.TEXT -> {
+                    val parsed = SystemFileSystem.source(raw).buffered().use { input ->
+                        RuleListParser.parse(generateSequence { input.readLine() })
                     }
-                    RuleListContent.OTHER -> throw RuleListException(RuleListFailure.NOT_A_LIST)
+                    title = parsed.title
+                    val byKind = RuleSetKind.entries.filter { source.kind == null || it == source.kind }
+                        .associateWith { kind -> parsed.entries(kind) }
+                        .filterValues { it.isNotEmpty() }
+                    if (byKind.isEmpty()) {
+                        throw RuleListException(if (parsed.size > 0) RuleListFailure.WRONG_KIND else RuleListFailure.EMPTY)
+                    }
+                    byKind.map { (kind, entries) ->
+                        val text = Path(dir, "$key.${kind.behavior}$TEXT_SUFFIX").also(staged::add)
+                        SystemFileSystem.sink(text).buffered().use { out -> entries.forEach { out.writeString(it + "\n") } }
+                        installSet(key, text, RuleSetFormat.TEXT, kind)
+                    }
                 }
+                RuleListContent.OTHER -> throw RuleListException(RuleListFailure.NOT_A_LIST)
             }
             if (prune) {
                 val kinds = sets.mapTo(HashSet()) { it.kind }
@@ -234,41 +239,13 @@ class RuleListDatabase(
         RuleSetKind.IPCIDR -> cidrs
     }
 
-    private suspend fun fetch(url: String, target: Path) {
-        val context = currentCoroutineContext()
-        try {
-            route.fetch(url, TIMEOUT) { response ->
-                val code = response.status.value
-                if (code !in 200..299) throw RuleListException(RuleListFailure.DOWNLOAD, "HTTP $code")
-                if (response.headers[HttpHeaders.ContentType].orEmpty().startsWith(HTML_TYPE)) throw RuleListException(RuleListFailure.NOT_A_LIST)
-                if ((response.contentLength() ?: 0) > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
-                val input = response.bodyAsChannel()
-                SystemFileSystem.sink(target).buffered().use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    var done = 0L
-                    while (true) {
-                        context.ensureActive()
-                        val read = input.readAvailable(buffer)
-                        if (read < 0) break
-                        done += read
-                        if (done > MAX_BYTES) throw RuleListException(RuleListFailure.TOO_LARGE)
-                        output.write(buffer, 0, read)
-                    }
-                }
-            }
-        } catch (error: RuleListException) {
-            throw error
-        } catch (error: IOException) {
-            throw RuleListException(RuleListFailure.DOWNLOAD, error.message ?: error::class.simpleName)
-        }
+    private suspend fun fetch(url: String, target: Path, report: (Transfer) -> Unit) {
+        FileDownload.save(route, url, target, MAX_BYTES, onTransfer = report)
     }
 
     companion object {
         const val MAX_BYTES = 32L shl 20
         val REFRESH_AFTER = 86_400_000.milliseconds
-        private val TIMEOUT = 30_000.milliseconds
-        private const val BUFFER_SIZE = 64 * 1024
-        private const val HTML_TYPE = "text/html"
         private const val DOWNLOAD_SUFFIX = ".download"
         private const val TEXT_SUFFIX = ".txt"
     }

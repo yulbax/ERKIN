@@ -12,6 +12,8 @@ import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Glyph
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListException
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -20,7 +22,6 @@ import io.github.yulbax.erkin.ui.viewmodel.AppSearch
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetPreset
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleListSource
-import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
@@ -37,6 +38,7 @@ internal class RuleSetsView(
     val usage: Map<String, List<RoutingRuleEntity>>,
     val choices: ServerChoices,
     val apps: List<RuleAppChoice>,
+    val geo: Map<GeoBase, GeoBaseState>,
     appSearch: AppSearch
 ) {
     val library: List<RuleSetEntry> =
@@ -50,7 +52,7 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
     var addLink: AddLinkForm? by mutableStateOf(null)
     var draft: RuleDraft? by mutableStateOf(null)
 
-    fun view() = RuleSetsView(viewModel.states.value, viewModel.usage.value, viewModel.serverChoices.value, viewModel.apps.value, viewModel.appSearch)
+    fun view() = RuleSetsView(viewModel.states.value, viewModel.usage.value, viewModel.serverChoices.value, viewModel.apps.value, viewModel.geoStates.value, viewModel.appSearch)
 
     fun startAddLink() {
         addLink = AddLinkForm()
@@ -80,7 +82,7 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
     fun chooseCountry() {
         navigator.ask(Ask.Input(Tr(Text.rule_country)) { raw ->
             val code = RuleValues.Country.normalize(raw)
-            if (code == null) navigator.show(Snackbar(Tr(Text.rule_invalid))) else downloadCountry(code)
+            if (code == null) navigator.show(Snackbar(Tr(Text.rule_invalid))) else draft = RuleDraft(RuleMatch.COUNTRY, code, RuleTarget.DIRECT, null, null)
         })
     }
 
@@ -99,6 +101,10 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
         if (!entry.state.downloading) viewModel.update(entry.url, ::report)
     }
 
+    fun updateGeo(base: GeoBase, state: GeoBaseState) {
+        if (!state.downloading) viewModel.updateGeo(base, ::report)
+    }
+
     fun save(saved: RuleDraft, raw: String) {
         draft = null
         val companions = saved.companions.takeIf { saved.match == RuleMatch.RULE_SET }.orEmpty()
@@ -109,14 +115,6 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
         viewModel.addAll(preset.sources) { failure ->
             report(failure)
             if (failure == null) draft = RuleDraft(RuleMatch.RULE_SET, preset.url, preset.target, null, null, companions = preset.extra.map { it.url })
-        }
-    }
-
-    private fun downloadCountry(code: String) {
-        val source = RuleLists.country(code)
-        viewModel.add(source) { failure ->
-            report(failure)
-            if (failure == null) draft = RuleDraft(RuleMatch.RULE_SET, source.url, RuleTarget.DIRECT, null, null)
         }
     }
 

@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.proxy
 
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoNeed
 import io.github.yulbax.erkin.data.server.ManagedList
 import io.github.yulbax.erkin.data.server.SkipReason
 import io.github.yulbax.erkin.data.server.SkippedRule
@@ -99,7 +101,7 @@ class ClashRulesReaderTest {
     }
 
     @Test
-    fun geoRulesBecomeMetaCubeXListsWithTheirOptionsKept() {
+    fun geoRulesReachTheCoreAsWrittenWithTheirOptionsKept() {
         val rules = requireNotNull(
             ClashRulesReader.read(
                 """
@@ -114,94 +116,52 @@ class ClashRulesReaderTest {
 
         assertEquals(
             listOf(
-                SubscriptionRule("RULE-SET,geoip-cn", listOf("no-resolve"), SubscriptionTarget.DIRECT),
-                SubscriptionRule("RULE-SET,geosite-category-ads", emptyList(), SubscriptionTarget.BLOCK),
-                SubscriptionRule("RULE-SET,geoip-private", emptyList(), SubscriptionTarget.DIRECT),
+                SubscriptionRule("GEOIP,CN", listOf("no-resolve"), SubscriptionTarget.DIRECT),
+                SubscriptionRule("GEOSITE,Category-Ads", emptyList(), SubscriptionTarget.BLOCK),
+                SubscriptionRule("GEOIP,LAN", emptyList(), SubscriptionTarget.DIRECT),
                 SubscriptionRule("DOMAIN,a.example", emptyList(), SubscriptionTarget.DIRECT)
             ),
             rules.rules
         )
         assertTrue(rules.skipped.isEmpty())
+        assertTrue(rules.providers.isEmpty())
         assertEquals(
-            listOf(
-                ManagedList(RuleLists.country("cn").url, RuleSetKind.IPCIDR),
-                ManagedList(RuleLists.geoSite("category-ads").url, RuleSetKind.DOMAIN),
-                ManagedList(RuleLists.country("private").url, RuleSetKind.IPCIDR)
-            ),
-            rules.managedLists
+            listOf(GeoNeed(GeoBase.IP, "cn"), GeoNeed(GeoBase.SITE, "category-ads")),
+            rules.geoNeeds
         )
-        assertTrue(RuleLists.country("cn").url.endsWith("/geo/geoip/cn.mrs"))
-        assertTrue(RuleLists.geoSite("category-ads").url.endsWith("/geo/geosite/category-ads.mrs"))
     }
 
     @Test
-    fun geoRulesInsideCompositesAreRewritten() {
+    fun geoRulesInsideCompositesAndAsnRulesAreKept() {
         val rules = requireNotNull(
             ClashRulesReader.read(
                 """
                 rules:
                   - AND,((GEOIP,RU,no-resolve),(NETWORK,udp)),DIRECT
                   - OR,((GEOSITE,youtube),(NOT,((GEOIP,RU)))),REJECT
-                  - GEOIP,RU,DIRECT
-                """.trimIndent()
-            )
-        )
-
-        assertEquals(
-            listOf(
-                "AND,((RULE-SET,geoip-ru,no-resolve),(NETWORK,udp))",
-                "OR,((RULE-SET,geosite-youtube),(NOT,((RULE-SET,geoip-ru))))",
-                "RULE-SET,geoip-ru"
-            ),
-            rules.rules.map { it.condition }
-        )
-        assertEquals(listOf("geoip-ru", "geosite-youtube"), rules.providers.map { it.name })
-    }
-
-    @Test
-    fun synthesizedProviderNamesDoNotClashWithTheSubscriptionsOwn() {
-        val rules = requireNotNull(
-            ClashRulesReader.read(
-                """
-                rule-providers:
-                  geoip-cn: {type: http, behavior: classical, url: "https://example.org/cn.yaml"}
-                rules:
-                  - RULE-SET,geoip-cn,DIRECT
-                  - GEOIP,CN,DIRECT
-                """.trimIndent()
-            )
-        )
-
-        assertEquals(listOf("RULE-SET,geoip-cn", "RULE-SET,geoip-cn-1"), rules.rules.map { it.condition })
-        assertEquals(listOf("geoip-cn", "geoip-cn-1"), rules.providers.map { it.name })
-        assertEquals(listOf(ManagedList(RuleLists.country("cn").url, RuleSetKind.IPCIDR)), rules.managedLists)
-    }
-
-    @Test
-    fun asnAndSourceGeoRulesAreStillSkipped() {
-        val rules = requireNotNull(
-            ClashRulesReader.read(
-                """
-                rules:
                   - IP-ASN,13335,DIRECT
                   - SRC-GEOIP,CN,DIRECT
                   - AND,((SRC-IP-ASN,1),(NETWORK,udp)),DIRECT
-                  - GEOIP,bad/code,DIRECT
-                  - DOMAIN,a.example,DIRECT
+                  - SCRIPT,quic,DIRECT
                 """.trimIndent()
             )
         )
 
         assertEquals(
             listOf(
-                SkippedRule("IP-ASN,13335,DIRECT", SkipReason.GEODATA),
-                SkippedRule("SRC-GEOIP,CN,DIRECT", SkipReason.GEODATA),
-                SkippedRule("AND,((SRC-IP-ASN,1),(NETWORK,udp)),DIRECT", SkipReason.GEODATA),
-                SkippedRule("GEOIP,bad/code,DIRECT", SkipReason.UNSUPPORTED)
+                "AND,((GEOIP,RU,no-resolve),(NETWORK,udp))",
+                "OR,((GEOSITE,youtube),(NOT,((GEOIP,RU))))",
+                "IP-ASN,13335",
+                "SRC-GEOIP,CN",
+                "AND,((SRC-IP-ASN,1),(NETWORK,udp))"
             ),
-            rules.skipped
+            rules.rules.map { it.condition }
         )
-        assertEquals(1, rules.rules.size)
+        assertEquals(listOf(SkippedRule("SCRIPT,quic,DIRECT", SkipReason.UNSUPPORTED)), rules.skipped)
+        assertEquals(
+            listOf(GeoNeed(GeoBase.IP, "ru"), GeoNeed(GeoBase.SITE, "youtube"), GeoNeed(GeoBase.ASN), GeoNeed(GeoBase.IP, "cn")),
+            rules.geoNeeds
+        )
     }
 
     @Test

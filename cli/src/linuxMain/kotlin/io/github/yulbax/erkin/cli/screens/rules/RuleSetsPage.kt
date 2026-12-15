@@ -7,6 +7,8 @@ import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.cli.tui.Cell
 import io.github.yulbax.erkin.cli.tui.Column
 import io.github.yulbax.erkin.cli.tui.ColumnWidth
@@ -55,7 +57,7 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
 
     override val header: PageHeader get() = PageHeader("${Tr(Text.rule_sets_title)} · ${session.view().library.size}")
 
-    override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.apps, it.serverChoices, it.appSearch.programs) }
+    override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.apps, it.geoStates, it.serverChoices, it.appSearch.programs) }
 
     override val hints: List<KeyHint>
         get() = listOf(KeyHint("Enter", Tr(Text.rename), brief = false), RuleSetsPageKey.ADD.hint()) +
@@ -65,7 +67,7 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
     override fun TuiFrame.content() {
         val view = session.view()
         if (view.library.isEmpty()) pageMessage(Tr(Text.rule_sets_empty))
-        table(LIST_KEY, COLUMNS, view.library.map { ruleSetRow(view, it) }, Look.Flex)
+        table(LIST_KEY, COLUMNS, view.library.map { ruleSetRow(view, it) } + geoItems(view), Look.Flex)
         overlays(view)
     }
 
@@ -80,6 +82,22 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
         listOf(Cell(entry.name), Cell(entry.state.text(), Look.Foreground(entry.state.textColor()))),
         onActivate = { session.rename(entry) },
         onInput = { input -> rowInput(view, entry, input) }
+    )
+
+    private fun geoItems(view: RuleSetsView): List<TableItem> {
+        if (view.geo.isEmpty()) return emptyList()
+        return listOf<TableItem>(TableItem.Header(Tr(Text.geo_bases))) + view.geo.entries.sortedBy { it.key }.map { (base, state) -> geoRow(base, state) }
+    }
+
+    private fun geoRow(base: GeoBase, state: GeoBaseState) = TableItem.Row(
+        "geo.${base.name}",
+        listOf(Cell(Tr(base.label)), Cell(state.text(), Look.Foreground(state.textColor()))),
+        onInput = { input ->
+            val update = RuleSetsRowKey.of((input as? TuiInput.Typed)?.shortcut) == RuleSetsRowKey.UPDATE
+            if (update) session.updateGeo(base, state)
+            update
+        },
+        details = { Tr(Text.geo_bases_description) }
     )
 
     private fun rowInput(view: RuleSetsView, entry: RuleSetEntry, input: TuiInput): Boolean {

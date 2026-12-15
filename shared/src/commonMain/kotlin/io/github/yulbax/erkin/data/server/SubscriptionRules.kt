@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.data.server
 
+import io.github.yulbax.erkin.geodata.GeoNeed
+import io.github.yulbax.erkin.geodata.GeoNeeds
 import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -20,7 +22,6 @@ enum class SubscriptionTarget(val wire: String) {
 }
 
 enum class SkipReason(val wire: String) {
-    GEODATA("GEODATA"),
     UNSUPPORTED("UNSUPPORTED"),
     NO_TARGET("NO_TARGET"),
     NO_PROVIDER("NO_PROVIDER");
@@ -35,10 +36,11 @@ data class SubscriptionRule(val condition: String, val options: List<String>, va
 
     val value: String get() = condition.substringAfter(TOKEN_SEPARATOR, "")
 
-    val display: Pair<String, String>
-        get() = (if (type == RULE_SET) GeoList.of(value) else null)?.let { (list, code) -> list.name to code.uppercase() } ?: (type to value)
+    val display: Pair<String, String> get() = type to value
 
     val providers: List<String> get() = PROVIDER_REFERENCE.findAll(condition).map { it.groupValues[2] }.toList()
+
+    val geoNeeds: List<GeoNeed> get() = GeoNeeds.of(condition)
 
     fun conditionWith(rename: (String) -> String): String =
         PROVIDER_REFERENCE.replace(condition) { match -> match.groupValues[1] + rename(match.groupValues[2]) }
@@ -47,19 +49,6 @@ data class SubscriptionRule(val condition: String, val options: List<String>, va
         const val TOKEN_SEPARATOR = ","
         const val RULE_SET = "RULE-SET"
         private val PROVIDER_REFERENCE = Regex("""(RULE-SET\s*,\s*)([^,()]+)""")
-    }
-}
-
-enum class GeoList(val prefix: String) {
-    GEOIP("geoip"),
-    GEOSITE("geosite");
-
-    fun providerName(code: String): String = "$prefix-${code.lowercase()}"
-
-    companion object {
-        fun of(providerName: String): Pair<GeoList, String>? = entries.firstNotNullOfOrNull { list ->
-            providerName.takeIf { it.startsWith(list.prefix + "-") }?.let { list to it.removePrefix(list.prefix + "-") }
-        }
     }
 }
 
@@ -99,13 +88,13 @@ data class SubscriptionRules(
 
     val managedLists: List<ManagedList> get() = providers.mapNotNull { it.managed }.distinct()
 
-    fun available(isInstalled: (ManagedList) -> Boolean): SubscriptionRules {
+    val geoNeeds: List<GeoNeed> get() = rules.flatMap { it.geoNeeds }.distinct()
+
+    fun available(isInstalled: (ManagedList) -> Boolean, hasGeo: (GeoNeed) -> Boolean): SubscriptionRules {
         val missing = providers.filter { provider -> provider.managed?.let { !isInstalled(it) } == true }.map { it.name }.toSet()
-        if (missing.isEmpty()) return this
-        return copy(
-            rules = rules.filter { rule -> rule.providers.none { it in missing } },
-            providers = providers.filter { it.name !in missing }
-        )
+        val usable = rules.filter { rule -> rule.providers.none { it in missing } && rule.geoNeeds.all(hasGeo) }
+        if (missing.isEmpty() && usable.size == rules.size) return this
+        return copy(rules = usable, providers = providers.filter { it.name !in missing })
     }
 
     fun isWaiting(rule: SubscriptionRule, waitingUrls: Set<String>): Boolean =
@@ -153,5 +142,6 @@ private data class StoredRule(val condition: String, val options: List<String>, 
 private data class StoredSkip(val text: String, val reason: String)
 
 data class AppliedSubscriptionRules(val groupId: Long, val rules: SubscriptionRules) {
-    fun available(isInstalled: (ManagedList) -> Boolean): AppliedSubscriptionRules = copy(rules = rules.available(isInstalled))
+    fun available(isInstalled: (ManagedList) -> Boolean, hasGeo: (GeoNeed) -> Boolean): AppliedSubscriptionRules =
+        copy(rules = rules.available(isInstalled, hasGeo))
 }

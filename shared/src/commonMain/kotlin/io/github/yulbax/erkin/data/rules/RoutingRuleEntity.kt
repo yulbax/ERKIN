@@ -7,9 +7,10 @@ import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.vpn.core.RoutingRule
-import io.github.yulbax.erkin.vpn.core.RuleLists
+import io.github.yulbax.erkin.data.geo.GeoMigrations
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.vpn.core.RuleValues
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -39,7 +40,8 @@ data class RoutingRuleEntity(
     }
 
     fun upgraded(): RoutingRuleEntity = when (type) {
-        LEGACY_COUNTRY -> copy(type = RuleMatch.RULE_SET.wire, value = RuleLists.country(value).url)
+        RuleMatch.COUNTRY.wire -> copy(value = RuleValues.Country.normalize(value) ?: value)
+        RuleMatch.RULE_SET.wire -> GeoMigrations.countryOf(value)?.let { copy(type = RuleMatch.COUNTRY.wire, value = it) } ?: this
         LEGACY_LIST -> copy(type = RuleMatch.RULE_SET.wire)
         else -> this
     }

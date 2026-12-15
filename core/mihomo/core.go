@@ -118,6 +118,14 @@ func Apply(content string, keepTun bool, resolvedProxy string, resolverAddresses
 	return nil
 }
 
+func Reapply(content string, resolvedProxy string, resolverAddresses string) error {
+	if err := Apply(content, true, resolvedProxy, resolverAddresses); err != nil {
+		return err
+	}
+	closeConnections()
+	return nil
+}
+
 func Shutdown() {
 	applied.Store(false)
 	traffic.clear()
@@ -376,6 +384,7 @@ func parseConfig(content string, keepTun bool) (*config.Config, error) {
 	raw.ExternalControllerPipe = ""
 	raw.Profile.StoreSelected = false
 	raw.Profile.StoreFakeIP = true
+	pinGeoData(raw)
 	if !keepTun {
 		raw.Interface = ""
 		raw.RoutingMark = 0

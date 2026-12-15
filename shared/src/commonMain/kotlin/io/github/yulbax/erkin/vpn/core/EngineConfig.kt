@@ -21,7 +21,9 @@ data class EngineConfig(
     val bypassPackages: List<String> = emptyList(),
     val newApps: ConnectionType = ConnectionType.BYPASS,
     val subscriptionRules: AppliedSubscriptionRules? = null,
-    val balancer: EngineBalancer? = null
+    val balancer: EngineBalancer? = null,
+    val countrySites: Map<String, String> = emptyMap(),
+    val loading: Boolean = false
 ) {
     val tunnelsEveryApp: Boolean get() = newApps != ConnectionType.BYPASS
 

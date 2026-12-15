@@ -559,7 +559,7 @@ class ServerRefreshTest {
     }
 
     @Test
-    fun aRefreshStoresGeoRulesAsManagedLists() = runBlocking {
+    fun aRefreshKeepsGeoRulesForTheCoreGeoDatabases() = runBlocking {
         subscription.links = listOf("vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands")
         subscription.rules = ClashRulesReader.read("rules:\n  - GEOIP,RU,DIRECT\n  - GEOSITE,youtube,DIRECT")
         repository.add(SUBSCRIPTION_URL)
@@ -567,10 +567,8 @@ class ServerRefreshTest {
 
         val stored = requireNotNull(requireNotNull(database.serverGroupDao().get(id)).subscriptionRules)
 
-        assertEquals(
-            listOf(ManagedList(RuleLists.country("ru").url, RuleSetKind.IPCIDR), ManagedList(RuleLists.geoSite("youtube").url, RuleSetKind.DOMAIN)),
-            stored.managedLists
-        )
+        assertEquals(listOf("GEOIP,RU", "GEOSITE,youtube"), stored.rules.map { it.condition })
+        assertEquals(emptyList<ManagedList>(), stored.managedLists)
     }
 
     @Test

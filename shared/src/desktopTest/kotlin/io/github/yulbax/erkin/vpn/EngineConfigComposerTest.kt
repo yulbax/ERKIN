@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoInventory
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.RoutedApps
@@ -200,22 +202,45 @@ class EngineConfigComposerTest {
     }
 
     @Test
-    fun ruleSetRulesWaitForTheirFiles() {
+    fun countryRulesWaitForTheirGeoDatabases() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val country = RoutingRule(RuleMatch.RULE_SET, RuleLists.country("RU").url, RuleTarget.DIRECT)
+        val country = RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
         val domain = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
         val inputs = inputs(apps).withRules(listOf(country, domain))
+        fun compose(codes: Map<GeoBase, Set<String>>) = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT, GeoInventory(codes))
 
-        val countryUrl = country.value
-        val missing = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT)
-        val ready = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT) { url ->
-            InstalledRuleList(setOf(RuleSetKind.IPCIDR), 1).takeIf { url == countryUrl }
-        }
+        val missing = compose(emptyMap())
+        val halfway = compose(mapOf(GeoBase.IP to setOf("ru")))
+        val ready = compose(mapOf(GeoBase.IP to setOf("ru"), GeoBase.SITE to setOf("category-ru")))
+        val noCategory = compose(mapOf(GeoBase.IP to setOf("ru"), GeoBase.SITE to setOf("google")))
 
         assertEquals(listOf(domain), missing.engineConfig.rules)
+        assertEquals(setOf(GeoBase.SITE, GeoBase.IP), missing.pending.bases)
+        assertEquals(listOf<PendingRule>(PendingRule.Country("RU")), missing.pending.rules)
+        assertEquals(setOf(GeoBase.SITE), halfway.pending.bases)
         assertEquals(listOf(country, domain), ready.engineConfig.rules)
-        assertEquals(mapOf(countryUrl to setOf(RuleSetKind.IPCIDR)), ready.engineConfig.ruleLists)
+        assertEquals(mapOf("RU" to "category-ru"), ready.engineConfig.countrySites)
+        assertTrue(ready.pending.isEmpty)
+        assertEquals(listOf(country, domain), noCategory.engineConfig.rules)
+        assertEquals(emptyMap<String, String>(), noCategory.engineConfig.countrySites)
         assertTrue(ready.runsDifferentlyFrom(missing))
+    }
+
+    @Test
+    fun aClosedConfigCarriesNoRulesUntilTheDownloadsFinish() {
+        val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
+        val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
+        val domain = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
+        val composed = EngineConfigComposer.compose(inputs(apps).withRules(listOf(list, domain)), OWN, BYEDPI_PORT)
+
+        val closed = composed.closed()
+
+        assertEquals(setOf(list.value), composed.pending.lists)
+        assertEquals(listOf<PendingRule>(PendingRule.RuleList(list.value)), composed.pending.rules)
+        assertTrue(closed.isClosed)
+        assertEquals(emptyList<RoutingRule>(), closed.engineConfig.rules)
+        assertEquals(composed.selectedTag, closed.selectedTag)
+        assertFalse(closed.closed().runsDifferentlyFrom(closed))
     }
 
     @Test

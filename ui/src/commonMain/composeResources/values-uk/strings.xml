@@ -143,6 +143,13 @@
     <string name="vpn_establishing_tunnel">Встановлення тунелю</string>
     <string name="vpn_checking_connectivity">Перевірка з’єднання</string>
     <string name="vpn_tap_to_disconnect">Натисніть, щоб відключитися</string>
+    <string name="vpn_loading_rules">Завантаження правил</string>
+    <string name="vpn_loading_rules_hint">Застосунки підключаться після завантаження</string>
+    <string name="vpn_loading_rules_progress">Завантаження правил…</string>
+    <string name="vpn_rules_failed">Правила не завантажилися</string>
+    <string name="vpn_rules_failed_hint">Вимкніть ці правила або змініть сервер</string>
+    <string name="vpn_rules_failed_more">%1$s та ще %2$d</string>
+    <string name="vpn_rules_subscription">Правила підписки</string>
     <string name="toggle_connection_cd">Перемкнути підключення</string>
     <string name="channel_status_off">вимк</string>
     <string name="channel_status_choose_lists">оберіть списки</string>
@@ -330,6 +337,8 @@
     <string name="back">Назад</string>
     <string name="rule_type_set">Набір правил: домени або IP-адреси із завантаженого списку</string>
     <string name="rule_type_set_short">Набір</string>
+    <string name="rule_type_country">Країна: сайти та IP-адреси країни</string>
+    <string name="rule_type_country_short">Країна</string>
     <string name="rule_set_choose">Виберіть набір</string>
     <string name="rule_sets_title">Набори правил</string>
     <string name="rule_sets_none">Наборів поки немає. Завантажте з каталогу або додайте свій.</string>
@@ -343,9 +352,14 @@
     <string name="rule_sets_group_services">Сервіси</string>
     <string name="rule_sets_group_telemetry">Телеметрія</string>
     <string name="rule_sets_countries">Країни</string>
-    <string name="rule_sets_countries_description">IP-адреси країни, дані MetaCubeX.</string>
+    <string name="rule_sets_countries_description">Сайти (де є) та IP-адреси країни, з гео-баз MetaCubeX.</string>
     <string name="rule_sets_pick_country">Вибрати країну</string>
-    <string name="rule_set_country">%1$s (IP-адреси)</string>
+    <string name="geo_bases">Геобази</string>
+    <string name="geo_bases_description">Бази сайтів та IP-адрес MetaCubeX. Завантажуються, коли їх потребує правило, і оновлюються раз на день.</string>
+    <string name="geo_base_site">Сайти за категоріями</string>
+    <string name="geo_base_ip">IP-адреси країн</string>
+    <string name="geo_base_asn">Мережі провайдерів (ASN)</string>
+    <string name="geo_base_info">%1$s, оновлено %2$s</string>
     <string name="rule_set_download">Завантажити</string>
     <string name="rule_set_source">Джерело</string>
     <string name="rule_set_link">Посилання</string>
@@ -441,7 +455,6 @@
     <string name="subscription_rules_apply_hint">Коли підключено сервер цієї підписки. Йдуть після ваших правил і до каналів застосунків.</string>
     <string name="subscription_rules_skipped_title">Пропущено · %1$d</string>
     <string name="subscription_rules_waiting_list">очікує завантаження списку</string>
-    <string name="subscription_rules_skip_geodata">потрібна гео-база, якої в ERKIN немає</string>
     <string name="subscription_rules_skip_unsupported">тип правила не підтримується</string>
     <string name="subscription_rules_skip_no_target">у групи немає придатного призначення</string>
     <string name="subscription_rules_skip_no_provider">список правил відсутній або не завантажується</string>

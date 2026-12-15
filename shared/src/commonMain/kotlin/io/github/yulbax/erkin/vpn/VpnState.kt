@@ -1,13 +1,15 @@
 package io.github.yulbax.erkin.vpn
 
 sealed interface VpnState {
-    val isActive: Boolean get() = this is Verifying || this is Connected || this is ChannelDown
+    val isActive: Boolean get() = this is LoadingRules || this is Verifying || this is Connected || this is ChannelDown
 
-    val isBusy: Boolean get() = this is Connecting || this is Verifying
+    val isBusy: Boolean get() = this is Connecting || this is Verifying || this is LoadingRules
 
     data object Disconnected : VpnState
 
     data object Connecting : VpnState
+
+    data class LoadingRules(val failed: List<PendingRule> = emptyList()) : VpnState
 
     data object Verifying : VpnState
 

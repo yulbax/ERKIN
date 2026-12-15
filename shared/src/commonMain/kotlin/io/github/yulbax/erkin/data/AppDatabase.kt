@@ -13,6 +13,9 @@ import androidx.sqlite.execSQL
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import io.github.yulbax.erkin.data.byedpi.ByeDpiArgsEntity
+import io.github.yulbax.erkin.data.geo.GeoBaseDao
+import io.github.yulbax.erkin.data.geo.GeoBaseEntity
+import io.github.yulbax.erkin.data.geo.GeoMigrations
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistoryDao
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteResultEntity
 import io.github.yulbax.erkin.data.byedpi.SiteListDao
@@ -32,7 +35,6 @@ import io.github.yulbax.erkin.data.rules.RuleListDao
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.SiteListPreset
-import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -42,7 +44,7 @@ import kotlinx.coroutines.IO
 import io.github.yulbax.erkin.data.server.ProxyChain
 
 @Database(
-    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class],
+    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class, GeoBaseEntity::class],
     version = AppDatabase.VERSION,
     exportSchema = true
 )
@@ -58,13 +60,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun byeDpiHistoryDao(): ByeDpiHistoryDao
     abstract fun siteListDao(): SiteListDao
     abstract fun profileDao(): ProfileDao
+    abstract fun geoBaseDao(): GeoBaseDao
 
     suspend fun <R> transaction(block: suspend () -> R): R =
         useWriterConnection { connection -> connection.immediateTransaction { block() } }
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 45
+        const val VERSION = 46
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -145,7 +148,7 @@ abstract class AppDatabase : RoomDatabase() {
             object : Migration(12, 13) {
                 override fun migrate(connection: SQLiteConnection) {
                     val ruleSet = RuleMatch.RULE_SET.wire
-                    val countryUrl = "'${RuleLists.COUNTRY_URL_PREFIX}' || lower(value) || '${RuleLists.COUNTRY_URL_SUFFIX}'"
+                    val countryUrl = "'${GeoMigrations.LEGACY_COUNTRY_URL_PREFIX}' || lower(value) || '${GeoMigrations.LEGACY_COUNTRY_URL_SUFFIX}'"
                     val country = RoutingRuleEntity.LEGACY_COUNTRY
                     val list = RoutingRuleEntity.LEGACY_LIST
                     connection.execSQL("ALTER TABLE rule_lists ADD COLUMN name TEXT")
@@ -157,7 +160,7 @@ abstract class AppDatabase : RoomDatabase() {
                     connection.execSQL("INSERT OR IGNORE INTO rule_lists (source, entries) SELECT value, 0 FROM routing_rules WHERE type = '$list'")
                     connection.execSQL(
                         "UPDATE rule_lists SET kind = '${RuleSetKind.IPCIDR.behavior}' " +
-                            "WHERE source LIKE '${RuleLists.COUNTRY_URL_PREFIX}%'"
+                            "WHERE source LIKE '${GeoMigrations.LEGACY_COUNTRY_URL_PREFIX}%'"
                     )
                     connection.execSQL("UPDATE routing_rules SET type = '$ruleSet', value = $countryUrl WHERE type = '$country'")
                     connection.execSQL("UPDATE routing_rules SET type = '$ruleSet' WHERE type = '$list'")
@@ -403,7 +406,7 @@ abstract class AppDatabase : RoomDatabase() {
                 HIDDEN_SERVERS_MIGRATION + SERVER_SORT_MIGRATION + HOME_CARD_MIGRATION + SEARCH_SNI_MIGRATION +
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
-                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL
+                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL + GeoMigrations.COUNTRY_RULES_ON_GEODATA
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {

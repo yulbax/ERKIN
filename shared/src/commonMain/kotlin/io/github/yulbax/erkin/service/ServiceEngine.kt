@@ -49,8 +49,20 @@ class ServiceEngine(
     }
 
     override fun reloadRouting(config: EngineConfig) = synchronized(lock) {
-        terminate()
-        launch(config)
+        val running = client?.takeIf { it.isOpen }
+        if (running == null) {
+            terminate()
+            launch(config)
+            return@synchronized
+        }
+        try {
+            running.reload(buildConfig(config), MihomoConfigBuilder.BYEDPI_PROXY, config.network.byeDpiDns.resolvers(), directProcesses, config.ruledApps)
+            balancer = config.balancer?.tag
+        } catch (refused: IllegalStateException) {
+            log.i(TAG, "the service could not keep the tunnel (${refused.message}); restarting mihomo")
+            terminate()
+            launch(config)
+        }
     }
 
     override fun byeDpiProbePort(byeDpiPort: Int): Int = byeDpiProbeSocksPort

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.github.yulbax.erkin.data.geo.GeoBaseEntity
 import io.github.yulbax.erkin.data.profile.Channel
 import io.github.yulbax.erkin.data.profile.MainRoute
 import io.github.yulbax.erkin.data.profile.PlatformChannels
@@ -254,6 +255,40 @@ class AppDatabaseUpgradeTest {
             assertEquals(listOf(null), work.rules.map { it.serverId })
             assertEquals(5L, (database.running() as MainServer.Whole).group.id)
             assertEquals(1400, work.network.mtu)
+        }
+    }
+
+    @Test
+    fun theUpgradeTurnsCountryListsIntoCountryRulesAndForgetsTheirFiles() = runBlocking {
+        val prefix = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/"
+        val settings = "'VPN', '', 1400, 'enable', '1.1.1.1', 'system', '1.1.1.1', 'tls', 1, 0, 0, ''"
+        seedSchema(45) { connection ->
+            connection.execSQL(
+                "INSERT INTO `profiles` (id, uid, name, position, active, mainServerId, mainGroupId, newAppsConnectionType, byeDpiArgs, mtu, ipv6Mode, " +
+                    "dnsRemote, dnsDirect, byeDpiDnsAddress, byeDpiDnsTransport, sniff, bypassLan, blockQuic, preferredFingerprint) VALUES " +
+                    "(1, 'u1', '', 1, 1, NULL, NULL, $settings)"
+            )
+            connection.execSQL(
+                "INSERT INTO `routing_rules` (profileId, type, value, target, position, serverId, app) VALUES " +
+                    "(1, 'ruleset', '${prefix}ru.mrs', 'DIRECT', 1, NULL, NULL), " +
+                    "(1, 'ruleset', '${prefix}ir.mrs', 'VPN', 2, NULL, 'org.vpn'), " +
+                    "(1, 'ruleset', 'https://example.com/ads.txt', 'BLOCK', 3, NULL, NULL), " +
+                    "(1, 'ruleset', '${prefix}private.mrs', 'DIRECT', 4, NULL, NULL)"
+            )
+            connection.execSQL(
+                "INSERT INTO `rule_lists` (source, entries, kind) VALUES " +
+                    "('${prefix}ru.mrs', 10, 'ipcidr'), ('${prefix}de.mrs', 5, 'ipcidr'), ('https://example.com/ads.txt', 3, NULL)"
+            )
+        }
+
+        open().useDatabase { database ->
+            assertEquals(
+                listOf("country" to "RU", "country" to "IR", "ruleset" to "https://example.com/ads.txt", "ruleset" to "${prefix}private.mrs"),
+                active(database).rules.map { it.type to it.value }
+            )
+            assertEquals("org.vpn", active(database).rules[1].app)
+            assertEquals(listOf("https://example.com/ads.txt"), database.ruleListDao().observeAll().first().map { it.source })
+            assertEquals(emptyList<GeoBaseEntity>(), database.geoBaseDao().observeAll().first())
         }
     }
 

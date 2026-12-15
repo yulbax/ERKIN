@@ -347,6 +347,7 @@ private fun RoutingRuleEntity.displayValue(listState: RuleListState?): String {
 internal fun ruleValueName(match: RuleMatch, value: String, listState: RuleListState?): String = when (match.ui.input) {
     RuleInput.Text -> match.display(value)
     RuleInput.RuleSet -> ruleSetName(value, listState)
+    RuleInput.Country -> countryName(value)
 }
 
 private const val HINT_KEY = "hint"

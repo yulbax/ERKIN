@@ -29,6 +29,13 @@ func importRuleList(workDir string, key string, source string, format string, be
 	return mihomocore.InstallRuleSet(source, filepath.Join(workDir, ruleListDir), key, format, behavior)
 }
 
+func importGeoData(source string, base string) (*mihomocore.GeoData, error) {
+	if !filepath.IsAbs(source) {
+		return nil, errors.New("geodata path must be absolute")
+	}
+	return mihomocore.InstallGeoData(source, base)
+}
+
 func removeRuleList(workDir string, name string) error {
 	if !ruleListFileName.MatchString(name) {
 		return errors.New("bad rule list name")

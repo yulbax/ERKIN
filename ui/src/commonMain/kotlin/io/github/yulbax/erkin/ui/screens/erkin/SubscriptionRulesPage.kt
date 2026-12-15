@@ -59,7 +59,6 @@ internal val SubscriptionTarget.channel: ConnectionType
 
 private val SkipReason.label: StringResource
     get() = when (this) {
-        SkipReason.GEODATA -> Res.string.subscription_rules_skip_geodata
         SkipReason.UNSUPPORTED -> Res.string.subscription_rules_skip_unsupported
         SkipReason.NO_TARGET -> Res.string.subscription_rules_skip_no_target
         SkipReason.NO_PROVIDER -> Res.string.subscription_rules_skip_no_provider

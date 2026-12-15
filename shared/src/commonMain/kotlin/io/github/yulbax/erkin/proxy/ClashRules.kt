@@ -1,20 +1,15 @@
 package io.github.yulbax.erkin.proxy
 
-import io.github.yulbax.erkin.data.server.GeoList
+import io.github.yulbax.erkin.geodata.GeoRuleType
 import io.github.yulbax.erkin.data.server.SkipReason
 import io.github.yulbax.erkin.data.server.SkippedRule
 import io.github.yulbax.erkin.data.server.SubscriptionProvider
 import io.github.yulbax.erkin.data.server.SubscriptionRule
 import io.github.yulbax.erkin.data.server.SubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionTarget
-import io.github.yulbax.erkin.vpn.core.RuleListSource
-import io.github.yulbax.erkin.vpn.core.RuleLists
-import io.github.yulbax.erkin.vpn.core.RuleSetFormat
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlinx.serialization.json.contentOrNull
 
 internal object ClashRulesReader {
@@ -25,19 +20,14 @@ internal object ClashRulesReader {
     private const val PROVIDER_INLINE = "inline"
     private val DROPPED_PROVIDER_KEYS = setOf("path", "proxy")
     private val COMPOSITE = setOf("AND", "OR", "NOT")
-    private val GEODATA = setOf("IP-ASN", "SRC-GEOIP", "SRC-IP-ASN")
     private val SUPPORTED = setOf(
         "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-REGEX", "DOMAIN-WILDCARD",
         "IP-CIDR", "IP-CIDR6", "IP-SUFFIX", "SRC-IP-CIDR", "SRC-IP-SUFFIX",
         "DST-PORT", "SRC-PORT", "IN-PORT", "IN-TYPE", "NETWORK", "UID", "DSCP",
         "PROCESS-NAME", "PROCESS-NAME-REGEX", "PROCESS-PATH", "PROCESS-PATH-REGEX",
         RULE_SET
-    ) + COMPOSITE
+    ) + COMPOSITE + GeoRuleType.entries.map { it.mihomo }
     private val NESTED_TYPE = Regex("""\(\s*([A-Za-z0-9-]+)\s*,""")
-    private val NESTED_GEO = Regex("""\(\s*(GEOIP|GEOSITE)\s*,\s*([^,()\s]+)([^()]*)\)""", RegexOption.IGNORE_CASE)
-    private val GEO_CODE = Regex("""[A-Za-z0-9._@!-]+""")
-    private const val LAN = "lan"
-    private const val PRIVATE = "private"
 
     fun read(text: String): SubscriptionRules? {
         val root = ClashYamlDocument.load(text) as? JsonObject ?: return null
@@ -45,18 +35,18 @@ internal object ClashRulesReader {
             ?: return null
         val providers = providers(root["rule-providers"] as? JsonObject)
         val targets = TargetResolver(root)
-        val geo = GeoProviders(providers.map { it.name }.toSet())
+        val declared = providers.mapTo(HashSet()) { it.name }
         val rules = mutableListOf<SubscriptionRule>()
         val skipped = mutableListOf<SkippedRule>()
         lines.forEach { line ->
-            when (val parsed = parse(line, geo, targets)) {
+            when (val parsed = parse(line, declared, targets)) {
                 Parsed.Dropped -> Unit
                 is Parsed.Kept -> rules += parsed.rule
                 is Parsed.Skipped -> skipped += SkippedRule(line, parsed.reason)
             }
         }
         val used = rules.flatMap { it.providers }.toSet()
-        return SubscriptionRules(rules, (providers + geo.providers).filter { it.name in used }, skipped).takeUnless { it.isEmpty }
+        return SubscriptionRules(rules, providers.filter { it.name in used }, skipped).takeUnless { it.isEmpty }
     }
 
     private sealed interface Parsed {
@@ -65,80 +55,23 @@ internal object ClashRulesReader {
         data class Skipped(val reason: SkipReason) : Parsed
     }
 
-    private fun parse(line: String, geo: GeoProviders, targets: TargetResolver): Parsed {
+    private fun parse(line: String, declared: Set<String>, targets: TargetResolver): Parsed {
         val tokens = splitTopLevel(line)
         val type = tokens.first().uppercase()
         if (type == MATCH) return Parsed.Dropped
         val conditionSize = 2
         if (tokens.size < conditionSize + 1) return Parsed.Skipped(SkipReason.UNSUPPORTED)
-        val written = tokens.take(conditionSize).joinToString(SEPARATOR.toString())
-        val condition = geo.rewrite(type, written) ?: return Parsed.Skipped(SkipReason.UNSUPPORTED)
-        val conditionType = condition.substringBefore(SEPARATOR).uppercase()
-        unsupportedReason(conditionType, condition.substringAfter(SEPARATOR))?.let { return Parsed.Skipped(it) }
+        val condition = tokens.take(conditionSize).joinToString(SEPARATOR.toString())
+        if (!supported(type, condition.substringAfter(SEPARATOR))) return Parsed.Skipped(SkipReason.UNSUPPORTED)
         val rule = SubscriptionRule(condition, tokens.drop(conditionSize + 1), SubscriptionTarget.VPN)
-        if (rule.providers.any { it !in geo.known }) return Parsed.Skipped(SkipReason.NO_PROVIDER)
+        if (rule.providers.any { it !in declared }) return Parsed.Skipped(SkipReason.NO_PROVIDER)
         val target = targets.resolve(tokens[conditionSize]) ?: return Parsed.Skipped(SkipReason.NO_TARGET)
         return Parsed.Kept(rule.copy(target = target))
     }
 
-    private fun unsupportedReason(type: String, argument: String): SkipReason? {
+    private fun supported(type: String, argument: String): Boolean {
         val types = if (type in COMPOSITE) listOf(type) + NESTED_TYPE.findAll(argument).map { it.groupValues[1].uppercase() } else listOf(type)
-        return when {
-            types.any { it in GEODATA } -> SkipReason.GEODATA
-            types.any { it !in SUPPORTED } -> SkipReason.UNSUPPORTED
-            else -> null
-        }
-    }
-
-    private class GeoProviders(private val declared: Set<String>) {
-        private val created = linkedMapOf<Pair<GeoList, String>, SubscriptionProvider>()
-
-        val providers: List<SubscriptionProvider> get() = created.values.toList()
-
-        val known: Set<String> get() = declared + created.values.map { it.name }
-
-        fun rewrite(type: String, condition: String): String? {
-            val list = GeoList.entries.firstOrNull { it.name == type }
-            return when {
-                list != null -> provider(list, condition.substringAfter(SEPARATOR).trim())?.let { "$RULE_SET$SEPARATOR$it" }
-                type in COMPOSITE -> rewriteNested(condition)
-                else -> condition
-            }
-        }
-
-        private fun rewriteNested(condition: String): String? {
-            var failed = false
-            val rewritten = NESTED_GEO.replace(condition) { match ->
-                val list = GeoList.valueOf(match.groupValues[1].uppercase())
-                val name = provider(list, match.groupValues[2])
-                if (name == null) failed = true
-                "($RULE_SET$SEPARATOR${name.orEmpty()}${match.groupValues[3]})"
-            }
-            return rewritten.takeUnless { failed }
-        }
-
-        private fun provider(list: GeoList, code: String): String? {
-            if (!GEO_CODE.matches(code)) return null
-            val value = if (list == GeoList.GEOIP && code.equals(LAN, ignoreCase = true)) PRIVATE else code
-            val key = list to value.lowercase()
-            created[key]?.let { return it.name }
-            val name = uniqueName(list.providerName(value))
-            val source = if (list == GeoList.GEOIP) RuleLists.country(value) else RuleLists.geoSite(value)
-            created[key] = SubscriptionProvider(name, definition(source))
-            return name
-        }
-
-        private fun uniqueName(base: String): String {
-            val taken = known
-            return generateSequence(0) { it + 1 }.map { if (it == 0) base else "$base-$it" }.first { it !in taken }
-        }
-
-        private fun definition(source: RuleListSource): JsonObject = buildJsonObject {
-            put(SubscriptionProvider.TYPE, PROVIDER_HTTP)
-            put(SubscriptionProvider.URL, source.url)
-            put(SubscriptionProvider.BEHAVIOR, source.kind?.behavior.orEmpty())
-            put(SubscriptionProvider.FORMAT, RuleSetFormat.MRS.wire)
-        }
+        return types.all { it in SUPPORTED }
     }
 
     private fun splitTopLevel(line: String): List<String> {
