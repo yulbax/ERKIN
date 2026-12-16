@@ -194,6 +194,9 @@
     <string name="refresh_subscription">Refresh</string>
     <string name="subscription_exists_title">Subscription already added</string>
     <string name="subscription_exists_text">Refresh it, or add a copy with its own hidden servers and Whole group mode.</string>
+    <string name="subscription_link_change">Change link</string>
+    <string name="subscription_link">Subscription link</string>
+    <string name="subscription_link_taken">This link is already used by another subscription.</string>
     <string name="subscription_add_copy">Add a copy</string>
     <plurals name="unreachable_servers">
         <item quantity="one">%1$d server is unreachable</item>

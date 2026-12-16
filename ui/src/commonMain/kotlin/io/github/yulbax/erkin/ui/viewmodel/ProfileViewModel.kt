@@ -66,6 +66,7 @@ class ExistingSubscriptionRequest(val raw: String, val fileName: String?, val gr
 sealed interface ServerError {
     data object InvalidLink : ServerError
     data object EmptySubscription : ServerError
+    data object SubscriptionLinkTaken : ServerError
     data class FetchFailed(val reason: String) : ServerError
     data class Refused(val refusal: SubscriptionRefusal) : ServerError
 }
@@ -314,6 +315,24 @@ class ProfileViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 handleResult("subscription refresh", profileRepository.refreshSubscription(id))
+            } finally {
+                _refreshing.value -= id
+            }
+        }
+    }
+
+    fun changeSubscriptionUrl(id: Long, url: String) {
+        if (id in _refreshing.value) return
+        _refreshing.value += id
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val result = profileRepository.changeSubscriptionUrl(id, url)
+                if (result is ProfileOperationResult.SubscriptionExists) {
+                    log.i(TAG, "subscription link change: the link belongs to another subscription")
+                    _error.value = ServerError.SubscriptionLinkTaken
+                } else {
+                    handleResult("subscription link change", result)
+                }
             } finally {
                 _refreshing.value -= id
             }

@@ -188,6 +188,9 @@
     <string name="refresh_subscription">بازخوانی</string>
     <string name="subscription_exists_title">این اشتراک قبلاً اضافه شده است</string>
     <string name="subscription_exists_text">می‌توانید آن را بازخوانی کنید یا نسخه‌ای با سرورهای پنهان و حالت «کل گروه» جداگانه اضافه کنید.</string>
+    <string name="subscription_link_change">تغییر پیوند</string>
+    <string name="subscription_link">پیوند اشتراک</string>
+    <string name="subscription_link_taken">این پیوند در اشتراک دیگری استفاده می‌شود.</string>
     <string name="subscription_add_copy">افزودن نسخه</string>
     <plurals name="unreachable_servers">
         <item quantity="one">%1$d سرور در دسترس نیست</item>

@@ -88,6 +88,23 @@ class ProfileRepository(
         return fetchInto(subscription.url, addCopy = false)
     }
 
+    suspend fun changeSubscriptionUrl(id: Long, url: String): ProfileOperationResult {
+        val groups = database.serverGroupDao()
+        val stored = groups.get(id)?.kind as? GroupKind.Subscription ?: return ProfileOperationResult.Success(affected = 0)
+        val fresh = url.trim()
+        if (!fresh.isHttpUrl() || fresh.any(Char::isWhitespace)) return ProfileOperationResult.InvalidLink
+        if (fresh == stored.url) return ProfileOperationResult.Success(affected = 0)
+        if (groups.findAll(fresh).isNotEmpty()) return ProfileOperationResult.SubscriptionExists(fresh)
+        val fetched = fetchSubscription(fresh)
+        if (fetched !is FetchResult.Success) return fetched.toOperationResult()
+        if (fetched.subscription.profiles.isEmpty()) return ProfileOperationResult.EmptySubscription
+        return reshape {
+            val current = groups.get(id) ?: return@reshape ProfileOperationResult.Success(affected = 0)
+            groups.update(current.copy(url = fresh))
+            sync(id, fetched.subscription)
+        }
+    }
+
     private suspend fun fetchInto(url: String, addCopy: Boolean): ProfileOperationResult {
         val fetched = fetchSubscription(url)
         if (fetched !is FetchResult.Success) return fetched.toOperationResult()

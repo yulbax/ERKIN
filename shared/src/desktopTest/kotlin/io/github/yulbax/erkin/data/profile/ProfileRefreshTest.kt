@@ -663,6 +663,62 @@ class ProfileRefreshTest {
     }
 
     @Test
+    fun aNewSubscriptionLinkKeepsTheServersItStillListsAndTheSelection() = runBlocking {
+        val germany = storedSubscriptionServer("vless://$UUID@b.example:443?security=tls&sni=b.example#Germany", selected = true)
+        val group = germany.groupId!!
+        repository.renameGroup(group, "Mine")
+        subscription.links = listOf(
+            "vless://$UUID@b.example:443?security=tls&sni=b.example#Germany",
+            "vless://$UUID@a.example:443?security=tls&sni=a.example#Netherlands"
+        )
+        subscription.info = SubscriptionInfo(title = "Provider")
+
+        val result = repository.changeSubscriptionUrl(group, "  $NEW_SUBSCRIPTION_URL ")
+
+        assertEquals(ProfileOperationResult.SubscriptionSynced(added = 1, updated = 0, removed = 0, selectedDropped = false), result)
+        val stored = database.serverGroupDao().get(group)!!
+        assertEquals(NEW_SUBSCRIPTION_URL, stored.url)
+        assertEquals("Mine", stored.name)
+        assertEquals("Provider", stored.title)
+        assertTrue(refreshed(germany).selected)
+        assertEquals(listOf("Germany", "Netherlands"), names())
+    }
+
+    @Test
+    fun aSubscriptionKeepsItsLinkWhenTheNewOneFails() = runBlocking {
+        val group = storedSubscriptionServer("vless://$UUID@b.example:443?security=tls&sni=b.example#Germany").groupId!!
+
+        assertEquals(ProfileOperationResult.InvalidLink, repository.changeSubscriptionUrl(group, "sub.example/new"))
+        assertEquals(ProfileOperationResult.InvalidLink, repository.changeSubscriptionUrl(group, "https://sub.example/a b"))
+        assertEquals(0, subscription.fetches)
+        subscription.links = emptyList()
+        assertEquals(ProfileOperationResult.EmptySubscription, repository.changeSubscriptionUrl(group, NEW_SUBSCRIPTION_URL))
+        subscription.refusal = SubscriptionRefusal.DEVICE_LIMIT
+        assertEquals(
+            ProfileOperationResult.Refused(SubscriptionRefusal.DEVICE_LIMIT),
+            repository.changeSubscriptionUrl(group, NEW_SUBSCRIPTION_URL)
+        )
+
+        assertEquals(SUBSCRIPTION_URL, database.serverGroupDao().get(group)?.url)
+        assertEquals(listOf("Germany"), names())
+    }
+
+    @Test
+    fun aSubscriptionCannotTakeTheLinkOfAnotherOne() = runBlocking {
+        val group = storedSubscriptionServer("vless://$UUID@b.example:443?security=tls&sni=b.example#Germany").groupId!!
+        database.serverGroupDao().insert(ServerGroupEntity(url = NEW_SUBSCRIPTION_URL))
+
+        assertEquals(
+            ProfileOperationResult.SubscriptionExists(NEW_SUBSCRIPTION_URL),
+            repository.changeSubscriptionUrl(group, NEW_SUBSCRIPTION_URL)
+        )
+        assertEquals(ProfileOperationResult.Success(affected = 0), repository.changeSubscriptionUrl(group, SUBSCRIPTION_URL))
+
+        assertEquals(0, subscription.fetches)
+        assertEquals(SUBSCRIPTION_URL, database.serverGroupDao().get(group)?.url)
+    }
+
+    @Test
     fun anEmptySubscriptionLeavesTheStoredServersAlone() = runBlocking {
         storedSubscriptionServer("vless://$UUID@b.example:443?security=tls&sni=b.example#Germany")
         subscription.links = emptyList()
@@ -896,6 +952,7 @@ class ProfileRefreshTest {
 
     private companion object {
         const val SUBSCRIPTION_URL = "https://sub.example/list"
+        const val NEW_SUBSCRIPTION_URL = "https://sub.example/renewed"
         val GROUP_LINKS = listOf("Riga", "Oslo", "Tallinn").joinToString("\n") { "vless://id@${it.lowercase()}.example:443?security=tls#$it" }
         const val UUID = "11111111-2222-3333-4444-555555555555"
         const val OTHER_UUID = "66666666-7777-8888-9999-000000000000"

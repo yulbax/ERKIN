@@ -297,7 +297,7 @@ class DesktopRenderTest {
         }
         val actions = GroupActions(
             refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onStopTest = {}, onRefresh = {},
-            onAdd = {}, onRename = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
+            onAdd = {}, onRename = {}, onChangeLink = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
         )
         render("server-groups", width = 420, height = 860) { MainScreen() }
         render("server-group-sheet", width = 420, height = 700) {
@@ -340,7 +340,7 @@ class DesktopRenderTest {
         )
         val actions = GroupActions(
             refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onStopTest = {}, onRefresh = {},
-            onAdd = {}, onRename = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
+            onAdd = {}, onRename = {}, onChangeLink = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
         )
         val choices = ServerChoices(ServerTree(members, mapOf(subscription.id to subscription)))
         val sheet: @Composable () -> Unit = {

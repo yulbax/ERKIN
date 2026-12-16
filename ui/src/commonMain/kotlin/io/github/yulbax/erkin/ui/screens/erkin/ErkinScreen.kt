@@ -70,6 +70,7 @@ import io.github.yulbax.erkin.data.profile.SubscriptionRefusal
 import io.github.yulbax.erkin.data.profile.kind
 import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.RenameDialog
+import io.github.yulbax.erkin.ui.components.SubscriptionLinkDialog
 import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.screens.chains.ChainDialog
 import io.github.yulbax.erkin.ui.platform.rememberLocalNetworkRequest
@@ -133,6 +134,7 @@ fun ErkinScreen(
     var deleting by remember { mutableStateOf<List<ProfileEntity>?>(null) }
     var sheetId by remember { mutableStateOf<Long?>(null) }
     var renamingId by remember { mutableStateOf<Long?>(null) }
+    var linkingId by remember { mutableStateOf<Long?>(null) }
     val selection = rememberSelection(servers.profiles.map { it.id })
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val found = query?.takeIf { it.isNotBlank() }?.let(servers::search)
@@ -218,6 +220,7 @@ fun ErkinScreen(
             onRefresh = profileViewModel::refreshSubscription,
             onAdd = { adding = AddRequest(groupId = it) },
             onRename = { renamingId = it },
+            onChangeLink = { linkingId = it },
             onShare = { id -> shareText(servers, id)?.let { sharer.shareText(it, shareChooserTitle) } },
             onUngroup = profileViewModel::dissolveGroup,
             onDelete = { id -> deleting = servers.profiles.filter { it.groupId == id } },
@@ -313,6 +316,22 @@ fun ErkinScreen(
         }
     }
 
+    linkingId?.let { id ->
+        val url = servers.groups[id]?.url
+        if (url == null) {
+            LaunchedEffect(id) { linkingId = null }
+        } else {
+            SubscriptionLinkDialog(
+                current = url,
+                onDismiss = { linkingId = null },
+                onSave = { link ->
+                    profileViewModel.changeSubscriptionUrl(id, link)
+                    linkingId = null
+                }
+            )
+        }
+    }
+
     editing?.let { profile ->
         EditServerDialog(
             profile = profile,
@@ -403,6 +422,7 @@ fun ErkinScreen(
         val message = when (error) {
             ServerError.InvalidLink -> stringResource(Res.string.invalid_link_error)
             ServerError.EmptySubscription -> stringResource(Res.string.no_servers_in_subscription)
+            ServerError.SubscriptionLinkTaken -> stringResource(Res.string.subscription_link_taken)
             is ServerError.FetchFailed -> stringResource(Res.string.fetch_subscription_failed, error.reason)
             is ServerError.Refused -> when (error.refusal) {
                 SubscriptionRefusal.DEVICE_LIMIT -> stringResource(Res.string.subscription_device_limit)
