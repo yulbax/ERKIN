@@ -4607,6 +4607,20 @@
     },
     {
       "type": {
+        "proxy": [
+          "io.github.yulbax.erkin.desktop.WindowsShell$Shell32"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "io.github.yulbax.erkin.desktop.WindowsShell$Ole32"
+        ]
+      }
+    },
+    {
+      "type": {
         "lambda": {
           "declaringClass": "io.github.yulbax.erkin.desktop.WindowsWindows",
           "interfaces": [
