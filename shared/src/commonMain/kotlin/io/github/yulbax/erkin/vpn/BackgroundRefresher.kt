@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.server.DueSubscriptionRefresher
 import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.geodata.GeoBase
@@ -12,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -22,6 +25,8 @@ class BackgroundRefresher(
     private val servers: ServerRepository,
     private val lists: RuleListDatabase,
     private val geo: GeoDatabase,
+    private val catalog: CatalogStore,
+    private val library: CatalogLibrary,
     private val commands: VpnCommandBus,
     private val log: AppLog
 ) {
@@ -33,8 +38,10 @@ class BackgroundRefresher(
                 .collectLatest { managed -> step("subscription lists") { lists.refreshManaged(managed) } }
         }
         while (isActive) {
+            step("catalog") { catalog.refreshIfDue() }
             step("subscriptions") { subscriptions.refreshDue(); false }
             step("rule lists") { lists.refreshStale() }
+            step("catalog lists") { lists.refreshManaged(library.managedLists.first()) }
             step("geo databases") { geo.refreshStale(GeoBase.entries) }
             delay(CHECK_PERIOD)
         }

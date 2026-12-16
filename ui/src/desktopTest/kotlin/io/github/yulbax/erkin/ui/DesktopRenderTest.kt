@@ -2,6 +2,8 @@ package io.github.yulbax.erkin.ui
 
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
+import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.Palette
 import io.github.yulbax.erkin.data.geo.GeoBaseEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
@@ -105,6 +107,7 @@ import io.github.yulbax.erkin.util.LogFeed
 import io.github.yulbax.erkin.util.VersionInfo
 import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.ByeDpiSiteCheck
+import io.github.yulbax.erkin.vpn.DownloadRoute
 import io.github.yulbax.erkin.vpn.ByeDpiStrategyRunner
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.ServerChecks
@@ -170,7 +173,7 @@ class DesktopRenderTest {
                     single { database.serverDao() }
                     single { SettingsRepository(get(), get()) }
                     single { ByeDpiHistory(get(), get()) }
-                    single { ByeDpiSiteLists(get()) { "en" } }
+                    single { ByeDpiSiteLists(get(), { "en" }, get<CatalogStore>().catalog) }
                     single { TestNetworkSource.fixed(TestNetwork.Wifi) }
                     single {
                         ByeDpiStrategyRunner(
@@ -187,7 +190,7 @@ class DesktopRenderTest {
                     single { DueSubscriptionRefresher(get(), get()) }
                     single { GeoDatabase(TestGeoStore, get<AppDatabase>().geoBaseDao()) }
                     single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass = true) }
-                    single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), get(), get())) { _, _, _, _, _, _ -> "{}" } }
+                    single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), get(), get(), get())) { _, _, _, _, _, _ -> "{}" } }
                     single { ProbeResults() }
                     single { ServerChecks(get(), get(), get()) }
                     single { VpnStateRepository() }
@@ -216,6 +219,8 @@ class DesktopRenderTest {
                     single<UpdatePlatform> { NoUpdatePlatform }
                     single { RoutingRuleRepository(get()) }
                     single { RuleListDatabase(ruleLists, database.ruleListDao()) }
+                    single { CatalogStore(Path(ruleLists.dir.path), DownloadRoute(), get()) }
+                    single { CatalogLibrary(get(), get<CatalogStore>().catalog, get(), get()) }
                     single { ConnectionMonitor({ CONNECTION_TABLE }, get(), SilentLog, CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
                 },
                 uiModule

@@ -8,6 +8,8 @@ import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.ConfigBackupRepository
+import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.RoomVpnSessionStore
 import io.github.yulbax.erkin.data.SettingsDao
 import io.github.yulbax.erkin.data.SettingsRepository
@@ -55,6 +57,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.io.files.Path
 import io.github.yulbax.erkin.vpn.AndroidTestNetworkSource
 import io.github.yulbax.erkin.vpn.core.TestNetworkSource
 import io.github.yulbax.erkin.ui.platform.appsCanBypass
@@ -100,7 +103,16 @@ class AppModule {
     fun testNetworkSource(context: Context): TestNetworkSource = AndroidTestNetworkSource(context.applicationContext)
 
     @Single
-    fun byeDpiSiteLists(database: AppDatabase): ByeDpiSiteLists = ByeDpiSiteLists(database) { Locale.getDefault().language }
+    fun byeDpiSiteLists(database: AppDatabase, catalog: CatalogStore): ByeDpiSiteLists =
+        ByeDpiSiteLists(database, { Locale.getDefault().language }, catalog.catalog)
+
+    @Single
+    fun catalogStore(context: Context, route: DownloadRoute, log: AppLog): CatalogStore =
+        CatalogStore(Path(context.filesDir.path, CatalogStore.DIRECTORY), route, log)
+
+    @Single
+    fun catalogLibrary(database: AppDatabase, catalog: CatalogStore, ruleLists: RuleListDatabase, geo: GeoDatabase): CatalogLibrary =
+        CatalogLibrary(database, catalog.catalog, ruleLists, geo)
 
     @Single
     fun byeDpiSiteCheck(context: Context, log: AppLog, siteLists: ByeDpiSiteLists): ByeDpiSiteCheck =
@@ -148,9 +160,11 @@ class AppModule {
         servers: ServerRepository,
         ruleLists: RuleListDatabase,
         geo: GeoDatabase,
+        catalog: CatalogStore,
+        library: CatalogLibrary,
         commands: VpnCommandBus,
         log: AppLog
-    ): BackgroundRefresher = BackgroundRefresher(subscriptions, servers, ruleLists, geo, commands, log)
+    ): BackgroundRefresher = BackgroundRefresher(subscriptions, servers, ruleLists, geo, catalog, library, commands, log)
 
     @Single
     fun vpnSessionFactory(
@@ -180,8 +194,9 @@ class AppModule {
         settings: SettingsRepository,
         profiles: ProfileRepository,
         servers: ServerRepository,
-        dueSubscriptions: DueSubscriptionRefresher
-    ): VpnSessionStore = RoomVpnSessionStore(database, settings, profiles, servers, dueSubscriptions)
+        dueSubscriptions: DueSubscriptionRefresher,
+        catalog: CatalogStore
+    ): VpnSessionStore = RoomVpnSessionStore(database, settings, profiles, servers, dueSubscriptions, catalog)
 
     @Single
     fun configBackupRepository(

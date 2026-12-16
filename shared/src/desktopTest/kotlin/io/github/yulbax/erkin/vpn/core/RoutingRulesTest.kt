@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.vpn.core
 
 import io.github.yulbax.erkin.data.geo.GeoMigrations
-import io.github.yulbax.erkin.geodata.CountryGeo
+import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoNeed
 import io.github.yulbax.erkin.geodata.GeoNeeds
@@ -78,13 +78,12 @@ class RoutingRulesTest {
 
     @Test
     fun aCountryNeedsItsAddressesAndItsDomainCategoryWhenItHasOne() {
-        assertEquals(
-            listOf(GeoNeed(GeoBase.SITE, "category-ru"), GeoNeed(GeoBase.IP, "ru")),
-            GeoNeeds.of(RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT))
-        )
-        assertEquals(listOf(GeoNeed(GeoBase.SITE, "cn"), GeoNeed(GeoBase.IP, "cn")), CountryGeo.needs("CN"))
-        assertEquals(listOf(GeoNeed(GeoBase.IP, "de")), CountryGeo.needs("DE"))
-        assertEquals(emptyList<GeoNeed>(), GeoNeeds.of(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)))
+        fun needs(match: RuleMatch, value: String) =
+            RuleSource.of(RoutingRule(match, value, RuleTarget.DIRECT), builtInCatalog).filterIsInstance<RuleSource.Geo>().mapNotNull { it.need }
+        assertEquals(listOf(GeoNeed(GeoBase.SITE, "category-ru"), GeoNeed(GeoBase.IP, "ru")), needs(RuleMatch.COUNTRY, "RU"))
+        assertEquals(listOf(GeoNeed(GeoBase.SITE, "cn"), GeoNeed(GeoBase.IP, "cn")), needs(RuleMatch.COUNTRY, "CN"))
+        assertEquals(listOf(GeoNeed(GeoBase.IP, "de")), needs(RuleMatch.COUNTRY, "DE"))
+        assertEquals(emptyList<GeoNeed>(), needs(RuleMatch.DOMAIN_SUFFIX, "ru"))
         assertEquals("RU", RuleMatch.COUNTRY.normalize(" ru "))
         assertNull(RuleMatch.COUNTRY.normalize("xx"))
     }

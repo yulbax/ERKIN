@@ -5,13 +5,14 @@ import io.github.yulbax.erkin.cli.screens.formatDate
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Theme
+import io.github.yulbax.erkin.catalog.CatalogGroup
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
+import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListFailure
 import io.github.yulbax.erkin.rulelist.RuleListState
-import io.github.yulbax.erkin.ui.viewmodel.RuleSetGroup
-import io.github.yulbax.erkin.ui.viewmodel.RuleSetPreset
 import io.github.yulbax.erkin.vpn.PendingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -25,6 +26,7 @@ internal val RuleMatch.shortLabel: Text
         RuleMatch.DOMAIN_KEYWORD -> Text.rule_type_keyword_short
         RuleMatch.IP_CIDR -> Text.rule_type_ip_short
         RuleMatch.RULE_SET -> Text.rule_type_set_short
+        RuleMatch.CATALOG -> Text.rule_type_set_short
         RuleMatch.COUNTRY -> Text.rule_type_country_short
     }
 
@@ -35,38 +37,17 @@ internal val RuleMatch.example: Text
         RuleMatch.DOMAIN_KEYWORD -> Text.rule_example_keyword
         RuleMatch.IP_CIDR -> Text.rule_example_ip
         RuleMatch.RULE_SET -> Text.rule_set_choose
+        RuleMatch.CATALOG -> Text.rule_set_choose
         RuleMatch.COUNTRY -> Text.rule_country_search
     }
 
-internal val RuleSetGroup.label: Text
-    get() = when (this) {
-        RuleSetGroup.SERVICES -> Text.rule_sets_group_services
-        RuleSetGroup.ADS -> Text.rule_sets_group_ads
-        RuleSetGroup.TELEMETRY -> Text.rule_sets_group_telemetry
-    }
+internal fun ruleSetName(url: String, state: RuleListState?): String = state?.name ?: state?.title ?: linkName(url)
 
-internal val RuleSetPreset.label: Text
-    get() = when (this) {
-        RuleSetPreset.YOUTUBE -> Text.rule_set_youtube
-        RuleSetPreset.TELEGRAM -> Text.rule_set_telegram
-        RuleSetPreset.DISCORD -> Text.rule_set_discord
-        RuleSetPreset.HAGEZI_LIGHT -> Text.rule_set_hagezi_light
-        RuleSetPreset.HAGEZI_NORMAL -> Text.rule_set_hagezi_normal
-        RuleSetPreset.HAGEZI_PRO -> Text.rule_set_hagezi_pro
-        RuleSetPreset.OISD_SMALL -> Text.rule_set_oisd_small
-        RuleSetPreset.XIAOMI -> Text.rule_set_xiaomi
-        RuleSetPreset.SAMSUNG -> Text.rule_set_samsung
-    }
+internal fun CatalogGroup.title(): String = names.pick(Tr.language)
 
-internal fun ruleSetName(url: String, state: RuleListState?): String {
-    state?.name?.let { return it }
-    RuleSetPreset.of(url)?.let { return Tr(it.label) }
-    RuleSetPreset.extraOf(url)?.let { return "${Tr(it.label)} ($IP_SUFFIX)" }
-    return state?.title ?: linkName(url)
-}
-
-internal fun ruleValueName(match: RuleMatch, value: String, state: RuleListState?): String = when (match) {
+internal fun ruleValueName(match: RuleMatch, value: String, state: RuleListState?, catalogSets: List<CatalogRuleSet>): String = when (match) {
     RuleMatch.RULE_SET -> ruleSetName(value, state)
+    RuleMatch.CATALOG -> catalogSets.firstOrNull { it.id == value }?.name ?: value
     else -> match.display(value)
 }
 
@@ -84,6 +65,16 @@ internal fun RuleListState.text(): String {
         installed != null -> Tr(Text.rule_list_entries, grouped(entries), formatDate(installed.updatedAt / MILLIS))
         else -> Tr(Text.rule_list_missing)
     }
+}
+
+internal fun CatalogSetState?.text(): String = when {
+    this == null -> Tr(Text.rule_list_missing)
+    downloading -> Tr(Text.rule_list_downloading)
+    ready -> {
+        val date = updatedAt?.let { formatDate(it / MILLIS) }.orEmpty()
+        entries?.let { Tr(Text.rule_list_entries, grouped(it), date) } ?: date
+    }
+    else -> Tr(Text.rule_list_missing)
 }
 
 internal val GeoBase.label: Text
@@ -109,6 +100,7 @@ internal fun GeoBaseState.textColor(): UInt =
 
 private fun PendingRule.name(): String = when (this) {
     is PendingRule.RuleList -> ruleSetName(url, null)
+    is PendingRule.CatalogSet -> name
     is PendingRule.Country -> code
     is PendingRule.Subscription -> name.ifBlank { Tr(Text.vpn_rules_subscription) }
 }
@@ -134,7 +126,6 @@ internal fun RuleListError.text(): String = when (failure) {
 
 private fun grouped(number: Long): String = number.toString().reversed().chunked(GROUP_DIGITS).joinToString(",").reversed()
 
-private const val IP_SUFFIX = "IP"
 private const val MILLIS = 1000L
 private const val PENDING_NAMES_SHOWN = 2
 private const val GROUP_DIGITS = 3

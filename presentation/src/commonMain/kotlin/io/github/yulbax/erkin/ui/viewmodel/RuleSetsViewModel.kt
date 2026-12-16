@@ -2,6 +2,11 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.yulbax.erkin.catalog.Catalog
+import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
+import io.github.yulbax.erkin.catalog.CatalogSetState
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
@@ -31,6 +36,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class RuleSetsViewModel(
     private val ruleListDatabase: RuleListDatabase,
     private val geoDatabase: GeoDatabase,
+    catalogStore: CatalogStore,
+    private val library: CatalogLibrary,
     private val ruleRepository: RoutingRuleRepository,
     private val profiles: ProfileRepository,
     private val commandBus: VpnCommandBus,
@@ -55,6 +62,17 @@ class RuleSetsViewModel(
     val usage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byRuleSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
+    val catalog: StateFlow<Catalog> = catalogStore.catalog
+
+    val catalogSets: StateFlow<List<CatalogRuleSet>> =
+        library.added.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+
+    val catalogStates: StateFlow<Map<String, CatalogSetState>> =
+        library.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
+
+    val catalogUsage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byCatalogSet
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
+
     fun normalizeLink(raw: String): String? = RuleValues.Link.normalize(raw)
 
     fun add(source: RuleListSource, name: String? = null, onResult: (Throwable?) -> Unit) {
@@ -65,11 +83,27 @@ class RuleSetsViewModel(
         }
     }
 
-    fun addAll(sources: List<RuleListSource>, onResult: (Throwable?) -> Unit) {
+    fun addCatalogSet(set: CatalogRuleSet, onResult: (Throwable?) -> Unit) {
         viewModelScope.launch {
-            val failure = sources.firstNotNullOfOrNull { ruleListDatabase.add(it, null).exceptionOrNull() }
+            val result = library.add(set)
             commandBus.reload()
-            onResult(failure)
+            onResult(result.exceptionOrNull())
+        }
+    }
+
+    fun updateCatalogSet(set: CatalogRuleSet, onResult: (Throwable?) -> Unit) {
+        viewModelScope.launch {
+            val result = library.download(set)
+            if (result.isSuccess) commandBus.reload()
+            onResult(result.exceptionOrNull())
+        }
+    }
+
+    fun deleteCatalogSet(id: String, rules: List<RoutingRuleEntity>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            ruleRepository.delete(rules)
+            library.remove(id)
+            commandBus.reload()
         }
     }
 
@@ -101,11 +135,9 @@ class RuleSetsViewModel(
         }
     }
 
-    fun createRule(match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?, companions: List<String> = emptyList()) {
+    fun createRule(match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?) {
         viewModelScope.launch(Dispatchers.IO) {
-            val profile = profiles.active().id
-            ruleRepository.add(profile, match, raw, target, serverId, app)
-            companions.forEach { url -> ruleRepository.add(profile, RuleMatch.RULE_SET, url, target, serverId, app) }
+            ruleRepository.add(profiles.active().id, match, raw, target, serverId, app)
         }
     }
 }

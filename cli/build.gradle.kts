@@ -146,24 +146,6 @@ val generateCliText = tasks.register("generateCliText") {
     }
 }
 
-val generatedFilesDir = layout.buildDirectory.dir("generated/cliFiles")
-
-val generateCliFiles = tasks.register("generateCliFiles") {
-    val strategies = appResources.file("files/byedpi_strategies.list")
-    val outputDir = generatedFilesDir
-    inputs.file(strategies).withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.dir(outputDir)
-    doLast {
-        outputDir.get().file("io/github/yulbax/erkin/cli/text/BuiltInFiles.kt").asFile.apply {
-            parentFile.mkdirs()
-            writeText(
-                "package io.github.yulbax.erkin.cli.text\n\n" +
-                    "internal const val BYEDPI_STRATEGIES = ${KotlinLiteral.of(strategies.asFile.readText())}\n"
-            )
-        }
-    }
-}
-
 kotlin {
     linuxX64 {
         compilations.getByName("main").cinterops.create("erkincore") {
@@ -187,7 +169,6 @@ kotlin {
     sourceSets {
         linuxMain {
             kotlin.srcDir(generateCliText)
-            kotlin.srcDir(generateCliFiles)
             dependencies {
                 implementation(project(":presentation"))
                 implementation(libs.kmp.process)

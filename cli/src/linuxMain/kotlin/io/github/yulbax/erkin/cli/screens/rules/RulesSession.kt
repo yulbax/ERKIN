@@ -11,6 +11,7 @@ import io.github.yulbax.erkin.cli.screens.apps.ServerPick
 import io.github.yulbax.erkin.cli.screens.apps.label
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
@@ -27,11 +28,12 @@ internal class RuleServerPick(val rule: RoutingRuleEntity, val pick: ServerPick)
 internal class RulesView(
     val rules: List<RoutingRuleEntity>,
     val listStates: Map<String, RuleListState>,
+    val catalogSets: List<CatalogRuleSet>,
     val choices: ServerChoices,
     val apps: List<RuleAppChoice>,
     appSearch: AppSearch
 ) {
-    val environment = RuleEnvironment(choices, apps, appSearch, listStates)
+    val environment = RuleEnvironment(choices, apps, appSearch, listStates, catalogSets)
 
     fun stateOf(rule: RoutingRuleEntity): RuleListState? =
         rule.toRule()?.let(RuleLists::url)?.let { listStates[it] ?: RuleListState() }
@@ -45,7 +47,7 @@ internal class RulesView(
         listOfNotNull(RuleMatch.fromWire(rule.type)?.let { Tr(it.shortLabel) }, appNameOf(rule)).joinToString(SCOPE_SEPARATOR)
 
     fun displayName(rule: RoutingRuleEntity): String =
-        RuleMatch.fromWire(rule.type)?.let { ruleValueName(it, rule.value, stateOf(rule)) } ?: rule.value
+        RuleMatch.fromWire(rule.type)?.let { ruleValueName(it, rule.value, stateOf(rule), catalogSets) } ?: rule.value
 
     private companion object {
         const val SCOPE_SEPARATOR = " · "
@@ -57,7 +59,7 @@ internal class RulesSession(val models: TuiModels, val navigator: Navigator) {
     var draft: RuleDraft? by mutableStateOf(null)
     var serverPick: RuleServerPick? by mutableStateOf(null)
 
-    fun view() = RulesView(viewModel.rules.value, viewModel.listStates.value, viewModel.serverChoices.value, viewModel.apps.value, viewModel.appSearch)
+    fun view() = RulesView(viewModel.rules.value, viewModel.listStates.value, viewModel.catalogSets.value, viewModel.serverChoices.value, viewModel.apps.value, viewModel.appSearch)
 
     fun add() {
         draft = RuleDraft.empty()

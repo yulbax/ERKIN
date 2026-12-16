@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.geodata.GeoBaseState
@@ -149,6 +150,7 @@ private fun RuleMatchGroup(
 internal fun RuleDialog(
     initial: RoutingRuleEntity?,
     ruleSets: Map<String, RuleListState>,
+    catalogSets: List<CatalogRuleSet>,
     choices: ServerChoices,
     apps: List<RuleAppChoice>,
     appSearch: AppSearch,
@@ -180,11 +182,13 @@ internal fun RuleDialog(
     ) {
         SectionLabel(stringResource(Res.string.rule_type))
         RuleMatchGroup(
-            options = RuleMatch.entries,
-            selected = match,
+            options = RuleMatch.entries.filter { it != RuleMatch.CATALOG },
+            selected = if (match == RuleMatch.CATALOG) RuleMatch.RULE_SET else match,
             onSelect = {
-                if (it.ui.input != match.ui.input) text = ""
-                match = it
+                if (!(it == RuleMatch.RULE_SET && match == RuleMatch.CATALOG)) {
+                    if (it.ui.input != match.ui.input) text = ""
+                    match = it
+                }
             },
             colors = groupColors,
             modifier = Modifier.fillMaxWidth()
@@ -198,8 +202,13 @@ internal fun RuleDialog(
         when (match.ui.input) {
             RuleInput.RuleSet -> RuleSetChoice(
                 ruleSets = ruleSets,
+                catalogSets = catalogSets,
+                selectedMatch = match,
                 selected = text,
-                onSelect = { text = it },
+                onSelect = { chosenMatch, value ->
+                    match = chosenMatch
+                    text = value
+                },
                 onOpenRuleSets = onOpenRuleSets
             )
             RuleInput.Country -> GroupCard(
@@ -316,14 +325,18 @@ internal fun RuleDialog(
     }
 }
 
+private class RuleSetOption(val match: RuleMatch, val value: String, val name: String, val state: RuleListState?, val detail: String?)
+
 @Composable
 private fun RuleSetChoice(
     ruleSets: Map<String, RuleListState>,
+    catalogSets: List<CatalogRuleSet>,
+    selectedMatch: RuleMatch,
     selected: String,
-    onSelect: (String) -> Unit,
+    onSelect: (RuleMatch, String) -> Unit,
     onOpenRuleSets: () -> Unit
 ) {
-    if (ruleSets.isEmpty()) {
+    if (ruleSets.isEmpty() && catalogSets.isEmpty()) {
         Text(
             text = stringResource(Res.string.rule_sets_none),
             style = MaterialTheme.typography.bodyMedium,
@@ -333,26 +346,29 @@ private fun RuleSetChoice(
         TextButton(onClick = onOpenRuleSets) { Text(stringResource(Res.string.rule_sets_open)) }
         return
     }
-    val options = ruleSets.map { (url, state) -> Triple(url, ruleSetName(url, state), state) }.sortedBy { it.second.lowercase() }
+    val options = (
+        ruleSets.map { (url, state) -> RuleSetOption(RuleMatch.RULE_SET, url, ruleSetName(url, state), state, null) } +
+            catalogSets.map { set -> RuleSetOption(RuleMatch.CATALOG, set.id, set.name, null, set.author) }
+        ).sortedBy { it.name.lowercase() }
     GroupCard(
         itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        items = options.map<Triple<String, String, RuleListState>, @Composable () -> Unit> { (url, name, state) ->
+        items = options.map<RuleSetOption, @Composable () -> Unit> { option ->
             {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelect(url) }
+                        .clickable { onSelect(option.match, option.value) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RadioButton(selected = url == selected, onClick = null)
+                    RadioButton(selected = option.match == selectedMatch && option.value == selected, onClick = null)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(option.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            text = state.text(),
+                            text = option.state?.text() ?: option.detail.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = state.textColor(),
+                            color = option.state?.textColor() ?: MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -394,14 +410,14 @@ internal fun RuleListState.text(): String {
         downloading -> stringResource(Res.string.rule_list_downloading)
         error != null && installed != null -> stringResource(Res.string.rule_list_stale, error.text(), installed.updatedAt.date())
         error != null -> error.text()
-        installed != null -> stringResource(
-            Res.string.rule_list_entries,
-            NumberFormat.getIntegerInstance().format(entries),
-            installed.updatedAt.date()
-        )
+        installed != null -> entriesText(entries, installed.updatedAt.date())
         else -> stringResource(Res.string.rule_list_missing)
     }
 }
+
+@Composable
+internal fun entriesText(entries: Long, date: String): String =
+    stringResource(Res.string.rule_list_entries, NumberFormat.getIntegerInstance().format(entries), date)
 
 @Composable
 internal fun RuleListState.textColor(): Color =

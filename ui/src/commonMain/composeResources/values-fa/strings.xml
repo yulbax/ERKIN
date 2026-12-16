@@ -342,9 +342,6 @@
     <string name="rule_sets_add_link">افزودن با پیوند</string>
     <string name="rule_sets_add_title">مجموعه جدید</string>
     <string name="rule_sets_formats">فهرست دامنه‌ها، فایل‌های hosts، فیلترهای AdGuard و مجموعه‌های mihomo (متن، YAML، mrs) پشتیبانی می‌شوند.</string>
-    <string name="rule_sets_group_ads">تبلیغات</string>
-    <string name="rule_sets_group_services">سرویس‌ها</string>
-    <string name="rule_sets_group_telemetry">تله‌متری</string>
     <string name="rule_sets_countries">کشورها</string>
     <string name="rule_sets_countries_description">سایت‌ها (در صورت وجود) و آدرس‌های IP یک کشور، از پایگاه‌های داده جغرافیایی MetaCubeX.</string>
     <string name="rule_sets_pick_country">انتخاب کشور</string>

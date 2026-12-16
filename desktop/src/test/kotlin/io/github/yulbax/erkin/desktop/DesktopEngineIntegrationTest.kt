@@ -8,6 +8,7 @@ import io.github.yulbax.erkin.vpn.ServerLatencyProbe
 import io.github.yulbax.erkin.vpn.SocksHealthProbe
 import io.github.yulbax.erkin.vpn.VpnFailure
 import io.github.yulbax.erkin.vpn.VpnState
+import io.github.yulbax.erkin.vpn.core.AppliedRule
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
@@ -15,6 +16,7 @@ import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.VpnEngine
 import io.github.yulbax.erkin.vpn.core.freeLoopbackPort
@@ -192,7 +194,10 @@ class DesktopEngineIntegrationTest {
         val linux = MihomoConfigBuilder.build(
             EngineConfig(
                 listOf(vless), "p1", emptyList(), listOf("/opt/zen/zen-bin"), listOf("/opt/zen/zen-bin"), 1081, NetworkOptions(),
-                rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT, app = "/opt/zen/zen-bin"))
+                rules = listOf(
+                    RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT, app = "/opt/zen/zen-bin")
+                        .let { AppliedRule(it, listOf(RulePart.Plain(it.match, it.value))) }
+                )
             ),
             probe,
             MihomoPlatform.Desktop(DesktopOs.LINUX, listOf("ciadpi"))

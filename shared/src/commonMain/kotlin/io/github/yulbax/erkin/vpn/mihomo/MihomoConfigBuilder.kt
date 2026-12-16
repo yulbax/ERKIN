@@ -16,10 +16,10 @@ import io.github.yulbax.erkin.vpn.core.EngineRequirement
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.PrivateNetworks
 import io.github.yulbax.erkin.vpn.core.RemoteDns
+import io.github.yulbax.erkin.vpn.core.AppliedRule
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
-import io.github.yulbax.erkin.vpn.core.RuleMatch
-import io.github.yulbax.erkin.geodata.GeoRuleType
+import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
@@ -103,7 +103,7 @@ object MihomoConfigBuilder {
         val byeDpiPort = engine.byeDpiSocksPort
         val options = engine.network
         val directPaths = engine.directPaths
-        val rules = engine.rules.filterNot { it.app?.isBlank() == true }
+        val rules = engine.rules.filterNot { it.rule.app?.isBlank() == true }
         val probePort = probe.port
         val probeUser = probe.username
         val probePass = probe.password
@@ -239,8 +239,8 @@ object MihomoConfigBuilder {
                     })
                 }
             }
-            val lists = rules.takeUnless { engine.loading }.orEmpty().mapNotNull(RuleLists::url).distinct()
-                .flatMap { url -> engine.ruleLists[url].orEmpty().map { url to it } }
+            val lists = rules.takeUnless { engine.loading }.orEmpty()
+                .flatMap { applied -> applied.parts.filterIsInstance<RulePart.Listed>().flatMap { it.providers } }.distinct()
             val subscription = engine.subscriptionRules.takeUnless { engine.loading }
             if (lists.isNotEmpty() || subscription?.rules?.providers?.isNotEmpty() == true) {
                 putJsonObject("rule-providers") {
@@ -268,14 +268,14 @@ object MihomoConfigBuilder {
                 }
                 if (desktop != null) processChannels(listOf(engine.bypassPackages to { DIRECT }), platform)
                 val blocked = engine.blockedPackages.toSet()
-                val (blockedAppRules, listedRules) = rules.partition { it.app in blocked }
+                val (blockedAppRules, listedRules) = rules.partition { it.rule.app in blocked }
                 engine.blockedPackages.forEach { app ->
-                    blockedAppRules.filter { it.app == app }.forEach { rule -> addRule(rule, ruleTarget(rule), engine, platform) }
+                    blockedAppRules.filter { it.rule.app == app }.forEach { rule -> addRule(rule, ruleTarget(rule.rule), platform) }
                     appMatches(app, platform).forEach { add("$it,$REJECT") }
                 }
                 if (options.bypassLan) PrivateNetworks.CIDRS.forEach { add("IP-CIDR,$it,$DIRECT,no-resolve") }
                 if (options.blockQuic) add(BLOCK_QUIC_RULE)
-                listedRules.forEach { rule -> addRule(rule, ruleTarget(rule), engine, platform) }
+                listedRules.forEach { rule -> addRule(rule, ruleTarget(rule.rule), platform) }
                 subscription?.let { applied ->
                     applied.rules.rules.forEach { rule ->
                         val target = when (rule.target) {
@@ -315,22 +315,12 @@ object MihomoConfigBuilder {
     }
 
     private fun JsonArrayBuilder.addRule(
-        rule: RoutingRule,
+        applied: AppliedRule,
         target: String,
-        engine: EngineConfig,
         platform: MihomoPlatform
     ) {
-        val url = RuleLists.url(rule)
-        val conditions = when {
-            url != null -> engine.ruleLists[url].orEmpty().sorted().map { kind -> "${rule.match.mihomo},${RuleLists.providerName(url, kind)}" }
-            rule.match == RuleMatch.COUNTRY -> listOfNotNull(
-                engine.countrySites[rule.value]?.let { "${GeoRuleType.GEOSITE.mihomo},$it" },
-                "${rule.match.mihomo},${rule.value.lowercase()}"
-            )
-            else -> listOf("${rule.match.mihomo},${rule.value}")
-        }
-        val app = rule.app
-        conditions.forEach { condition ->
+        val app = applied.rule.app
+        applied.conditions.forEach { condition ->
             if (app == null) {
                 add("$condition,$target")
             } else {

@@ -28,6 +28,15 @@ object FileDownload {
     private const val HTML_TYPE = "text/html"
     private const val IDENTITY = "identity"
 
+    fun directory(path: Path): Path {
+        try {
+            SystemFileSystem.createDirectories(path)
+        } catch (error: IOException) {
+            if (SystemFileSystem.metadataOrNull(path)?.isDirectory != true) throw error
+        }
+        return path
+    }
+
     suspend fun save(
         route: DownloadRoute,
         url: String,

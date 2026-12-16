@@ -1,12 +1,13 @@
 package io.github.yulbax.erkin.data.byedpi
 
+import io.github.yulbax.erkin.catalog.Catalog
+import io.github.yulbax.erkin.catalog.CatalogSiteList
 import io.github.yulbax.erkin.vpn.SiteGroup
-import io.github.yulbax.erkin.vpn.SiteListPreset
 import io.github.yulbax.erkin.vpn.core.RuleValues
 import kotlinx.serialization.Serializable
 
 sealed interface SiteListKind {
-    data class BuiltIn(val preset: SiteListPreset, val modified: Boolean) : SiteListKind
+    data class BuiltIn(val list: CatalogSiteList, val modified: Boolean) : SiteListKind
     data object Custom : SiteListKind
 }
 
@@ -51,21 +52,20 @@ object SiteHosts {
 
 fun List<SiteList>.canDisable(list: SiteList): Boolean = !list.active || count { it.active } > 1
 
-internal fun List<SiteListEntity>.toSiteLists(): List<SiteList> =
-    mapNotNull { it.toSiteList() }.sortedWith(compareBy({ it.order }, { it.id }))
-
-private val SiteList.order: Int get() = when (val kind = kind) {
-    is SiteListKind.BuiltIn -> kind.preset.ordinal
-    SiteListKind.Custom -> SiteListPreset.entries.size
+internal fun List<SiteListEntity>.toSiteLists(catalog: Catalog): List<SiteList> {
+    val order = catalog.siteLists.withIndex().associate { (index, list) -> list.id to index }
+    return mapNotNull { it.toSiteList(catalog) }.sortedWith(
+        compareBy({ (it.kind as? SiteListKind.BuiltIn)?.let { kind -> order[kind.list.id] } ?: order.size }, { it.id })
+    )
 }
 
-private fun SiteListEntity.toSiteList(): SiteList? {
+private fun SiteListEntity.toSiteList(catalog: Catalog): SiteList? {
     if (preset == null) return SiteList(id, SiteListKind.Custom, name.orEmpty(), SiteHosts.stored(sites).orEmpty(), active)
-    val builtIn = SiteListPreset.fromWire(preset) ?: return null
+    val builtIn = catalog.siteList(preset) ?: return null
     return SiteList(
         id = id,
         kind = SiteListKind.BuiltIn(builtIn, modified = name != null || sites != null),
-        name = name ?: builtIn.title,
+        name = name ?: builtIn.name,
         sites = SiteHosts.stored(sites) ?: builtIn.sites,
         active = active
     )

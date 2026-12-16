@@ -14,17 +14,18 @@ import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.data.server.runnableIn
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.ManagedList
-import io.github.yulbax.erkin.geodata.CountryGeo
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.geodata.GeoInventory
-import io.github.yulbax.erkin.geodata.GeoNeeds
 import io.github.yulbax.erkin.rulelist.InstalledRuleList
+import io.github.yulbax.erkin.vpn.core.AppliedRule
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RulePart
+import io.github.yulbax.erkin.vpn.core.RuleSource
 import io.github.yulbax.erkin.vpn.core.BYEDPI_PROXY_TAG
 import io.github.yulbax.erkin.vpn.core.EngineBalancer
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
-import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 
 sealed interface ProxyRef {
@@ -68,9 +69,7 @@ data class AppliedConfig(
         engineConfig = engineConfig.copy(
             loading = true,
             rules = emptyList(),
-            ruleLists = emptyMap(),
-            subscriptionRules = null,
-            countrySites = emptyMap()
+            subscriptionRules = null
         ),
         listVersions = emptyMap()
     )
@@ -101,20 +100,19 @@ object EngineConfigComposer {
             fail(if (selected == null) VpnFailure.NoServers else VpnFailure.NoRoutedApps)
         }
         val routed = RoutedApps.from(channels.filterValues { it.isOwn(newApps) }, hasServers)
-        val ownRules = inputs.profile.rules.mapNotNull { it.toRule() }
-        val lists = ownRules.mapNotNull(RuleLists::url).distinct()
+        val ownRules = inputs.profile.rules.mapNotNull { it.toRule() }.map { it to RuleSource.of(it, inputs.catalog) }
+        val lists = ownRules.flatMap { (_, sources) -> sources.filterIsInstance<RuleSource.Listed>().map { it.url } }.distinct()
             .mapNotNull { url -> ruleLists(url)?.let { url to it } }.toMap()
-        val rules = ownRules.filter { rule ->
-            waitingFor(rule, lists.keys, geo) == null && (rule.match != RuleMatch.COUNTRY || geo.has(CountryGeo.addresses(rule.value)))
-        }
-        val countrySites = rules.filter { it.match == RuleMatch.COUNTRY }
-            .mapNotNull { rule -> CountryGeo.domains(rule.value)?.takeIf(geo::has)?.code?.let { rule.value to it } }.toMap()
+        val missing = { source: RuleSource -> isMissing(source, lists, geo) }
+        val (waiting, ready) = ownRules.partition { (_, sources) -> sources.any(missing) }
+        val applied = ready.mapNotNull { (rule, sources) -> applied(rule, sources, lists, geo) }
+        val rules = applied.map { it.rule }
         val subscription = inputs.subscriptionRules?.takeIf { hasServers }
         val subscriptionLists = subscription?.rules?.managedLists.orEmpty()
         val managed = subscriptionLists
             .mapNotNull { list -> ruleLists(list.url)?.takeIf { list.kind in it.kinds }?.let { list to it } }.toMap()
-        val applied = subscription?.available({ it in managed }, geo::has)
-        val pending = pendingOf(ownRules, lists.keys, subscriptionLists.filterNot { it in managed }.toSet(), subscription, inputs, geo)
+        val appliedSubscription = subscription?.available({ it in managed }, geo::has)
+        val pending = pendingOf(waiting, missing, subscriptionLists.filterNot { it in managed }.toSet(), subscription, inputs, geo)
         val whole = (inputs.main as? MainServer.Whole)?.group
         val members = whole?.let { inputs.servers.runnableIn(it.id) }
         val balancer = members?.let {
@@ -141,17 +139,15 @@ object EngineConfigComposer {
                 byeDpiSocksPort = byeDpiPort,
                 network = inputs.profile.network,
                 directPaths = routed.directPaths,
-                rules = rules,
-                ruleLists = lists.mapValues { it.value.kinds },
+                rules = applied,
                 vpnTargets = vpnTargets,
                 directPackages = routed.directPackages,
                 blockedPackages = routed.blockedPackages,
                 serverTags = bound.keys.associateWith(ProxyTag::of),
                 bypassPackages = routed.bypassPackages,
                 newApps = newApps,
-                subscriptionRules = applied,
-                balancer = balancer,
-                countrySites = countrySites
+                subscriptionRules = appliedSubscription,
+                balancer = balancer
             ),
             listVersions = lists.mapValues { it.value.updatedAt } + managed.entries.associate { (list, installed) -> list.url to installed.updatedAt },
             configName = balancer?.let { whole.displayName } ?: selected?.name?.ifBlank { "(unnamed)" } ?: when {
@@ -161,32 +157,53 @@ object EngineConfigComposer {
             },
             vpnActive = everyApp.hasVpn ||
                 (hasServers && (newApps == ConnectionType.VPN || rules.any { it.target == RuleTarget.VPN } ||
-                    applied?.rules?.rules?.any { it.target == SubscriptionTarget.VPN } == true)),
+                    appliedSubscription?.rules?.rules?.any { it.target == SubscriptionTarget.VPN } == true)),
             pending = pending
         )
     }
 
-    private fun waitingFor(rule: RoutingRule, installedLists: Set<String>, geo: GeoInventory): PendingRule? {
-        RuleLists.url(rule)?.let { url -> return PendingRule.RuleList(url).takeIf { url !in installedLists } }
-        return PendingRule.Country(rule.value).takeIf { rule.match == RuleMatch.COUNTRY && geo.missing(GeoNeeds.of(rule)).isNotEmpty() }
+    private fun isMissing(source: RuleSource, lists: Map<String, InstalledRuleList>, geo: GeoInventory): Boolean = when (source) {
+        is RuleSource.Listed -> lists[source.url]?.let { source.kind == null || source.kind in it.kinds } != true
+        is RuleSource.Geo -> source.need?.let { !geo.installed(it.base) } == true
+        is RuleSource.Plain -> false
+    }
+
+    private fun applied(rule: RoutingRule, sources: List<RuleSource>, lists: Map<String, InstalledRuleList>, geo: GeoInventory): AppliedRule? {
+        val parts = sources.mapNotNull { source ->
+            when (source) {
+                is RuleSource.Listed -> lists[source.url]?.kinds.orEmpty().filterTo(HashSet()) { source.kind == null || it == source.kind }
+                    .takeIf { it.isNotEmpty() }?.let { RulePart.Listed(source.url, it) }
+                is RuleSource.Geo -> source.need?.takeIf(geo::has)?.let { RulePart.Geo(source.type, source.code) }
+                is RuleSource.Plain -> RulePart.Plain(source.match, source.value)
+            }
+        }
+        return parts.takeIf { it.isNotEmpty() }?.let { AppliedRule(rule, it) }
+    }
+
+    private fun pendingRule(rule: RoutingRule, catalog: Catalog): PendingRule? = when (rule.match) {
+        RuleMatch.RULE_SET -> PendingRule.RuleList(rule.value)
+        RuleMatch.COUNTRY -> PendingRule.Country(rule.value)
+        RuleMatch.CATALOG -> PendingRule.CatalogSet(catalog.ruleSet(rule.value)?.name ?: rule.value)
+        RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR -> null
     }
 
     private fun pendingOf(
-        ownRules: List<RoutingRule>,
-        installedLists: Set<String>,
+        waiting: List<Pair<RoutingRule, List<RuleSource>>>,
+        missing: (RuleSource) -> Boolean,
         missingManaged: Set<ManagedList>,
         subscription: AppliedSubscriptionRules?,
         inputs: SessionInputs,
         geo: GeoInventory
     ): PendingDownloads {
-        val waiting = ownRules.mapNotNull { rule -> waitingFor(rule, installedLists, geo)?.let { rule to it } }
+        val sources = waiting.flatMap { it.second }.filter(missing)
+        val listed = sources.filterIsInstance<RuleSource.Listed>()
         val subscriptionBases = geo.missing(subscription?.rules?.geoNeeds.orEmpty())
         val subscriptionWaits = missingManaged.isNotEmpty() || subscriptionBases.isNotEmpty()
         return PendingDownloads(
-            lists = waiting.mapNotNullTo(LinkedHashSet()) { (_, pending) -> (pending as? PendingRule.RuleList)?.url },
-            managed = missingManaged,
-            bases = geo.missing(waiting.flatMap { (rule, _) -> GeoNeeds.of(rule) }) + subscriptionBases,
-            rules = waiting.map { it.second }.distinct() +
+            lists = listed.filter { it.kind == null }.mapTo(LinkedHashSet()) { it.url },
+            managed = listed.mapNotNullTo(LinkedHashSet()) { source -> source.kind?.let { ManagedList(source.url, it) } } + missingManaged,
+            bases = geo.missing(sources.filterIsInstance<RuleSource.Geo>().mapNotNull { it.need }) + subscriptionBases,
+            rules = waiting.mapNotNull { (rule, _) -> pendingRule(rule, inputs.catalog) }.distinct() +
                 listOfNotNull(PendingRule.Subscription(inputs.mainGroup?.displayName.orEmpty()).takeIf { subscriptionWaits })
         )
     }

@@ -63,6 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheetMode
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
@@ -72,6 +73,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
     val rules by viewModel.rules.collectAsStateWithLifecycle()
     val hintSeen by viewModel.hintSeen.collectAsStateWithLifecycle()
     val listStates by viewModel.listStates.collectAsStateWithLifecycle()
+    val catalogSets by viewModel.catalogSets.collectAsStateWithLifecycle()
     val choices by viewModel.serverChoices.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     var pickingServer by remember { mutableStateOf<RoutingRuleEntity?>(null) }
@@ -130,6 +132,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
                         RuleRow(
                             rule = rule,
                             listState = stateOf(rule),
+                            catalogSets = catalogSets,
                             selecting = selecting,
                             checked = isChecked,
                             onClick = { if (selecting) toggle(rule) else editing = rule },
@@ -203,6 +206,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
                 }
             },
             ruleSets = listStates,
+            catalogSets = catalogSets,
             choices = choices,
             apps = apps,
             appSearch = viewModel.appSearch,
@@ -223,7 +227,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
                 onPick = { serverId -> viewModel.setServer(rule, serverId) }
             ),
             onDismiss = { pickingServer = null },
-            subtitle = rule.displayValue(stateOf(rule))
+            subtitle = rule.displayValue(stateOf(rule), catalogSets)
         )
     }
 
@@ -239,7 +243,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
             text = {
                 val single = targets.singleOrNull()
                 if (single != null) {
-                    Text(stringResource(Res.string.delete_rule_message, single.displayValue(stateOf(single))))
+                    Text(stringResource(Res.string.delete_rule_message, single.displayValue(stateOf(single), catalogSets)))
                 } else {
                     Text(stringResource(Res.string.delete_rules_message, targets.size))
                 }
@@ -253,6 +257,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
 private fun RuleRow(
     rule: RoutingRuleEntity,
     listState: RuleListState?,
+    catalogSets: List<CatalogRuleSet>,
     selecting: Boolean,
     checked: Boolean,
     onClick: () -> Unit,
@@ -277,7 +282,7 @@ private fun RuleRow(
         Spacer(Modifier.width(4.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = rule.displayValue(listState),
+                text = rule.displayValue(listState, catalogSets),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -338,15 +343,16 @@ private fun RuleRow(
 }
 
 @Composable
-private fun RoutingRuleEntity.displayValue(listState: RuleListState?): String {
+private fun RoutingRuleEntity.displayValue(listState: RuleListState?, catalogSets: List<CatalogRuleSet>): String {
     val match = RuleMatch.fromWire(type) ?: return value
-    return ruleValueName(match, value, listState)
+    return ruleValueName(match, value, listState, catalogSets)
 }
 
 @Composable
-internal fun ruleValueName(match: RuleMatch, value: String, listState: RuleListState?): String = when (match.ui.input) {
+internal fun ruleValueName(match: RuleMatch, value: String, listState: RuleListState?, catalogSets: List<CatalogRuleSet>): String = when (match.ui.input) {
     RuleInput.Text -> match.display(value)
-    RuleInput.RuleSet -> ruleSetName(value, listState)
+    RuleInput.RuleSet ->
+        if (match == RuleMatch.CATALOG) catalogSets.firstOrNull { it.id == value }?.name ?: value else ruleSetName(value, listState)
     RuleInput.Country -> countryName(value)
 }
 

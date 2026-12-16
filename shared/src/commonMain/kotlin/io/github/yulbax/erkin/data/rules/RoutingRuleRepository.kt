@@ -13,6 +13,9 @@ class RoutingRuleRepository(private val database: AppDatabase) {
     val byRuleSet: Flow<Map<String, List<RoutingRuleEntity>>> =
         dao.observeOfType(RuleMatch.RULE_SET.wire).map { rules -> rules.groupBy { it.value } }
 
+    val byCatalogSet: Flow<Map<String, List<RoutingRuleEntity>>> =
+        dao.observeOfType(RuleMatch.CATALOG.wire).map { rules -> rules.groupBy { it.value } }
+
     suspend fun add(profile: ProfileId, match: RuleMatch, raw: String, target: RuleTarget, serverId: Long? = null, app: String? = null): Boolean {
         val value = match.normalize(raw) ?: return false
         database.transaction {

@@ -16,6 +16,9 @@ import io.github.yulbax.erkin.data.byedpi.ByeDpiArgsEntity
 import io.github.yulbax.erkin.data.geo.GeoBaseDao
 import io.github.yulbax.erkin.data.geo.GeoBaseEntity
 import io.github.yulbax.erkin.data.geo.GeoMigrations
+import io.github.yulbax.erkin.data.catalog.CatalogMigrations
+import io.github.yulbax.erkin.data.catalog.CatalogSetDao
+import io.github.yulbax.erkin.data.catalog.CatalogSetEntity
 import io.github.yulbax.erkin.data.byedpi.ByeDpiHistoryDao
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteResultEntity
 import io.github.yulbax.erkin.data.byedpi.SiteListDao
@@ -34,7 +37,6 @@ import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RuleListDao
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
-import io.github.yulbax.erkin.vpn.SiteListPreset
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -44,7 +46,7 @@ import kotlinx.coroutines.IO
 import io.github.yulbax.erkin.data.server.ProxyChain
 
 @Database(
-    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class, GeoBaseEntity::class],
+    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class, GeoBaseEntity::class, CatalogSetEntity::class],
     version = AppDatabase.VERSION,
     exportSchema = true
 )
@@ -61,13 +63,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun siteListDao(): SiteListDao
     abstract fun profileDao(): ProfileDao
     abstract fun geoBaseDao(): GeoBaseDao
+    abstract fun catalogSetDao(): CatalogSetDao
 
     suspend fun <R> transaction(block: suspend () -> R): R =
         useWriterConnection { connection -> connection.immediateTransaction { block() } }
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 46
+        const val VERSION = 47
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -278,13 +281,16 @@ abstract class AppDatabase : RoomDatabase() {
                             "`preset` TEXT, `name` TEXT, `sites` TEXT, `active` INTEGER NOT NULL)"
                     )
                     connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_byedpi_site_lists_preset` ON `byedpi_site_lists` (`preset`)")
-                    SiteListPreset.entries.forEach { preset ->
-                        val active = if (preset in SiteListPreset.UPGRADE_DEFAULTS) 1 else 0
-                        connection.execSQL("INSERT OR IGNORE INTO byedpi_site_lists (preset, active) VALUES ('${preset.wire}', $active)")
+                    SITE_LISTS_AT_25.forEach { preset ->
+                        val active = if (preset in ACTIVE_SITE_LISTS_AT_25) 1 else 0
+                        connection.execSQL("INSERT OR IGNORE INTO byedpi_site_lists (preset, active) VALUES ('$preset', $active)")
                     }
                 }
             }
         )
+
+        private val SITE_LISTS_AT_25 = listOf("youtube", "googlevideo", "discord", "telegram", "social", "cloudflare", "general", "turkiye")
+        private val ACTIVE_SITE_LISTS_AT_25 = setOf("youtube", "googlevideo")
 
         private val HIDDEN_SERVERS_MIGRATION = object : Migration(28, 29) {
             override fun migrate(connection: SQLiteConnection) {
@@ -406,7 +412,8 @@ abstract class AppDatabase : RoomDatabase() {
                 HIDDEN_SERVERS_MIGRATION + SERVER_SORT_MIGRATION + HOME_CARD_MIGRATION + SEARCH_SNI_MIGRATION +
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
-                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL + GeoMigrations.COUNTRY_RULES_ON_GEODATA
+                CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL + GeoMigrations.COUNTRY_RULES_ON_GEODATA +
+                CatalogMigrations.RULE_SETS_FROM_CATALOG
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {

@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
+import io.github.yulbax.erkin.catalog.CatalogStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.InstalledAppsSource
@@ -76,7 +77,8 @@ class ConnectionsViewModel(
     vpnStateRepository: VpnStateRepository,
     private val rules: RoutingRuleRepository,
     probeResults: ProbeResults,
-    stored: StoredDataCache
+    stored: StoredDataCache,
+    catalog: CatalogStore
 ) : ViewModel() {
 
     val running: StateFlow<Boolean> = vpnStateRepository.state.map { it.isActive }
@@ -92,8 +94,8 @@ class ConnectionsViewModel(
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
-    val ruleIndex: StateFlow<RuleIndex> = combine(stored.profile, serverRepository.groups) { profile, groups ->
-        RuleIndex(profile.rules.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules })
+    val ruleIndex: StateFlow<RuleIndex> = combine(stored.profile, serverRepository.groups, catalog.catalog) { profile, groups, current ->
+        RuleIndex(profile.rules.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules }, current)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), RuleIndex.EMPTY)
 
     val rulesByApp: StateFlow<Map<String, List<RoutingRuleEntity>>> = stored.profile

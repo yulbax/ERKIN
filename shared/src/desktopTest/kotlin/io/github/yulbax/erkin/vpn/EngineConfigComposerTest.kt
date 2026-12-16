@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.catalog.CatalogCodec
+import io.github.yulbax.erkin.data.server.ManagedList
+import io.github.yulbax.erkin.geodata.GeoRuleType
+import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoInventory
 import io.github.yulbax.erkin.data.App
@@ -197,7 +201,7 @@ class EngineConfigComposerTest {
 
         assertFalse(plain.needsByeDpi)
         assertTrue(withRule.needsByeDpi)
-        assertEquals(listOf(rule), withRule.engineConfig.rules)
+        assertEquals(listOf(rule), withRule.engineConfig.rules.map { it.rule })
         assertTrue(withRule.runsDifferentlyFrom(plain))
     }
 
@@ -214,15 +218,15 @@ class EngineConfigComposerTest {
         val ready = compose(mapOf(GeoBase.IP to setOf("ru"), GeoBase.SITE to setOf("category-ru")))
         val noCategory = compose(mapOf(GeoBase.IP to setOf("ru"), GeoBase.SITE to setOf("google")))
 
-        assertEquals(listOf(domain), missing.engineConfig.rules)
+        assertEquals(listOf(domain), missing.engineConfig.rules.map { it.rule })
         assertEquals(setOf(GeoBase.SITE, GeoBase.IP), missing.pending.bases)
         assertEquals(listOf<PendingRule>(PendingRule.Country("RU")), missing.pending.rules)
         assertEquals(setOf(GeoBase.SITE), halfway.pending.bases)
-        assertEquals(listOf(country, domain), ready.engineConfig.rules)
-        assertEquals(mapOf("RU" to "category-ru"), ready.engineConfig.countrySites)
+        assertEquals(listOf(country, domain), ready.engineConfig.rules.map { it.rule })
+        assertEquals(listOf(RulePart.Geo(GeoRuleType.GEOSITE, "category-ru"), RulePart.Geo(GeoRuleType.GEOIP, "ru")), ready.engineConfig.rules.first().parts)
         assertTrue(ready.pending.isEmpty)
-        assertEquals(listOf(country, domain), noCategory.engineConfig.rules)
-        assertEquals(emptyMap<String, String>(), noCategory.engineConfig.countrySites)
+        assertEquals(listOf(country, domain), noCategory.engineConfig.rules.map { it.rule })
+        assertEquals(listOf(RulePart.Geo(GeoRuleType.GEOIP, "ru")), noCategory.engineConfig.rules.first().parts)
         assertTrue(ready.runsDifferentlyFrom(missing))
     }
 
@@ -238,7 +242,7 @@ class EngineConfigComposerTest {
         assertEquals(setOf(list.value), composed.pending.lists)
         assertEquals(listOf<PendingRule>(PendingRule.RuleList(list.value)), composed.pending.rules)
         assertTrue(closed.isClosed)
-        assertEquals(emptyList<RoutingRule>(), closed.engineConfig.rules)
+        assertEquals(emptyList<RoutingRule>(), closed.engineConfig.rules.map { it.rule })
         assertEquals(composed.selectedTag, closed.selectedTag)
         assertFalse(closed.closed().runsDifferentlyFrom(closed))
     }
@@ -254,9 +258,9 @@ class EngineConfigComposerTest {
         val ready = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT) { installed(1) }
         val updated = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT) { installed(2) }
 
-        assertEquals(emptyList<RoutingRule>(), missing.engineConfig.rules)
-        assertEquals(listOf(list), ready.engineConfig.rules)
-        assertEquals(mapOf(list.value to setOf(RuleSetKind.DOMAIN)), ready.engineConfig.ruleLists)
+        assertEquals(emptyList<RoutingRule>(), missing.engineConfig.rules.map { it.rule })
+        assertEquals(listOf(list), ready.engineConfig.rules.map { it.rule })
+        assertEquals(listOf(RulePart.Listed(list.value, setOf(RuleSetKind.DOMAIN))), ready.engineConfig.rules.single().parts)
         assertTrue(ready.runsDifferentlyFrom(missing))
         assertTrue(updated.runsDifferentlyFrom(ready))
     }
@@ -459,6 +463,37 @@ class EngineConfigComposerTest {
         assertEquals(BalancerMode.BY_SITE, bySite.engineConfig.balancer?.mode)
         assertEquals(BalancerMode.FASTEST, fastest.engineConfig.balancer?.mode)
         assertTrue(fastest.runsDifferentlyFrom(bySite))
+    }
+
+    @Test
+    fun aCatalogRuleWaitsForAllItsSourcesAndThenCarriesThemAsOneRule() {
+        val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
+        val catalog = requireNotNull(
+            CatalogCodec.decode(
+                """{"groups":[{"id":"services","names":{"en":"Services"}}],"ruleSets":[{"id":"chat","group":"services","name":"Chat",""" +
+                    """"target":"vpn","author":"someone","sources":[{"url":"https://example.com/chat.mrs","kind":"domain"},{"geoip":"telegram"}]}]}"""
+            )
+        )
+        val rule = RoutingRule(RuleMatch.CATALOG, "chat", RuleTarget.VPN)
+        val unknown = RoutingRule(RuleMatch.CATALOG, "gone", RuleTarget.VPN)
+        val inputs = inputs(apps).copy(catalog = catalog).withRules(listOf(rule, unknown))
+        val list = ManagedList("https://example.com/chat.mrs", RuleSetKind.DOMAIN)
+        val geo = GeoInventory(mapOf(GeoBase.IP to setOf("telegram")))
+
+        val missing = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT)
+        val ready = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT, geo) { InstalledRuleList(setOf(RuleSetKind.DOMAIN), 1) }
+
+        assertEquals(emptyList<RoutingRule>(), missing.engineConfig.rules.map { it.rule })
+        assertEquals(setOf(list), missing.pending.managed)
+        assertEquals(emptySet<String>(), missing.pending.lists)
+        assertEquals(setOf(GeoBase.IP), missing.pending.bases)
+        assertEquals(listOf<PendingRule>(PendingRule.CatalogSet("Chat")), missing.pending.rules)
+        assertEquals(listOf(rule), ready.engineConfig.rules.map { it.rule })
+        assertEquals(
+            listOf(RulePart.Listed(list.url, setOf(RuleSetKind.DOMAIN)), RulePart.Geo(GeoRuleType.GEOIP, "telegram")),
+            ready.engineConfig.rules.single().parts
+        )
+        assertTrue(ready.pending.isEmpty)
     }
 
     private fun groupInputs(apps: List<App>, whole: Boolean, mode: BalancerMode = BalancerMode.DEFAULT): SessionInputs {

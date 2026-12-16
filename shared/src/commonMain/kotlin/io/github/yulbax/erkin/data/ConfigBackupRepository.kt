@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.data
 
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
+import io.github.yulbax.erkin.data.catalog.CatalogMigrations
+import io.github.yulbax.erkin.data.catalog.CatalogSetEntity
 import io.github.yulbax.erkin.data.server.DeviceIdentitySource
 import io.github.yulbax.erkin.data.server.ServerRepository
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
@@ -16,6 +18,7 @@ import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.vpn.core.RuleLists
+import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.proxy.LinkParser
 import kotlinx.coroutines.CancellationException
@@ -23,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.io.Source
+import kotlin.time.Clock
 
 data class BackupSelection(
     val profiles: Boolean = false,
@@ -190,15 +194,19 @@ class ConfigBackupRepository(
             val type = ConnectionType.fromWire(wire) ?: return@mapNotNull null
             app to Channel(type, appServers[app]?.let(imported.servers::get)?.takeIf { type == ConnectionType.VPN })
         }.toMap(),
-        rules = rules.map { it.copy(serverId = it.serverId?.let(imported.servers::get)) },
+        rules = CatalogMigrations.upgraded(rules).map { it.copy(serverId = it.serverId?.let(imported.servers::get)) },
         byeDpiArgs = settings.byeDpiArgs,
         network = settings.network()
     )
 
     private suspend fun add(profile: Profile, taken: Boolean): ProfileId {
         database.appDao().insertMissing(profile.channels.keys.map { AppEntity(it, name = it, isSystemApp = false) })
-        profile.rules.mapNotNull { it.toRule()?.let(RuleLists::url) }.distinct().forEach { url ->
+        val rules = profile.rules.mapNotNull { it.toRule() }
+        rules.mapNotNull(RuleLists::url).distinct().forEach { url ->
             database.ruleListDao().insertIfAbsent(RuleListEntity(source = url))
+        }
+        rules.filter { it.match == RuleMatch.CATALOG }.map { it.value }.distinct().forEach { id ->
+            database.catalogSetDao().insertIfAbsent(CatalogSetEntity(id, Clock.System.now().toEpochMilliseconds()))
         }
         return profiles.add(if (taken) profile.copy(uid = ProfileEntity.newUid()) else profile)
     }

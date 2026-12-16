@@ -8,6 +8,8 @@ import io.github.yulbax.erkin.data.server.SubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionTarget
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.proxy.ProxyProtocol
+import io.github.yulbax.erkin.geodata.GeoRuleType
+import io.github.yulbax.erkin.vpn.core.AppliedRule
 import io.github.yulbax.erkin.vpn.core.EngineBalancer
 import io.github.yulbax.erkin.vpn.core.EngineConfig
 import io.github.yulbax.erkin.vpn.core.EngineProxy
@@ -16,6 +18,7 @@ import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.ServiceDns
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
+import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -194,7 +197,7 @@ class MihomoConfigBuilderTest {
             bypassPackages = listOf("/usr/bin/bank", "legacy-name"),
             directPaths = listOf("/usr/bin/notes"),
             network = NetworkOptions(blockQuic = true),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "bank.example", RuleTarget.VPN))
+            rules = listOf(plain(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "bank.example", RuleTarget.VPN)))
         )
         val rules = Json.parseToJsonElement(
             MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList()))
@@ -385,9 +388,13 @@ class MihomoConfigBuilderTest {
             RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT),
             RoutingRule(RuleMatch.COUNTRY, "DE", RuleTarget.VPN)
         )
-        val engine = engine(listOf(vless), "p1", listOf("org.dpi"), emptyList(), rules = rules).copy(
-            ruleLists = mapOf(url to setOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR)),
-            countrySites = mapOf("RU" to "category-ru")
+        val engine = engine(listOf(vless), "p1", listOf("org.dpi"), emptyList()).copy(
+            rules = listOf(
+                plain(rules[0]),
+                AppliedRule(rules[1], listOf(RulePart.Listed(url, setOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR)))),
+                AppliedRule(rules[2], listOf(RulePart.Geo(GeoRuleType.GEOSITE, "category-ru"), RulePart.Geo(GeoRuleType.GEOIP, "ru"))),
+                AppliedRule(rules[3], listOf(RulePart.Geo(GeoRuleType.GEOIP, "de")))
+            )
         )
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE)).jsonObject
         val domains = RuleLists.providerName(url, RuleSetKind.DOMAIN)
@@ -418,8 +425,8 @@ class MihomoConfigBuilderTest {
     fun aClosedConfigLetsOnlyErkinsOwnTrafficThrough() {
         val url = "https://example.com/ads.txt"
         val rules = listOf(RoutingRule(RuleMatch.RULE_SET, url, RuleTarget.BLOCK))
-        val engine = engine(listOf(vless), "p1", listOf("org.dpi"), listOf("org.vpn"), rules = rules)
-            .copy(ruleLists = mapOf(url to setOf(RuleSetKind.DOMAIN)), loading = true)
+        val engine = engine(listOf(vless), "p1", listOf("org.dpi"), listOf("org.vpn"))
+            .copy(rules = listOf(AppliedRule(rules.single(), listOf(RulePart.Listed(url, setOf(RuleSetKind.DOMAIN))))), loading = true)
 
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE)).jsonObject
         val desktop = Json.parseToJsonElement(
@@ -737,7 +744,9 @@ class MihomoConfigBuilderTest {
         options: NetworkOptions = NetworkOptions(),
         directPaths: List<String> = emptyList(),
         rules: List<RoutingRule> = emptyList()
-    ) = EngineConfig(proxies, activeTag, byeDpi, vpn, byeDpi + vpn, 1081, options, directPaths, rules)
+    ) = EngineConfig(proxies, activeTag, byeDpi, vpn, byeDpi + vpn, 1081, options, directPaths, rules.map(::plain))
+
+    private fun plain(rule: RoutingRule) = AppliedRule(rule, listOf(RulePart.Plain(rule.match, rule.value)))
 
     private fun JsonObject.rules(): List<String> = getValue("rules").jsonArray.map { it.jsonPrimitive.content }
 

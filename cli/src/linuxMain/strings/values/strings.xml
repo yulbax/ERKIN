@@ -27,6 +27,7 @@
     <string name="tui_filter_title">Filter by channel</string>
     <string name="tui_key_move">move</string>
     <string name="tui_key_catalog">catalog</string>
+    <string name="tui_rule_sets_empty">Press %1$s to download a set from the catalog or %2$s to add your own by link.</string>
     <string name="tui_delete_prompt">Delete “%1$s”? This cannot be undone.</string>
     <string name="tui_key_level">level</string>
     <string name="tui_key_scroll">scroll</string>

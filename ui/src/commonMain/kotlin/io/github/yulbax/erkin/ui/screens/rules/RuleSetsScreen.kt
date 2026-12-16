@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yulbax.erkin.catalog.CatalogSetState
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoBaseState
@@ -56,8 +58,6 @@ import io.github.yulbax.erkin.ui.components.RenameDialog
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 import io.github.yulbax.erkin.ui.res.*
-import io.github.yulbax.erkin.ui.viewmodel.RuleSetGroup
-import io.github.yulbax.erkin.ui.viewmodel.RuleSetPreset
 import io.github.yulbax.erkin.ui.viewmodel.RuleSetsViewModel
 import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleMatch
@@ -73,15 +73,19 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val usage by viewModel.usage.collectAsStateWithLifecycle()
     val geoStates by viewModel.geoStates.collectAsStateWithLifecycle()
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+    val catalogSets by viewModel.catalogSets.collectAsStateWithLifecycle()
+    val catalogStates by viewModel.catalogStates.collectAsStateWithLifecycle()
+    val catalogUsage by viewModel.catalogUsage.collectAsStateWithLifecycle()
     val showMessage = rememberShowMessage()
     val uriHandler = LocalUriHandler.current
     var error by remember { mutableStateOf<RuleListError?>(null) }
     var draft by remember { mutableStateOf<RoutingRuleEntity?>(null) }
-    var draftCompanions by remember { mutableStateOf(emptyList<String>()) }
     var addingLink by remember { mutableStateOf(false) }
     var pickingCountry by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
+    var deletingSet by remember { mutableStateOf<String?>(null) }
 
     val report = { failure: Throwable? -> error = (failure as? RuleListException)?.let { RuleListError(it.failure, it.detail) } }
     val download = { source: RuleListSource, target: RuleTarget, name: String? ->
@@ -100,8 +104,35 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
         }
     }
 
-    val library = states.entries.map { (url, state) -> Triple(url, ruleSetName(url, state), state) }
-        .sortedBy { it.second.lowercase() }
+    val library = (
+        states.entries.map { (url, state) ->
+            val name = ruleSetName(url, state)
+            Pair<String, @Composable () -> Unit>(name) {
+                LibraryRow(
+                    name = name,
+                    subtitle = state.text(),
+                    subtitleColor = state.textColor(),
+                    downloading = state.downloading,
+                    onClick = { renaming = url },
+                    onUpdate = { viewModel.update(url, report) },
+                    onDelete = { deleting = url }
+                )
+            }
+        } + catalogSets.map { set ->
+            val setState = catalogStates[set.id]
+            Pair<String, @Composable () -> Unit>(set.name) {
+                LibraryRow(
+                    name = set.name,
+                    subtitle = setState.text(),
+                    subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    downloading = setState?.downloading == true,
+                    onClick = { draft = RoutingRuleEntity(type = RuleMatch.CATALOG.wire, value = set.id, target = set.target.wire) },
+                    onUpdate = { viewModel.updateCatalogSet(set, report) },
+                    onDelete = { deletingSet = set.id }
+                )
+            }
+        }
+    ).sortedBy { it.first.lowercase() }
 
     ScrollableLazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -111,38 +142,28 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
         item(key = MINE_KEY) {
             GroupCard(
                 title = stringResource(Res.string.rule_sets_mine),
-                items = library.map<Triple<String, String, RuleListState>, @Composable () -> Unit> { (url, name, state) ->
-                    {
-                        LibraryRow(
-                            name = name,
-                            state = state,
-                            onClick = { renaming = url },
-                            onUpdate = { viewModel.update(url, report) },
-                            onDelete = { deleting = url }
-                        )
-                    }
-                } + listOf<@Composable () -> Unit> {
+                items = library.map { it.second } + listOf<@Composable () -> Unit> {
                     ActionRow(Icons.Default.Add, stringResource(Res.string.rule_sets_add_link)) { addingLink = true }
                 },
                 description = stringResource(Res.string.rule_sets_empty).takeIf { library.isEmpty() }
             )
         }
-        items(RuleSetGroup.entries, key = { it.name }) { group ->
+        items(catalog.groups.filter { catalog.offered(it).isNotEmpty() }, key = { it.id }) { group ->
             GroupCard(
-                title = stringResource(group.label),
-                items = RuleSetPreset.entries.filter { it.group == group }.map<RuleSetPreset, @Composable () -> Unit> { preset ->
+                title = group.title(),
+                items = catalog.offered(group).map<CatalogRuleSet, @Composable () -> Unit> { set ->
                     {
                         PresetRow(
-                            name = stringResource(preset.label),
-                            detail = linkHost(preset.url),
-                            state = states[preset.url],
-                            onOpenSource = { runCatching { uriHandler.openUri(preset.page) } },
+                            name = set.name,
+                            detail = set.lists.firstOrNull()?.url?.let(::linkHost) ?: set.author,
+                            ready = catalogStates[set.id]?.ready == true,
+                            downloading = catalogStates[set.id]?.downloading == true,
+                            onOpenSource = { set.page?.let { page -> runCatching { uriHandler.openUri(page) } } },
                             onDownload = {
-                                viewModel.addAll(preset.sources) { failure ->
+                                viewModel.addCatalogSet(set) { failure ->
                                     report(failure)
                                     if (failure == null) {
-                                        draft = RoutingRuleEntity(type = RuleMatch.RULE_SET.wire, value = preset.url, target = preset.target.wire)
-                                        draftCompanions = preset.extra.map { it.url }
+                                        draft = RoutingRuleEntity(type = RuleMatch.CATALOG.wire, value = set.id, target = set.target.wire)
                                     }
                                 }
                             }
@@ -228,21 +249,34 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
         )
     }
 
+    deletingSet?.let { id ->
+        val using = catalogUsage[id].orEmpty()
+        val setName = catalogSets.firstOrNull { it.id == id }?.name ?: id
+        DestructiveConfirmDialog(
+            onDismiss = { deletingSet = null },
+            onConfirm = {
+                viewModel.deleteCatalogSet(id, using)
+                deletingSet = null
+            },
+            title = { Text(stringResource(Res.string.rule_set_delete_title)) },
+            text = {
+                val message = stringResource(Res.string.rule_set_delete_message, setName)
+                Text(if (using.isNotEmpty()) message + "\n\n" + stringResource(Res.string.rule_set_delete_rules, using.size) else message)
+            }
+        )
+    }
+
     draft?.let { rule ->
         RuleDialog(
             initial = rule,
             ruleSets = states,
+            catalogSets = catalogSets,
             choices = choices,
             apps = apps,
             appSearch = viewModel.appSearch,
-            onDismiss = {
-                draft = null
-                draftCompanions = emptyList()
-            },
+            onDismiss = { draft = null },
             onSave = { match, raw, target, serverId, app ->
-                val companions = draftCompanions.takeIf { match == RuleMatch.RULE_SET && raw == rule.value }.orEmpty()
-                viewModel.createRule(match, raw, target, serverId, app, companions)
-                draftCompanions = emptyList()
+                viewModel.createRule(match, raw, target, serverId, app)
                 draft = null
             },
             onDelete = null,
@@ -255,7 +289,9 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
 @Composable
 private fun LibraryRow(
     name: String,
-    state: RuleListState,
+    subtitle: String,
+    subtitleColor: Color,
+    downloading: Boolean,
     onClick: () -> Unit,
     onUpdate: () -> Unit,
     onDelete: () -> Unit
@@ -268,8 +304,8 @@ private fun LibraryRow(
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RowText(name, state.text(), state.textColor(), Modifier.weight(1f))
-        if (state.downloading) {
+        RowText(name, subtitle, subtitleColor, Modifier.weight(1f))
+        if (downloading) {
             Progress()
         } else {
             IconButton(onClick = onUpdate) {
@@ -303,7 +339,7 @@ private fun GeoBaseRow(name: String, state: GeoBaseState, onUpdate: () -> Unit) 
 }
 
 @Composable
-private fun PresetRow(name: String, detail: String, state: RuleListState?, onOpenSource: () -> Unit, onDownload: () -> Unit) {
+private fun PresetRow(name: String, detail: String, ready: Boolean, downloading: Boolean, onOpenSource: () -> Unit, onDownload: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -313,16 +349,16 @@ private fun PresetRow(name: String, detail: String, state: RuleListState?, onOpe
     ) {
         RowText(
             title = name,
-            subtitle = state?.text() ?: detail,
-            subtitleColor = state?.textColor() ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            subtitle = if (downloading) stringResource(Res.string.rule_list_downloading) else detail,
+            subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         IconButton(onClick = onOpenSource) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(Res.string.rule_set_source))
         }
         when {
-            state?.downloading == true -> Progress()
-            state?.installed != null -> Icon(
+            downloading -> Progress()
+            ready -> Icon(
                 Icons.Default.Check,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
@@ -333,6 +369,17 @@ private fun PresetRow(name: String, detail: String, state: RuleListState?, onOpe
             }
         }
     }
+}
+
+@Composable
+private fun CatalogSetState?.text(): String = when {
+    this == null -> stringResource(Res.string.rule_list_missing)
+    downloading -> stringResource(Res.string.rule_list_downloading)
+    ready -> {
+        val date = updatedAt?.date().orEmpty()
+        entries?.let { entriesText(it, date) } ?: date
+    }
+    else -> stringResource(Res.string.rule_list_missing)
 }
 
 @Composable

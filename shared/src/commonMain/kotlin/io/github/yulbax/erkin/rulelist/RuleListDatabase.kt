@@ -27,6 +27,7 @@ import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readLine
+import kotlinx.io.readString
 import kotlinx.io.writeString
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -62,6 +63,8 @@ class RuleListDatabase(
     private val downloading = MutableStateFlow(emptySet<String>())
     private val revision = MutableStateFlow(0)
 
+    val changes: Flow<Int> = revision
+
     val states: Flow<Map<String, RuleListState>> =
         combine(dao.observeAll(), revision, downloading) { records, _, active ->
             val byUrl = records.associateBy { it.source }
@@ -84,6 +87,12 @@ class RuleListDatabase(
         }
         if (files.isEmpty()) return null
         return InstalledRuleList(kinds = files.mapTo(HashSet()) { it.first }, updatedAt = files.maxOf { it.second })
+    }
+
+    fun entries(url: String, kind: RuleSetKind): Long? = try {
+        SystemFileSystem.source(countFile(url, kind)).buffered().use { it.readString() }.trim().toLongOrNull()
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun add(source: RuleListSource, name: String? = null): Result<Unit> {
@@ -154,6 +163,9 @@ class RuleListDatabase(
         return refreshed.any { it }
     }
 
+    suspend fun downloadManaged(list: ManagedList, onTransfer: (Transfer) -> Unit = {}): Result<Unit> =
+        flights.run(list.url, onTransfer) { report -> fetchManaged(list, report) }.also { revision.update { it + 1 } }
+
     fun installedAmong(lists: Collection<ManagedList>): Flow<Set<ManagedList>> =
         revision.map { lists.filterTo(HashSet()) { list -> installed(list.url)?.kinds?.contains(list.kind) == true } }.flowOn(Dispatchers.IO)
 
@@ -172,10 +184,17 @@ class RuleListDatabase(
         }
 
     suspend fun delete(url: String) {
+        deleteFiles(url)
+        withContext(Dispatchers.IO) { dao.delete(url) }
+    }
+
+    suspend fun deleteFiles(url: String) {
         flights.awaitRunning(url)
         withContext(Dispatchers.IO) {
-            RuleSetKind.entries.forEach { runCatching { store.remove(RuleLists.fileName(url, it)) } }
-            dao.delete(url)
+            RuleSetKind.entries.forEach { kind ->
+                runCatching { store.remove(RuleLists.fileName(url, kind)) }
+                forgetEntries(url, kind)
+            }
             revision.update { it + 1 }
         }
     }
@@ -187,7 +206,7 @@ class RuleListDatabase(
     private suspend fun install(source: RuleListSource, prune: Boolean, report: (Transfer) -> Unit): Installation {
         val url = source.url
         val key = RuleLists.key(url)
-        val dir = store.stagingDir().also(SystemFileSystem::createDirectories)
+        val dir = FileDownload.directory(store.stagingDir())
         val staged = mutableListOf<Path>()
         try {
             var title: String? = null
@@ -214,14 +233,30 @@ class RuleListDatabase(
                 }
                 RuleListContent.OTHER -> throw RuleListException(RuleListFailure.NOT_A_LIST)
             }
+            sets.forEach { rememberEntries(url, it) }
             if (prune) {
                 val kinds = sets.mapTo(HashSet()) { it.kind }
-                RuleSetKind.entries.filterNot { it in kinds }.forEach { store.remove(RuleLists.fileName(url, it)) }
+                RuleSetKind.entries.filterNot { it in kinds }.forEach { kind ->
+                    store.remove(RuleLists.fileName(url, kind))
+                    forgetEntries(url, kind)
+                }
             }
             return Installation(title, sets.sumOf { it.count })
         } finally {
             staged.forEach { runCatching { SystemFileSystem.delete(it, mustExist = false) } }
         }
+    }
+
+    private fun countFile(url: String, kind: RuleSetKind): Path = Path(store.stagingDir(), RuleLists.fileName(url, kind) + COUNT_SUFFIX)
+
+    private fun rememberEntries(url: String, set: InstalledSet) {
+        runCatching {
+            SystemFileSystem.sink(countFile(url, set.kind)).buffered().use { it.writeString(set.count.toString()) }
+        }
+    }
+
+    private fun forgetEntries(url: String, kind: RuleSetKind) {
+        runCatching { SystemFileSystem.delete(countFile(url, kind), mustExist = false) }
     }
 
     private suspend fun installSet(key: String, file: Path, format: RuleSetFormat, kind: RuleSetKind?): InstalledSet =
@@ -248,6 +283,7 @@ class RuleListDatabase(
         val REFRESH_AFTER = 86_400_000.milliseconds
         private const val DOWNLOAD_SUFFIX = ".download"
         private const val TEXT_SUFFIX = ".txt"
+        private const val COUNT_SUFFIX = ".count"
     }
 }
 

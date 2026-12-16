@@ -1,34 +1,34 @@
 package io.github.yulbax.erkin.data.byedpi
 
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.vpn.SiteGroup
-import io.github.yulbax.erkin.vpn.SiteListPreset
+import io.github.yulbax.erkin.vpn.SiteListDefaults
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class ByeDpiSiteLists(
     private val database: AppDatabase,
-    private val language: () -> String
+    private val language: () -> String,
+    private val catalog: StateFlow<Catalog>
 ) {
     private val dao: SiteListDao get() = database.siteListDao()
     private val seeding = Mutex()
 
     @Volatile
-    private var seeded = false
+    private var seeded = emptySet<String>()
 
-    val lists: Flow<List<SiteList>> = flow {
-        ensureSeeded()
-        emitAll(dao.observe())
-    }.map { it.toSiteLists() }
+    val lists: Flow<List<SiteList>> =
+        combine(catalog.onEach { ensureSeeded() }, dao.observe()) { current, stored -> stored.toSiteLists(current) }
 
     suspend fun active(): List<SiteGroup> {
         ensureSeeded()
-        return dao.getAll().toSiteLists().filter { it.active }.map { it.group }
+        return dao.getAll().toSiteLists(catalog.value).filter { it.active }.map { it.group }
     }
 
     suspend fun setActive(id: Long, active: Boolean) = change { lists ->
@@ -45,7 +45,7 @@ class ByeDpiSiteLists(
         val list = lists.firstOrNull { it.id == id } ?: return@change
         val name = draft.name.trim()
         val kind = list.kind
-        if (kind is SiteListKind.BuiltIn && name == kind.preset.title && draft.sites == kind.preset.sites) {
+        if (kind is SiteListKind.BuiltIn && name == kind.list.name && draft.sites == kind.list.sites) {
             dao.edit(id, null, null)
         } else {
             dao.edit(id, name, SiteHosts.format(draft.sites))
@@ -68,7 +68,7 @@ class ByeDpiSiteLists(
 
     private suspend fun change(block: suspend (List<SiteList>) -> Unit) {
         ensureSeeded()
-        database.transaction { block(dao.getAll().toSiteLists()) }
+        database.transaction { block(dao.getAll().toSiteLists(catalog.value)) }
     }
 
     suspend fun restoreWithinTransaction(backups: List<SiteListBackup>) {
@@ -78,7 +78,7 @@ class ByeDpiSiteLists(
         for (backup in backups) {
             val sites = backup.sites?.mapNotNull(SiteHosts::normalize)?.distinct()?.takeIf { it.isNotEmpty() }?.let(SiteHosts::format)
             if (backup.preset != null) {
-                if (SiteListPreset.fromWire(backup.preset) == null) continue
+                if (catalog.value.siteList(backup.preset) == null) continue
                 val existing = presets[backup.preset]
                 if (existing == null) {
                     dao.insert(SiteListEntity(preset = backup.preset, name = backup.name, sites = sites, active = backup.active))
@@ -98,23 +98,22 @@ class ByeDpiSiteLists(
         }
         val restored = dao.getAll()
         if (restored.none { it.active }) {
-            restored.filter { SiteListPreset.fromWire(it.preset) in SiteListPreset.UPGRADE_DEFAULTS }.forEach { dao.setActive(it.id, true) }
+            restored.filter { it.preset in SiteListDefaults.UPGRADE }.forEach { dao.setActive(it.id, true) }
         }
     }
 
     private suspend fun ensureSeeded() {
-        if (seeded) return
+        val offered = catalog.value.siteLists.map { it.id }
+        if (seeded.containsAll(offered)) return
         seeding.withLock {
-            if (seeded) return
+            if (seeded.containsAll(offered)) return
             database.transaction {
                 val stored = dao.getAll()
-                val defaults = if (stored.isEmpty()) SiteListPreset.defaultsFor(language()) else emptySet()
+                val defaults = if (stored.isEmpty()) SiteListDefaults.forLanguage(language()) else emptySet()
                 val known = stored.mapNotNullTo(HashSet()) { it.preset }
-                dao.insertMissing(
-                    SiteListPreset.entries.filter { it.wire !in known }.map { SiteListEntity(preset = it.wire, active = it in defaults) }
-                )
+                dao.insertMissing(offered.filter { it !in known }.map { SiteListEntity(preset = it, active = it in defaults) })
             }
-            seeded = true
+            seeded = seeded + offered
         }
     }
 }

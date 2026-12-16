@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
+import io.github.yulbax.erkin.catalog.CatalogStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.SettingsRepository
@@ -26,10 +27,6 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-fun interface BuiltInStrategies {
-    suspend fun read(): String
-}
-
 class ByeDpiViewModel(
     private val settingsRepository: SettingsRepository,
     private val profiles: ProfileRepository,
@@ -37,7 +34,7 @@ class ByeDpiViewModel(
     private val runner: ByeDpiStrategyRunner,
     private val networkSource: TestNetworkSource,
     private val siteLists: ByeDpiSiteLists,
-    private val builtInStrategies: BuiltInStrategies
+    private val catalog: CatalogStore
 ) : ViewModel() {
 
     data class GroupScore(val group: String, val reachability: ByeDpiReachability)
@@ -146,7 +143,7 @@ class ByeDpiViewModel(
     fun search(sni: String, custom: String?) {
         rememberSni(sni)
         viewModelScope.launch {
-            val source = custom ?: builtInStrategies.read()
+            val source = custom ?: catalog.catalog.value.strategies.joinToString("\n")
             val quoted = "\"${sni.trim().ifBlank { DEFAULT_SNI }}\""
             val strategies = source.lines().map { it.trim().replace(SNI_PLACEHOLDER, quoted) }.filter { it.isNotEmpty() }
             run(StrategyRunKind.Search, strategies, save = false)

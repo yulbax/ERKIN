@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.catalog.Catalog
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.profile.ProfileRepository
@@ -19,23 +21,25 @@ class RoomVpnSessionStore(
     private val settings: SettingsRepository,
     private val profiles: ProfileRepository,
     private val servers: ServerRepository,
-    private val dueSubscriptions: DueSubscriptionRefresher
+    private val dueSubscriptions: DueSubscriptionRefresher,
+    private val catalog: CatalogStore
 ) : VpnSessionStore {
 
     override fun inputs(): Flow<SessionInputs> =
-        combine(profiles.active, servers.servers, servers.groups, settings.settings, ::inputsOf).distinctUntilChanged()
+        combine(profiles.active, servers.servers, servers.groups, settings.settings, catalog.catalog, ::inputsOf).distinctUntilChanged()
 
     override suspend fun load(): SessionInputs = database.transaction {
         inputsOf(
             profiles.active(),
             database.serverDao().getAll(),
             database.serverGroupDao().getAll(),
-            database.settingsDao().getSettings() ?: SettingsEntity()
+            database.settingsDao().getSettings() ?: SettingsEntity(),
+            catalog.catalog.value
         )
     }
 
-    private fun inputsOf(profile: Profile, servers: List<ServerEntity>, groups: List<ServerGroupEntity>, settings: SettingsEntity) =
-        SessionInputs(profile, servers, groups, settings.balancerMode(), settings.missesBeforeSwitch())
+    private fun inputsOf(profile: Profile, servers: List<ServerEntity>, groups: List<ServerGroupEntity>, settings: SettingsEntity, catalog: Catalog) =
+        SessionInputs(profile, servers, groups, settings.balancerMode(), settings.missesBeforeSwitch(), catalog)
 
     override suspend fun refreshServers() = servers.refreshDescriptors()
 

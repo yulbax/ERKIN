@@ -173,6 +173,18 @@ class RuleListDatabaseTest {
         assertTrue(lists.refreshManaged(listOf(managed)))
     }
 
+    @Test
+    fun aManagedListRemembersItsEntryCountUntilItsFilesAreDeleted() = runBlocking {
+        val managed = ManagedList(serve("/telegram.txt", "t.me\ntelegram.org\n").url, RuleSetKind.DOMAIN)
+
+        assertNull(lists.entries(managed.url, RuleSetKind.DOMAIN))
+        assertTrue(lists.downloadManaged(managed).isSuccess)
+        assertEquals(2L, lists.entries(managed.url, RuleSetKind.DOMAIN))
+
+        lists.deleteFiles(managed.url)
+        assertNull(lists.entries(managed.url, RuleSetKind.DOMAIN))
+    }
+
     private val MRS = byteArrayOf(0x28, 0xB5.toByte(), 0x2F, 0xFD.toByte(), 0x01)
 
     private suspend fun failureOf(source: RuleListSource): RuleListFailure? =

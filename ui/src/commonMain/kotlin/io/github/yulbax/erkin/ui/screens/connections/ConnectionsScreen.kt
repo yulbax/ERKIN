@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
@@ -136,6 +137,7 @@ fun AppConnections(
     val copy = rememberCopyText(stringResource(Res.string.connections_copied))
     val choices by rulesViewModel.serverChoices.collectAsStateWithLifecycle()
     val ruleSets by rulesViewModel.listStates.collectAsStateWithLifecycle()
+    val catalogSets by rulesViewModel.catalogSets.collectAsStateWithLifecycle()
     val knownApps by rulesViewModel.apps.collectAsStateWithLifecycle()
     val ruleIndex by viewModel.ruleIndex.collectAsStateWithLifecycle()
 
@@ -172,7 +174,7 @@ fun AppConnections(
                     onToggle = { expanded = if (host.key in expanded) expanded - host.key else expanded + host.key },
                     onRule = { scope: RuleScope -> ruleFor = host to scope }.takeIf { app.ruleReach.offersRules },
                     onCopy = copy,
-                    ruleName = { address -> matchedRuleName(address.rule?.let { ruleIndex.match(it, app.ruleApp) }, ruleSets) }
+                    ruleName = { address -> matchedRuleName(address.rule?.let { ruleIndex.match(it, app.ruleApp) }, ruleSets, catalogSets) }
                 )
             }
         } else if (rules.isEmpty()) {
@@ -193,6 +195,7 @@ fun AppConnections(
         RuleDialog(
             initial = HostActions.ruleDraft(host, scope, app),
             ruleSets = ruleSets,
+            catalogSets = catalogSets,
             choices = choices,
             apps = knownApps,
             appSearch = rulesViewModel.appSearch,
@@ -451,9 +454,9 @@ private fun RuleChip(text: String, color: Color) {
 private const val RULE_CHIP_ALPHA = 0.16f
 
 @Composable
-private fun matchedRuleName(rule: MatchedRule?, ruleSets: Map<String, RuleListState>): String? = when (rule) {
+private fun matchedRuleName(rule: MatchedRule?, ruleSets: Map<String, RuleListState>, catalogSets: List<CatalogRuleSet>): String? = when (rule) {
     null -> null
-    is MatchedRule.Own -> ruleValueName(rule.rule.match, rule.rule.value, ruleSets[rule.rule.value])
+    is MatchedRule.Own -> ruleValueName(rule.rule.match, rule.rule.value, ruleSets[rule.rule.value], catalogSets)
     is MatchedRule.Subscription -> {
         val (type, value) = rule.rule.display
         stringResource(Res.string.connections_subscription_rule_named, "$type $value")

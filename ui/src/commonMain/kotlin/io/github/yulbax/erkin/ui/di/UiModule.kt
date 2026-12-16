@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.ui.di
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.res.Res
 import io.github.yulbax.erkin.ui.res.server_group_default
-import io.github.yulbax.erkin.ui.viewmodel.BuiltInStrategies
 import io.github.yulbax.erkin.ui.viewmodel.ByeDpiViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
@@ -22,7 +21,6 @@ import org.koin.dsl.module
 
 val uiModule = module {
     single { DefaultGroupName { number -> getString(Res.string.server_group_default, number) } }
-    single { BuiltInStrategies { Res.readBytes(BUILT_IN_STRATEGIES).decodeToString() } }
     viewModelOf(::AppsViewModel)
     viewModelOf(::ByeDpiViewModel)
     viewModelOf(::ChainsViewModel)
@@ -36,5 +34,3 @@ val uiModule = module {
     viewModelOf(::SiteListsViewModel)
     viewModelOf(::UpdateViewModel)
 }
-
-private const val BUILT_IN_STRATEGIES = "files/byedpi_strategies.list"

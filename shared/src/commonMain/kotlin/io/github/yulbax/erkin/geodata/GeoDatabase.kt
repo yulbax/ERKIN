@@ -115,7 +115,7 @@ class GeoDatabase(
 
     private suspend fun fetch(base: GeoBase, report: (Transfer) -> Unit) {
         val record = dao.get(base.wire) ?: GeoBaseEntity(base.wire)
-        val dir = store.stagingDir().also(SystemFileSystem::createDirectories)
+        val dir = FileDownload.directory(store.stagingDir())
         val staged = Path(dir, base.fileName + DOWNLOAD_SUFFIX)
         try {
             val etag = record.etag.takeIf { store.installedAt(base) != null }

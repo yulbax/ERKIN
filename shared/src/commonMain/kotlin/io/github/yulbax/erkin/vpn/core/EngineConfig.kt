@@ -12,8 +12,7 @@ data class EngineConfig(
     val byeDpiSocksPort: Int,
     val network: NetworkOptions,
     val directPaths: List<String> = emptyList(),
-    val rules: List<RoutingRule> = emptyList(),
-    val ruleLists: Map<String, Set<RuleSetKind>> = emptyMap(),
+    val rules: List<AppliedRule> = emptyList(),
     val vpnTargets: Map<String, String> = emptyMap(),
     val directPackages: List<String> = emptyList(),
     val blockedPackages: List<String> = emptyList(),
@@ -22,7 +21,6 @@ data class EngineConfig(
     val newApps: ConnectionType = ConnectionType.BYPASS,
     val subscriptionRules: AppliedSubscriptionRules? = null,
     val balancer: EngineBalancer? = null,
-    val countrySites: Map<String, String> = emptyMap(),
     val loading: Boolean = false
 ) {
     val tunnelsEveryApp: Boolean get() = newApps != ConnectionType.BYPASS
@@ -32,7 +30,7 @@ data class EngineConfig(
     val usesByeDpi: Boolean
         get() = byeDpiPackages.isNotEmpty() ||
             newApps == ConnectionType.BYEDPI ||
-            rules.any { it.target == RuleTarget.BYEDPI } ||
+            rules.any { it.rule.target == RuleTarget.BYEDPI } ||
             proxies.any { it.dialerProxy == BYEDPI_PROXY_TAG }
 }
 

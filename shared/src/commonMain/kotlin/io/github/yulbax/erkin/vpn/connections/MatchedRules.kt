@@ -1,14 +1,13 @@
 package io.github.yulbax.erkin.vpn.connections
 
-import io.github.yulbax.erkin.geodata.CountryGeo
-import io.github.yulbax.erkin.geodata.GeoRuleType
-import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionRule
 import io.github.yulbax.erkin.data.server.SubscriptionRules
 import io.github.yulbax.erkin.vpn.core.RoutingRule
-import io.github.yulbax.erkin.vpn.core.RuleLists
+import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
+import io.github.yulbax.erkin.vpn.core.RuleSource
 import io.github.yulbax.erkin.vpn.core.RuleValues
 
 data class CoreRule(val type: String, val payload: String)
@@ -19,8 +18,8 @@ sealed interface MatchedRule {
     data class Subscription(val rule: SubscriptionRule) : MatchedRule
 }
 
-class RuleIndex(own: List<RoutingRule>, subscriptions: List<AppliedSubscriptionRules>) {
-    private val ownConditions = own.map { it to conditionsOf(it) }
+class RuleIndex(own: List<RoutingRule>, subscriptions: List<AppliedSubscriptionRules>, catalog: Catalog) {
+    private val ownConditions = own.map { it to conditionsOf(it, catalog) }
     private val subscriptionConditions = subscriptions.flatMap { applied ->
         applied.rules.rules.map { rule ->
             rule to RuleCondition.parse(rule.conditionWith { SubscriptionRules.providerName(applied.groupId, it) })
@@ -39,13 +38,18 @@ class RuleIndex(own: List<RoutingRule>, subscriptions: List<AppliedSubscriptionR
     }
 
     companion object {
-        val EMPTY = RuleIndex(emptyList(), emptyList())
+        val EMPTY = RuleIndex(emptyList(), emptyList(), Catalog())
 
-        private fun conditionsOf(rule: RoutingRule): Set<RuleCondition> {
-            RuleLists.url(rule)?.let { url -> return RuleSetKind.entries.map { RuleCondition.of(rule.match.mihomo, RuleLists.providerName(url, it)) }.toSet() }
-            val domains = CountryGeo.domains(rule.value)?.code?.takeIf { rule.match == RuleMatch.COUNTRY }
-            return setOfNotNull(RuleCondition.of(rule.match.mihomo, rule.value), domains?.let { RuleCondition.of(GeoRuleType.GEOSITE.mihomo, it) })
-        }
+        private fun conditionsOf(rule: RoutingRule, catalog: Catalog): Set<RuleCondition> =
+            RuleSource.of(rule, catalog).flatMap { source ->
+                when (source) {
+                    is RuleSource.Listed -> RulePart.Listed(source.url, source.kind?.let(::setOf) ?: RuleSetKind.entries.toSet())
+                    is RuleSource.Geo -> RulePart.Geo(source.type, source.code)
+                    is RuleSource.Plain -> RulePart.Plain(source.match, source.value)
+                }.conditions
+            }.mapTo(HashSet()) { RuleCondition.of(it.substringBefore(CONDITION_SEPARATOR), it.substringAfter(CONDITION_SEPARATOR)) }
+
+        private const val CONDITION_SEPARATOR = ','
     }
 }
 

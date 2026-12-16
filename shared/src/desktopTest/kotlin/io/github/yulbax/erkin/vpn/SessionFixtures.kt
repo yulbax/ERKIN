@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.channelsOf
@@ -35,7 +36,7 @@ internal fun sessionInputs(
     servers: List<ServerEntity> = emptyList(),
     main: ServerEntity? = servers.firstOrNull(),
     groups: List<ServerGroupEntity> = emptyList()
-) = SessionInputs(testProfile(apps, main?.let { MainRoute.Server(it.id) } ?: MainRoute.None), servers, groups)
+) = SessionInputs(testProfile(apps, main?.let { MainRoute.Server(it.id) } ?: MainRoute.None), servers, groups, catalog = builtInCatalog)
 
 internal fun SessionInputs.onNewApps(channel: ConnectionType) = copy(profile = profile.copy(newApps = channel))
 

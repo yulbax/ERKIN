@@ -4,7 +4,8 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.github.yulbax.erkin.data.AppDatabase
-import io.github.yulbax.erkin.vpn.SiteListPreset
+import io.github.yulbax.erkin.builtInCatalog
+import io.github.yulbax.erkin.data.testSiteLists
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -23,11 +24,11 @@ class ByeDpiSiteListsTest {
 
     @Test
     fun aFreshInstallEnablesTheListsOfItsLanguage() = runBlocking {
-        assertEquals(listOf("YouTube", "Google Video"), ByeDpiSiteLists(database) { "ru" }.active().map { it.name })
+        assertEquals(listOf("YouTube", "Google Video"), testSiteLists(database, "ru").active().map { it.name })
 
         val turkish = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
-            assertEquals(listOf("Discord", "Türkiye"), ByeDpiSiteLists(turkish) { "tr" }.active().map { it.name })
+            assertEquals(listOf("Discord", "Türkiye"), testSiteLists(turkish, "tr").active().map { it.name })
         } finally {
             turkish.close()
         }
@@ -41,7 +42,7 @@ class ByeDpiSiteListsTest {
             val active = mutableListOf<String>()
             connection.prepare("SELECT preset FROM byedpi_site_lists WHERE active = 1 ORDER BY id").use { while (it.step()) active += it.getText(0) }
 
-            assertEquals(listOf(SiteListPreset.YOUTUBE.wire, SiteListPreset.GOOGLE_VIDEO.wire), active)
+            assertEquals(listOf("youtube", "googlevideo"), active)
         } finally {
             connection.close()
         }
@@ -49,7 +50,7 @@ class ByeDpiSiteListsTest {
 
     @Test
     fun anEditedBuiltInListIsMarkedAndResetsToItsOriginalSites() = runBlocking {
-        val lists = ByeDpiSiteLists(database) { "en" }
+        val lists = testSiteLists(database, "en")
         val youtube = lists.lists.first().first { it.name == "YouTube" }
 
         lists.edit(youtube.id, SiteListDraft("YouTube", "youtube.com\nhttps://m.youtube.com/watch\nnot a host"))
@@ -60,7 +61,7 @@ class ByeDpiSiteListsTest {
         lists.reset(youtube.id)
         val reset = lists.lists.first().first { it.id == youtube.id }
         assertFalse(reset.resettable)
-        assertEquals(SiteListPreset.YOUTUBE.sites, reset.sites)
+        assertEquals(builtInCatalog.siteList("youtube")?.sites, reset.sites)
 
         lists.edit(youtube.id, SiteListDraft.of(reset))
         assertFalse(lists.lists.first().first { it.id == youtube.id }.resettable)
@@ -68,7 +69,7 @@ class ByeDpiSiteListsTest {
 
     @Test
     fun theLastEnabledListStaysEnabled() = runBlocking {
-        val lists = ByeDpiSiteLists(database) { "en" }
+        val lists = testSiteLists(database, "en")
         lists.active()
         lists.lists.first().filter { it.active && it.name != "YouTube" }.forEach { lists.setActive(it.id, false) }
         lists.add(SiteListDraft("Mine", "example.com"))
@@ -82,7 +83,7 @@ class ByeDpiSiteListsTest {
 
     @Test
     fun customAndEditedListsSurviveABackup() = runBlocking {
-        val source = ByeDpiSiteLists(database) { "en" }
+        val source = testSiteLists(database, "en")
         source.add(SiteListDraft("Mine", "example.com example.org"))
         val discord = source.lists.first().first { it.name == "Discord" }
         source.edit(discord.id, SiteListDraft("Discord", "discord.com"))
@@ -91,7 +92,7 @@ class ByeDpiSiteListsTest {
 
         val fresh = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
         try {
-            val target = ByeDpiSiteLists(fresh) { "tr" }
+            val target = testSiteLists(fresh, "tr")
             fresh.transaction { target.restoreWithinTransaction(backup) }
             val restored = target.lists.first()
 

@@ -41,7 +41,7 @@ private enum class RuleSetsPageKey(val char: Char, val label: Text, val brief: B
 }
 
 private enum class RuleSetsRowKey(val char: Char, val label: Text, val brief: Boolean, val act: RuleSetsSession.(RuleSetsView, RuleSetEntry) -> Unit) {
-    EDIT('e', Text.rename, true, { _, entry -> rename(entry) }),
+    EDIT('e', Text.rename, false, { _, entry -> rename(entry) }),
     DELETE('d', Text.delete, true, { view, entry -> delete(view, entry) }),
     UPDATE('r', Text.rule_list_update, true, { _, entry -> update(entry) });
 
@@ -57,16 +57,16 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
 
     override val header: PageHeader get() = PageHeader("${Tr(Text.rule_sets_title)} · ${session.view().library.size}")
 
-    override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.apps, it.geoStates, it.serverChoices, it.appSearch.programs) }
+    override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.catalog, it.catalogSets, it.catalogStates, it.catalogUsage, it.apps, it.geoStates, it.serverChoices, it.appSearch.programs) }
 
     override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.rename), brief = false), RuleSetsPageKey.ADD.hint()) +
+        get() = listOf(KeyHint("Enter", Tr(Text.new_rule)), RuleSetsPageKey.ADD.hint()) +
             RuleSetsRowKey.entries.map { it.hint() } +
             RuleSetsPageKey.entries.filter { it != RuleSetsPageKey.ADD }.map { it.hint() }
 
     override fun TuiFrame.content() {
         val view = session.view()
-        if (view.library.isEmpty()) pageMessage(Tr(Text.rule_sets_empty))
+        if (view.library.isEmpty()) pageMessage(Tr(Text.tui_rule_sets_empty, RuleSetsPageKey.CATALOG.char, RuleSetsPageKey.ADD.char))
         table(LIST_KEY, COLUMNS, view.library.map { ruleSetRow(view, it) } + geoItems(view), Look.Flex)
         overlays(view)
     }
@@ -79,8 +79,8 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
 
     private fun ruleSetRow(view: RuleSetsView, entry: RuleSetEntry) = TableItem.Row(
         ruleSetKey(entry),
-        listOf(Cell(entry.name), Cell(entry.state.text(), Look.Foreground(entry.state.textColor()))),
-        onActivate = { session.rename(entry) },
+        listOf(Cell(entry.name), statusCell(entry)),
+        onActivate = { session.open(entry) },
         onInput = { input -> rowInput(view, entry, input) }
     )
 
@@ -124,7 +124,15 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
         }
     }
 
-    private fun ruleSetKey(entry: RuleSetEntry) = "set.${entry.url}"
+    private fun statusCell(entry: RuleSetEntry): Cell = when (entry) {
+        is RuleSetEntry.Link -> Cell(entry.state.text(), Look.Foreground(entry.state.textColor()))
+        is RuleSetEntry.Shared -> Cell(entry.state.text(), Look.Foreground(theme.onSurfaceVariant))
+    }
+
+    private fun ruleSetKey(entry: RuleSetEntry) = when (entry) {
+        is RuleSetEntry.Link -> "set.${entry.url}"
+        is RuleSetEntry.Shared -> "catalog.${entry.set.id}"
+    }
 
     private companion object {
         const val LIST_KEY = "rulesets"

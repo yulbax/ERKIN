@@ -7,6 +7,8 @@ import io.github.yulbax.erkin.service.ServiceGeoDataStore
 import io.github.yulbax.erkin.service.ServiceRuleListStore
 import io.github.yulbax.erkin.geodata.GeoDatabase
 import io.github.yulbax.erkin.vpn.BackgroundRefresher
+import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.vpn.RuleDownloads
 import io.github.yulbax.erkin.vpn.StoredRuleDownloads
 import io.github.yulbax.erkin.service.ServiceSiteTester
@@ -77,7 +79,8 @@ val desktopModule = module {
     single { SettingsRepository(get(), get()) }
     single { ByeDpiHistory(get(), get()) }
     single { TestNetworkSource.fixed(TestNetwork.Unknown) }
-    single { ByeDpiSiteLists(get()) { Locale.getDefault().language } }
+    single { CatalogStore(Path(DesktopPaths.dataDir.path, CatalogStore.DIRECTORY), get(), get()) }
+    single { ByeDpiSiteLists(get(), { Locale.getDefault().language }, get<CatalogStore>().catalog) }
     single { ByeDpiSiteCheck(ServiceSiteTester(get<DesktopService>()), get<ByeDpiSiteLists>()::active) }
     single {
         val log = get<AppLog>()
@@ -105,7 +108,7 @@ val desktopModule = module {
     single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass) }
     single { RoutingRuleRepository(get()) }
     single { DueSubscriptionRefresher(get(), get()) }
-    single<VpnSessionStore> { RoomVpnSessionStore(get(), get(), get(), get(), get()) }
+    single<VpnSessionStore> { RoomVpnSessionStore(get(), get(), get(), get(), get(), get()) }
 
     single { VpnStateRepository() }
     single { IncomingServers() }
@@ -130,7 +133,8 @@ val desktopModule = module {
     single { RuleListDatabase(desktopRuleListStore(get()), get<AppDatabase>().ruleListDao(), get()) }
     single { GeoDatabase(desktopGeoDataStore(get()), get<AppDatabase>().geoBaseDao(), get()) }
     single<RuleDownloads> { StoredRuleDownloads(get(), get(), get()) }
-    single { BackgroundRefresher(get(), get(), get(), get(), get(), get()) }
+    single { CatalogLibrary(get(), get<CatalogStore>().catalog, get(), get()) }
+    single { BackgroundRefresher(get(), get(), get(), get(), get(), get(), get(), get()) }
     single { ServerLatencyProbe(get(), { get<VpnStateRepository>().stats.value.byeDpiPort }, ServiceLatencyTester(get<DesktopService>())) }
     single { ConnectionMonitor(ServiceConnectionTable(get<DesktopService>()), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<InstalledAppsSource>(createdAtStart = true) {

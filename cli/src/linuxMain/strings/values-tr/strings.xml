@@ -27,6 +27,7 @@
     <string name="tui_filter_title">Kanala göre filtrele</string>
     <string name="tui_key_move">taşı</string>
     <string name="tui_key_catalog">katalog</string>
+    <string name="tui_rule_sets_empty">Katalogdan bir set indirmek için %1$s, kendi setinizi bağlantıyla eklemek için %2$s tuşuna basın.</string>
     <string name="tui_delete_prompt">“%1$s” silinsin mi? Bu geri alınamaz.</string>
     <string name="tui_key_level">seviye</string>
     <string name="tui_key_scroll">kaydır</string>

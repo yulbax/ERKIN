@@ -22,6 +22,7 @@ import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.cli.tui.pickField
 import io.github.yulbax.erkin.cli.tui.textField
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
@@ -40,7 +41,7 @@ internal sealed interface RulePicker {
     class App(val pick: AppPick) : RulePicker
 }
 
-internal class RuleEnvironment(val choices: ServerChoices, val apps: List<RuleAppChoice>, val appSearch: AppSearch, val ruleSets: Map<String, RuleListState>)
+internal class RuleEnvironment(val choices: ServerChoices, val apps: List<RuleAppChoice>, val appSearch: AppSearch, val ruleSets: Map<String, RuleListState>, val catalogSets: List<CatalogRuleSet>)
 
 internal class RuleDraft(
     match: RuleMatch,
@@ -48,8 +49,7 @@ internal class RuleDraft(
     target: RuleTarget,
     serverId: Long?,
     app: String?,
-    val existing: RoutingRuleEntity? = null,
-    val companions: List<String> = emptyList()
+    val existing: RoutingRuleEntity? = null
 ) {
     var match by mutableStateOf(match)
     var value by mutableStateOf(value)
@@ -63,7 +63,8 @@ internal class RuleDraft(
     val normalized: String? get() = match.normalize(value)
 
     fun cycleMatch(by: Int) {
-        val next = RuleMatch.entries[(match.ordinal + by).mod(RuleMatch.entries.size)]
+        val current = if (match == RuleMatch.CATALOG) RuleMatch.RULE_SET else match
+        val next = CYCLE_MATCHES[(CYCLE_MATCHES.indexOf(current) + by).mod(CYCLE_MATCHES.size)]
         if (next != match && (next in CHOICE_MATCHES || match in CHOICE_MATCHES)) value = ""
         match = next
     }
@@ -94,12 +95,12 @@ internal fun TuiFrame.ruleDialog(
     val save: () -> Unit = { if (normalized != null) onSave(draft, normalized) }
     if (draft.focusPending) {
         draft.focusPending = false
-        requestFocus(if (draft.match == RuleMatch.RULE_SET) RULE_SET_KEY else RULE_VALUE_KEY)
+        requestFocus(if (draft.match in SET_MATCHES) RULE_SET_KEY else RULE_VALUE_KEY)
     }
     val title = if (draft.isNew) Text.new_rule else Text.edit_rule
     dialog("rule", Tr(title), onDismiss, confirm = Tr(Text.save) to save, dismiss = Tr(Text.cancel) to onDismiss) {
         cycleField("rule.match", Tr(Text.rule_type), Tr(draft.match.shortLabel), onStep = draft::cycleMatch)
-        if (draft.match == RuleMatch.RULE_SET) ruleSetChoice(draft, env.ruleSets, navigator) else valueField(draft, normalized, save)
+        if (draft.match in SET_MATCHES) ruleSetChoice(draft, env.ruleSets, env.catalogSets, navigator) else valueField(draft, normalized, save)
         cycleField("rule.target", Tr(Text.rule_target), "${Glyph.DOT} ${Tr(draft.target.channel.label)}", draft.target.channel.color(), draft::cycleTarget)
         if (draft.target == RuleTarget.VPN) serverRow(draft, env.choices)
         appRow(draft, env)
@@ -116,17 +117,28 @@ private fun TuiFrame.valueField(draft: RuleDraft, normalized: String?, save: () 
     }
 }
 
-private fun TuiFrame.ruleSetChoice(draft: RuleDraft, ruleSets: Map<String, RuleListState>, navigator: Navigator) {
-    if (ruleSets.isEmpty()) {
+private class SetOption(val match: RuleMatch, val value: String, val name: String)
+
+private fun TuiFrame.ruleSetChoice(draft: RuleDraft, ruleSets: Map<String, RuleListState>, catalogSets: List<CatalogRuleSet>, navigator: Navigator) {
+    if (ruleSets.isEmpty() && catalogSets.isEmpty()) {
         note(Tr(Text.rule_sets_none), Look.Foreground(theme.onSurfaceVariant))
         return
     }
-    val library = ruleSets.map { (url, state) -> url to ruleSetName(url, state) }.sortedBy { it.second.lowercase() }
+    val library = (
+        ruleSets.map { (url, state) -> SetOption(RuleMatch.RULE_SET, url, ruleSetName(url, state)) } +
+            catalogSets.map { set -> SetOption(RuleMatch.CATALOG, set.id, set.name) }
+        ).sortedBy { it.name.lowercase() }
+    val chosen = library.indexOfFirst { it.match == draft.match && it.value == draft.value }
     val choose = {
-        val options = library.map { (url, name) -> ChoiceOption(name) { draft.value = url } }
-        navigator.ask(Ask.Choice(Tr(Text.rule_set_choose), options, library.indexOfFirst { it.first == draft.value }.takeIf { it >= 0 }))
+        val options = library.map { option ->
+            ChoiceOption(option.name) {
+                draft.match = option.match
+                draft.value = option.value
+            }
+        }
+        navigator.ask(Ask.Choice(Tr(Text.rule_set_choose), options, chosen.takeIf { it >= 0 }))
     }
-    pickField(RULE_SET_KEY, Tr(Text.rule_value), library.firstOrNull { it.first == draft.value }?.second ?: Tr(Text.rule_set_choose), choose)
+    pickField(RULE_SET_KEY, Tr(Text.rule_value), library.getOrNull(chosen)?.name ?: Tr(Text.rule_set_choose), choose)
 }
 
 private fun TuiFrame.serverRow(draft: RuleDraft, choices: ServerChoices) {
@@ -153,6 +165,8 @@ private fun TuiFrame.pickers(draft: RuleDraft, env: RuleEnvironment) {
     }
 }
 
-private val CHOICE_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.COUNTRY)
+private val CHOICE_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.CATALOG, RuleMatch.COUNTRY)
+private val SET_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.CATALOG)
+private val CYCLE_MATCHES = RuleMatch.entries.filter { it != RuleMatch.CATALOG }
 private const val RULE_VALUE_KEY = "rule.value"
 private const val RULE_SET_KEY = "rule.set"

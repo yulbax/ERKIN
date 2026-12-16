@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
+import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.InstalledAppsSource
@@ -28,6 +30,7 @@ class RulesViewModel(
     private val profiles: ProfileRepository,
     private val settingsRepository: SettingsRepository,
     ruleListDatabase: RuleListDatabase,
+    library: CatalogLibrary,
     vpnStateRepository: VpnStateRepository,
     installedApps: InstalledAppsSource,
     probeResults: ProbeResults,
@@ -45,6 +48,9 @@ class RulesViewModel(
 
     val listStates: StateFlow<Map<String, RuleListState>> =
         ruleListDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
+
+    val catalogSets: StateFlow<List<CatalogRuleSet>> =
+        library.added.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     val hintSeen: StateFlow<Boolean> = settingsRepository.settings
         .map { it.rulesHintSeen }

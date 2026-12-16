@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn.connections
 
+import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionRule
 import io.github.yulbax.erkin.data.server.SubscriptionRules
@@ -21,7 +22,8 @@ class MatchedRulesTest {
     private val openai = SubscriptionRule("DOMAIN-SUFFIX,openai.com", emptyList(), SubscriptionTarget.VPN)
     private val index = RuleIndex(
         listOf(filter, suffix, appRule),
-        listOf(AppliedSubscriptionRules(3, SubscriptionRules(listOf(voice, openai), emptyList(), emptyList())))
+        listOf(AppliedSubscriptionRules(3, SubscriptionRules(listOf(voice, openai), emptyList(), emptyList()))),
+        builtInCatalog
     )
 
     @Test
@@ -41,7 +43,7 @@ class MatchedRulesTest {
     fun anIpv6RangeIsFoundInTheCoresShortForm() {
         val range = RoutingRule(RuleMatch.IP_CIDR, RuleMatch.IP_CIDR.normalize("2001:db8::/32")!!, RuleTarget.BLOCK)
 
-        assertEquals(MatchedRule.Own(range), RuleIndex(listOf(range), emptyList()).match(CoreRule("IPCIDR", "2001:db8::/32"), BROWSER))
+        assertEquals(MatchedRule.Own(range), RuleIndex(listOf(range), emptyList(), builtInCatalog).match(CoreRule("IPCIDR", "2001:db8::/32"), BROWSER))
     }
 
     @Test
@@ -63,7 +65,7 @@ class MatchedRulesTest {
 
     @Test
     fun theUsersRuleWinsOverTheSameSubscriptionRule() {
-        val both = RuleIndex(listOf(suffix), listOf(AppliedSubscriptionRules(3, SubscriptionRules(listOf(SubscriptionRule("DOMAIN-SUFFIX,opendns.com", emptyList(), SubscriptionTarget.VPN)), emptyList(), emptyList()))))
+        val both = RuleIndex(listOf(suffix), listOf(AppliedSubscriptionRules(3, SubscriptionRules(listOf(SubscriptionRule("DOMAIN-SUFFIX,opendns.com", emptyList(), SubscriptionTarget.VPN)), emptyList(), emptyList()))), builtInCatalog)
 
         assertEquals(MatchedRule.Own(suffix), both.match(CoreRule("DomainSuffix", "opendns.com"), BROWSER))
     }

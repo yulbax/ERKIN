@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
@@ -16,7 +17,8 @@ data class SessionInputs(
     val servers: List<ServerEntity>,
     val groups: List<ServerGroupEntity> = emptyList(),
     val balancerMode: BalancerMode = BalancerMode.DEFAULT,
-    val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH
+    val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH,
+    val catalog: Catalog = Catalog()
 ) {
     val main: MainServer = profile.main.resolve(servers, groups.associateBy { it.id })
 

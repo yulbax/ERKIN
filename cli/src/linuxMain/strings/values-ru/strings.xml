@@ -27,6 +27,7 @@
     <string name="tui_filter_title">Фильтр по каналу</string>
     <string name="tui_key_move">переместить</string>
     <string name="tui_key_catalog">каталог</string>
+    <string name="tui_rule_sets_empty">Нажмите %1$s, чтобы скачать набор из каталога, или %2$s, чтобы добавить свой по ссылке.</string>
     <string name="tui_delete_prompt">Удалить «%1$s»? Это нельзя отменить.</string>
     <string name="tui_key_level">уровень</string>
     <string name="tui_key_scroll">прокрутка</string>

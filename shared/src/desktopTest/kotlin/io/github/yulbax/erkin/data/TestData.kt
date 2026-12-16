@@ -1,6 +1,13 @@
 package io.github.yulbax.erkin.data
 
 import androidx.room.Room
+import io.github.yulbax.erkin.builtInCatalog
+import io.github.yulbax.erkin.catalog.CatalogStore
+import io.github.yulbax.erkin.vpn.DownloadRoute
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
 import io.github.yulbax.erkin.data.profile.PlatformChannels
 import io.github.yulbax.erkin.data.profile.Profile
@@ -30,14 +37,18 @@ internal fun testStore(database: AppDatabase, servers: ServerRepository = testSe
     SettingsRepository(database, database.settingsDao()),
     testProfiles(database),
     servers,
-    DueSubscriptionRefresher(servers, testLog)
+    DueSubscriptionRefresher(servers, testLog),
+    CatalogStore(Path(SystemTemporaryDirectory, "erkin-test-catalog-${Random.nextLong()}"), DownloadRoute(), testLog)
 )
 
 internal fun testBackups(
     database: AppDatabase,
     profiles: ProfileRepository = testProfiles(database),
     device: DeviceIdentitySource = testDeviceIdentity()
-) = ConfigBackupRepository(database, profiles, testServers(database), ByeDpiSiteLists(database) { "en" }, device, appsCanBypass = true)
+) = ConfigBackupRepository(database, profiles, testServers(database), testSiteLists(database), device, appsCanBypass = true)
+
+internal fun testSiteLists(database: AppDatabase, language: String = "en") =
+    ByeDpiSiteLists(database, { language }, MutableStateFlow(builtInCatalog))
 
 internal suspend fun AppDatabase.activeProfile(): Profile = testProfiles(this).active()
 

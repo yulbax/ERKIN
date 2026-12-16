@@ -61,7 +61,7 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
     override val header: PageHeader
         get() = PageHeader(session.view().rules.size.takeIf { it > 0 }?.let { Tr(Text.tui_count_rules, it) })
 
-    override val changes: Flow<Any?> = models.rules.let { merge(it.rules, it.listStates, it.apps, it.serverChoices, it.appSearch.programs) }
+    override val changes: Flow<Any?> = models.rules.let { merge(it.rules, it.listStates, it.catalogSets, it.apps, it.serverChoices, it.appSearch.programs) }
 
     override val hints: List<KeyHint>
         get() = listOf(KeyHint("Enter", Tr(Text.edit), brief = false), RulesPageKey.ADD.hint()) +

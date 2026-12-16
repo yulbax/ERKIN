@@ -20,5 +20,6 @@ internal val RuleMatch.ui: RuleMatchUi
         RuleMatch.DOMAIN_KEYWORD -> RuleMatchUi(Res.string.rule_type_keyword, Res.string.rule_type_keyword_short, Res.string.rule_example_keyword)
         RuleMatch.IP_CIDR -> RuleMatchUi(Res.string.rule_type_ip, Res.string.rule_type_ip_short, Res.string.rule_example_ip)
         RuleMatch.RULE_SET -> RuleMatchUi(Res.string.rule_type_set, Res.string.rule_type_set_short, Res.string.rule_set_choose, RuleInput.RuleSet)
+        RuleMatch.CATALOG -> RuleMatchUi(Res.string.rule_type_set, Res.string.rule_type_set_short, Res.string.rule_set_choose, RuleInput.RuleSet)
         RuleMatch.COUNTRY -> RuleMatchUi(Res.string.rule_type_country, Res.string.rule_type_country_short, Res.string.rule_country_search, RuleInput.Country)
     }

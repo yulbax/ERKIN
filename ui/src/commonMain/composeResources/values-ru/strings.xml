@@ -348,9 +348,6 @@
     <string name="rule_sets_add_link">Добавить по ссылке</string>
     <string name="rule_sets_add_title">Новый набор</string>
     <string name="rule_sets_formats">Подходят списки доменов, hosts-файлы, фильтры AdGuard и наборы mihomo (текст, YAML, mrs).</string>
-    <string name="rule_sets_group_ads">Реклама</string>
-    <string name="rule_sets_group_services">Сервисы</string>
-    <string name="rule_sets_group_telemetry">Телеметрия</string>
     <string name="rule_sets_countries">Страны</string>
     <string name="rule_sets_countries_description">Сайты (где есть) и IP-адреса страны из геобаз MetaCubeX.</string>
     <string name="rule_sets_pick_country">Выбрать страну</string>

@@ -8,6 +8,59 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+object BuiltInCatalogSource {
+    private const val CHUNK = 8_000
+
+    fun generate(json: String): String = buildString {
+        appendLine("package io.github.yulbax.erkin.catalog")
+        appendLine()
+        appendLine("internal val BUILT_IN_CATALOG: String")
+        appendLine("    get() = arrayOf(")
+        appendLine(chunks(json).joinToString(",\n") { "        " + literal(it) })
+        appendLine("    ).joinToString(\"\")")
+    }
+
+    private fun chunks(text: String): List<String> {
+        val parts = mutableListOf<String>()
+        var start = 0
+        while (start < text.length) {
+            var end = minOf(start + CHUNK, text.length)
+            if (end < text.length && text[end - 1].isHighSurrogate()) end--
+            parts += text.substring(start, end)
+            start = end
+        }
+        return parts.ifEmpty { listOf("") }
+    }
+
+    private fun literal(value: String): String = buildString {
+        append('"')
+        value.forEach { char ->
+            when (char) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '$' -> append("\\$")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                else -> append(char)
+            }
+        }
+        append('"')
+    }
+}
+
+val generateBuiltInCatalog = tasks.register("generateBuiltInCatalog") {
+    val source = rootProject.layout.projectDirectory.file("catalog/catalog.json")
+    val outputDir = layout.buildDirectory.dir("generated/builtInCatalog")
+    inputs.file(source).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(outputDir)
+    doLast {
+        outputDir.get().file("io/github/yulbax/erkin/catalog/BuiltInCatalog.kt").asFile.apply {
+            parentFile.mkdirs()
+            writeText(BuiltInCatalogSource.generate(source.asFile.readText()))
+        }
+    }
+}
+
 kotlin {
     android {
         namespace = "io.github.yulbax.erkin.shared"
@@ -33,6 +86,9 @@ kotlin {
     }
 
     sourceSets {
+        commonMain {
+            kotlin.srcDir(generateBuiltInCatalog)
+        }
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
             api(libs.androidx.room.runtime)

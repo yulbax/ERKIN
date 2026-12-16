@@ -91,7 +91,7 @@ class ConnectionAppPage private constructor(
 
     override val changes: Flow<Any?> = merge(
         models.connections.apps, models.connections.serverChoices, models.connections.ruleIndex, models.connections.rulesByApp,
-        models.rules.listStates, models.rules.apps, models.rules.serverChoices, models.rules.appSearch.programs
+        models.rules.listStates, models.rules.catalogSets, models.rules.apps, models.rules.serverChoices, models.rules.appSearch.programs
     )
 
     override val hints: List<KeyHint>
@@ -123,7 +123,7 @@ class ConnectionAppPage private constructor(
             focusPending = null
         }
         draft?.let { current ->
-            val environment = RuleEnvironment(models.rules.serverChoices.value, models.rules.apps.value, models.rules.appSearch, models.rules.listStates.value)
+            val environment = RuleEnvironment(models.rules.serverChoices.value, models.rules.apps.value, models.rules.appSearch, models.rules.listStates.value, models.rules.catalogSets.value)
             ruleDialog(current, environment, navigator, onDismiss = { draft = null }) { saved, raw ->
                 draft = null
                 models.rules.save(null, saved.match, raw, saved.target, saved.serverId, saved.app)
@@ -146,8 +146,9 @@ class ConnectionAppPage private constructor(
     private fun TuiFrame.hosts(app: ConnectionApp, servers: ServerChoices) {
         val index = models.connections.ruleIndex.value
         val ruleSets = models.rules.listStates.value
+        val catalogSets = models.rules.catalogSets.value
         val lines = app.activity.hosts.map { host ->
-            HostLine(host, host.addresses.map { address -> matchedRuleName(address.rule?.let { index.match(it, app.ruleApp) }, ruleSets) })
+            HostLine(host, host.addresses.map { address -> matchedRuleName(address.rule?.let { index.match(it, app.ruleApp) }, ruleSets, catalogSets) })
         }
         if (!placed && lines.isNotEmpty()) {
             placed = true

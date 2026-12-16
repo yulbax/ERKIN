@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.data.catalog.CatalogMigrations
+import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -290,6 +292,67 @@ class AppDatabaseUpgradeTest {
             assertEquals(listOf("https://example.com/ads.txt"), database.ruleListDao().observeAll().first().map { it.source })
             assertEquals(emptyList<GeoBaseEntity>(), database.geoBaseDao().observeAll().first())
         }
+    }
+
+    @Test
+    fun theUpgradeTurnsBuiltInListsIntoCatalogSetsAndMergesTelegram() = runBlocking {
+        val geo = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo"
+        val hagezi = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/light-onlydomains.txt"
+        val settings = "'VPN', '', 1400, 'enable', '1.1.1.1', 'system', '1.1.1.1', 'tls', 1, 0, 0, ''"
+        seedSchema(46) { connection ->
+            connection.execSQL(
+                "INSERT INTO `profiles` (id, uid, name, position, active, mainServerId, mainGroupId, newAppsConnectionType, byeDpiArgs, mtu, ipv6Mode, " +
+                    "dnsRemote, dnsDirect, byeDpiDnsAddress, byeDpiDnsTransport, sniff, bypassLan, blockQuic, preferredFingerprint) VALUES " +
+                    "(1, 'u1', '', 1, 1, NULL, NULL, $settings)"
+            )
+            connection.execSQL(
+                "INSERT INTO `routing_rules` (profileId, type, value, target, position, serverId, app) VALUES " +
+                    "(1, 'ruleset', '$geo/geosite/youtube.mrs', 'BYEDPI', 1, NULL, NULL), " +
+                    "(1, 'ruleset', '$geo/geosite/telegram.mrs', 'VPN', 2, NULL, NULL), " +
+                    "(1, 'ruleset', '$geo/geoip/telegram.mrs', 'VPN', 3, NULL, NULL), " +
+                    "(1, 'ruleset', 'https://example.com/ads.txt', 'BLOCK', 4, NULL, NULL), " +
+                    "(1, 'ruleset', '$geo/geoip/telegram.mrs', 'DIRECT', 5, NULL, NULL)"
+            )
+            connection.execSQL(
+                "INSERT INTO `rule_lists` (source, entries, kind) VALUES " +
+                    "('$geo/geosite/youtube.mrs', 10, 'domain'), ('$geo/geosite/telegram.mrs', 5, 'domain'), " +
+                    "('$geo/geoip/telegram.mrs', 5, 'ipcidr'), ('$hagezi', 100, 'domain'), ('https://example.com/ads.txt', 3, NULL)"
+            )
+        }
+
+        open().useDatabase { database ->
+            assertEquals(
+                listOf(
+                    "catalog" to "youtube",
+                    "catalog" to "telegram",
+                    "ruleset" to "https://example.com/ads.txt",
+                    "ruleset" to "$geo/geoip/telegram.mrs"
+                ),
+                active(database).rules.map { it.type to it.value }
+            )
+            assertEquals(listOf("youtube", "telegram", "hagezi-light"), database.catalogSetDao().ids())
+            assertEquals(
+                setOf("$geo/geoip/telegram.mrs", "https://example.com/ads.txt"),
+                database.ruleListDao().observeAll().first().map { it.source }.toSet()
+            )
+        }
+    }
+
+    @Test
+    fun anImportedBackupGetsTheSameCatalogRules() {
+        val geo = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo"
+        fun rule(value: String, target: String = "VPN", app: String? = null) =
+            RoutingRuleEntity(profileId = 1, type = "ruleset", value = value, target = target, app = app)
+
+        val upgraded = CatalogMigrations.upgraded(
+            listOf(rule("$geo/geosite/telegram.mrs"), rule("$geo/geoip/telegram.mrs"), rule("$geo/geoip/telegram.mrs", app = "org.app"))
+        )
+
+        assertEquals(
+            listOf("catalog" to "telegram", "ruleset" to "$geo/geoip/telegram.mrs"),
+            upgraded.map { it.type to it.value }
+        )
+        assertEquals("org.app", upgraded.last().app)
     }
 
     private suspend fun active(database: AppDatabase): Profile = testProfiles(database, PlatformChannels(ConnectionType.DIRECT)).active()

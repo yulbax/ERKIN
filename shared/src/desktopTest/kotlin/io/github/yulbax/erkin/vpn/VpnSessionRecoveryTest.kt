@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.geodata.GeoRuleType
+import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.profile.ProfileId
@@ -158,8 +160,8 @@ class VpnSessionRecoveryTest {
 
             val opened = engine.reloaded.single()
             assertFalse(opened.loading)
-            assertEquals(listOf(country, list), opened.rules)
-            assertEquals(mapOf("RU" to "category-ru"), opened.countrySites)
+            assertEquals(listOf(country, list), opened.rules.map { it.rule })
+            assertEquals(listOf(RulePart.Geo(GeoRuleType.GEOSITE, "category-ru"), RulePart.Geo(GeoRuleType.GEOIP, "ru")), opened.rules.first().parts)
             assertEquals(VpnState.Verifying, states.state.value)
             assertFalse(states.stats.value.loadingRules)
         } finally {
