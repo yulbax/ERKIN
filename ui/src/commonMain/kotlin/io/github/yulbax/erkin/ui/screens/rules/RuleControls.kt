@@ -4,6 +4,10 @@ import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
 import io.github.yulbax.erkin.ui.components.DestructiveButton
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -38,8 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
@@ -59,13 +68,19 @@ import io.github.yulbax.erkin.ui.screens.apps.ServerChoiceText
 import io.github.yulbax.erkin.ui.screens.apps.menuServer
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.AppSearch
+import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
+import io.github.yulbax.erkin.ui.viewmodel.RuleCondition
+import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RuleSource
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import org.jetbrains.compose.resources.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheetMode
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
@@ -151,25 +166,29 @@ internal fun RuleDialog(
     initial: RoutingRuleEntity?,
     ruleSets: Map<String, RuleListState>,
     catalogSets: List<CatalogRuleSet>,
+    presets: PresetChoices,
     choices: ServerChoices,
     apps: List<RuleAppChoice>,
     appSearch: AppSearch,
+    geo: GeoChoices,
     onDismiss: () -> Unit,
     onSave: (RuleMatch, String, RuleTarget, Long?, String?) -> Unit,
     onDelete: (() -> Unit)?,
     onOpenRuleSets: () -> Unit,
     isNew: Boolean = initial == null
 ) {
-    val initialMatch = initial?.let { RuleMatch.fromWire(it.type) } ?: RuleMatch.DOMAIN_SUFFIX
-    var match by remember { mutableStateOf(initialMatch) }
-    var text by remember { mutableStateOf(initial?.let { initialMatch.display(it.value) }.orEmpty()) }
+    val catalog by presets.catalog.collectAsStateWithLifecycle()
+    var condition by remember {
+        mutableStateOf(initial?.let { rule -> RuleMatch.fromWire(rule.type)?.let { RuleCondition(it, it.display(rule.value)) } })
+    }
+    var choosing by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf(initial?.let { RuleTarget.fromWire(it.target) } ?: RuleTarget.DIRECT) }
     var serverId by remember { mutableStateOf(initial?.serverId) }
     var pickingServer by remember { mutableStateOf(false) }
     var app by remember { mutableStateOf(initial?.app) }
     var pickingApp by remember { mutableStateOf(false) }
-    val normalized = match.normalize(text)
-    val invalid = text.isNotBlank() && normalized == null
+    val chosenCondition = condition
+    val conditionName = chosenCondition?.let { ruleValueName(it.match, it.value, ruleSets[it.value], catalog) }
     val groupColors = ToggleButtonDefaults.toggleButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     )
@@ -177,75 +196,13 @@ internal fun RuleDialog(
     EditorDialog(
         title = stringResource(if (isNew) Res.string.new_rule else Res.string.edit_rule),
         onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.save), enabled = normalized != null) { onSave(match, text, target, serverId, app) },
+        confirm = DialogAction(stringResource(Res.string.save), enabled = chosenCondition?.match?.normalize(chosenCondition.value) != null) {
+            if (chosenCondition != null) onSave(chosenCondition.match, chosenCondition.value, target, serverId, app)
+        },
         startActions = { if (onDelete != null) DestructiveButton(onDelete) }
     ) {
         SectionLabel(stringResource(Res.string.rule_type))
-        RuleMatchGroup(
-            options = RuleMatch.entries.filter { it != RuleMatch.CATALOG },
-            selected = if (match == RuleMatch.CATALOG) RuleMatch.RULE_SET else match,
-            onSelect = {
-                if (!(it == RuleMatch.RULE_SET && match == RuleMatch.CATALOG)) {
-                    if (it.ui.input != match.ui.input) text = ""
-                    match = it
-                }
-            },
-            colors = groupColors,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(
-            text = match.label(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 12.dp)
-        )
-        when (match.ui.input) {
-            RuleInput.RuleSet -> RuleSetChoice(
-                ruleSets = ruleSets,
-                catalogSets = catalogSets,
-                selectedMatch = match,
-                selected = text,
-                onSelect = { chosenMatch, value ->
-                    match = chosenMatch
-                    text = value
-                },
-                onOpenRuleSets = onOpenRuleSets
-            )
-            RuleInput.Country -> GroupCard(
-                itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                items = listOf { CountryPicker(code = text, onSelect = { text = it }, modifier = Modifier.fillMaxWidth()) }
-            )
-            RuleInput.Text -> {
-                GroupCard(
-                    itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    items = listOf {
-                        TextField(
-                            value = text,
-                            onValueChange = { text = it },
-                            label = { Text(stringResource(Res.string.rule_value)) },
-                            placeholder = { Text(match.example()) },
-                            singleLine = true,
-                            isError = invalid,
-                            colors = transparentFieldColors(),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                )
-                val hint = when {
-                    invalid -> stringResource(Res.string.rule_invalid)
-                    normalized != null && normalized != text.trim() -> stringResource(Res.string.rule_saved_as, normalized)
-                    else -> null
-                }
-                if (hint != null) {
-                    Text(
-                        text = hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, top = 6.dp)
-                    )
-                }
-            }
-        }
+        ConditionField(chosenCondition, conditionName, catalog) { choosing = true }
         SectionLabel(stringResource(Res.string.rule_target))
         RuleTargetGroup(
             selected = target,
@@ -310,6 +267,25 @@ internal fun RuleDialog(
         }
     }
 
+    if (choosing) {
+        ConditionSheet(
+            current = chosenCondition,
+            geo = geo,
+            presets = presets,
+            ruleSets = ruleSets,
+            catalogSets = catalogSets,
+            onOpenRuleSets = onOpenRuleSets,
+            onPick = { picked, suggested ->
+                condition = picked
+                if (suggested != null && isNew) {
+                    target = suggested
+                    if (suggested != RuleTarget.VPN) serverId = null
+                }
+            },
+            onDismiss = { choosing = false }
+        )
+    }
+
     if (pickingApp) {
         RuleAppPickerSheet(apps = apps, appSearch = appSearch, current = app, onPick = { app = it }, onDismiss = { pickingApp = false })
     }
@@ -320,8 +296,138 @@ internal fun RuleDialog(
             choices = choices,
             mode = ServerSheetMode.Pick(choices.current(target.channel, serverId), onPick = { serverId = it }),
             onDismiss = { pickingServer = false },
-            subtitle = text.ifBlank { stringResource(if (isNew) Res.string.new_rule else Res.string.edit_rule) }
+            subtitle = conditionName ?: stringResource(if (isNew) Res.string.new_rule else Res.string.edit_rule)
         )
+    }
+}
+
+private val MANUAL_MATCHES = listOf(RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.RULE_SET)
+
+@Composable
+private fun ConditionField(condition: RuleCondition?, name: String?, catalog: Catalog, onClick: () -> Unit) {
+    val kind = when {
+        condition == null -> null
+        catalog.preset(condition.match, condition.value) != null -> stringResource(Res.string.rule_preset)
+        else -> condition.match.shortLabel()
+    }
+    val parts = condition?.takeIf { it.match == RuleMatch.CATALOG || it.match == RuleMatch.COUNTRY }
+        ?.let { sourceParts(RuleSource.of(RoutingRule(it.match, it.value, RuleTarget.DIRECT), catalog)) }
+        ?.takeIf { it.isNotEmpty() }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.FilterAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (kind == null) stringResource(Res.string.rule_condition_choose) else "$kind · $name",
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = parts ?: if (condition == null) stringResource(Res.string.rule_condition_hint) else condition.match.label(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = if (parts != null) FontFamily.Monospace else null,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+internal fun ManualCondition(
+    initial: RuleCondition?,
+    ruleSets: Map<String, RuleListState>,
+    catalogSets: List<CatalogRuleSet>,
+    onOpenRuleSets: () -> Unit,
+    onDone: (RuleCondition) -> Unit
+) {
+    var match by remember { mutableStateOf(initial?.match ?: RuleMatch.DOMAIN_SUFFIX) }
+    var text by remember { mutableStateOf(initial?.value.orEmpty()) }
+    val normalized = match.normalize(text)
+    val invalid = text.isNotBlank() && normalized == null
+    val done = { if (normalized != null) onDone(RuleCondition(match, text)) }
+    val groupColors = ToggleButtonDefaults.toggleButtonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    )
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        RuleMatchGroup(
+            options = MANUAL_MATCHES,
+            selected = if (match == RuleMatch.CATALOG) RuleMatch.RULE_SET else match,
+            onSelect = {
+                if (!(it == RuleMatch.RULE_SET && match == RuleMatch.CATALOG)) {
+                    if (it.ui.input != match.ui.input) text = ""
+                    match = it
+                }
+            },
+            colors = groupColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = match.label(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 12.dp)
+        )
+        if (match.ui.input == RuleInput.RuleSet) {
+            RuleSetChoice(
+                ruleSets = ruleSets,
+                catalogSets = catalogSets,
+                selectedMatch = match,
+                selected = text,
+                onSelect = { chosenMatch, value ->
+                    match = chosenMatch
+                    text = value
+                },
+                onOpenRuleSets = onOpenRuleSets
+            )
+        } else {
+            GroupCard(
+                itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                items = listOf {
+                    TextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text(stringResource(Res.string.rule_value)) },
+                        placeholder = { Text(match.example()) },
+                        singleLine = true,
+                        isError = invalid,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { done() }),
+                        colors = transparentFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            )
+            val hint = when {
+                invalid -> stringResource(Res.string.rule_invalid)
+                normalized != null && normalized != text.trim() -> stringResource(Res.string.rule_saved_as, normalized)
+                else -> null
+            }
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 6.dp)
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
+            Button(onClick = done, enabled = normalized != null) { Text(stringResource(Res.string.done)) }
+        }
     }
 }
 

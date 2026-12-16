@@ -24,6 +24,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import org.kotlincrypto.hash.sha2.SHA256
 
+enum class CatalogRefresh { CHANGED, UNCHANGED, FAILED }
+
 class CatalogStore(
     private val directory: Path,
     private val route: DownloadRoute,
@@ -38,45 +40,53 @@ class CatalogStore(
     private val metaFile = Path(directory, META_FILE)
     private val staged = Path(directory, "$FILE$PART_SUFFIX")
     private val refreshing = Mutex()
-    private val state = MutableStateFlow(stored() ?: builtInCatalog)
+    private val state = MutableStateFlow(stored()?.takeUnless(::isOlderThanBuiltIn) ?: builtInCatalog)
 
     val catalog: StateFlow<Catalog> = state.asStateFlow()
 
-    suspend fun refreshIfDue(): Boolean = refreshing.withLock {
+    suspend fun refreshIfDue(): Boolean = refresh(force = false) == CatalogRefresh.CHANGED
+
+    suspend fun refreshNow(): CatalogRefresh = refresh(force = true)
+
+    private suspend fun refresh(force: Boolean): CatalogRefresh = refreshing.withLock {
         withContext(Dispatchers.IO) {
             val meta = meta()?.takeIf { it.snapshot == snapshot && SystemFileSystem.exists(file) }
-            if (meta != null && nowMs() - meta.checkedAt < REFRESH_AFTER.inWholeMilliseconds) return@withContext false
+            if (!force && meta != null && nowMs() - meta.checkedAt < REFRESH_AFTER.inWholeMilliseconds) return@withContext CatalogRefresh.UNCHANGED
             try {
                 download(meta)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 log.w(TAG, "catalog download failed: ${error.message ?: error::class.simpleName}")
-                false
+                CatalogRefresh.FAILED
             }
         }
     }
 
-    private suspend fun download(meta: CatalogMeta?): Boolean {
+    private suspend fun download(meta: CatalogMeta?): CatalogRefresh {
         SystemFileSystem.createDirectories(directory)
         return when (val result = FileDownload.save(route, url, staged, CatalogCodec.MAX_BYTES, meta?.etag)) {
             Downloaded.Unchanged -> {
                 write(metaFile, json.encodeToString(CatalogMeta.serializer(), CatalogMeta(snapshot, meta?.etag, nowMs())))
-                false
+                CatalogRefresh.UNCHANGED
             }
             is Downloaded.Saved -> {
                 val parsed = CatalogCodec.decode(read(staged))
                 if (parsed == null) {
                     SystemFileSystem.delete(staged, mustExist = false)
                     log.w(TAG, "downloaded catalog could not be read, keeping the current one")
-                    return false
+                    return CatalogRefresh.FAILED
                 }
                 SystemFileSystem.atomicMove(staged, file)
                 write(metaFile, json.encodeToString(CatalogMeta.serializer(), CatalogMeta(snapshot, result.etag, nowMs())))
+                if (isOlderThanBuiltIn(parsed)) {
+                    log.w(TAG, "downloaded catalog revision ${parsed.revision} is older than the built-in ${builtInCatalog.revision}, keeping the current one")
+                    return CatalogRefresh.UNCHANGED
+                }
                 val changed = parsed != state.value
                 state.value = parsed
                 if (changed) log.i(TAG, "catalog updated: ${parsed.ruleSets.size} rule sets, ${parsed.siteLists.size} site lists")
-                changed
+                if (changed) CatalogRefresh.CHANGED else CatalogRefresh.UNCHANGED
             }
         }
     }
@@ -84,6 +94,8 @@ class CatalogStore(
     private fun stored(): Catalog? = runCatching {
         meta()?.takeIf { it.snapshot == snapshot }?.let { CatalogCodec.decode(read(file)) }
     }.getOrNull()
+
+    private fun isOlderThanBuiltIn(catalog: Catalog): Boolean = catalog.revision < builtInCatalog.revision
 
     private fun meta(): CatalogMeta? = runCatching { json.decodeFromString(CatalogMeta.serializer(), read(metaFile)) }.getOrNull()
 

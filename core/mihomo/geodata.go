@@ -31,6 +31,7 @@ const (
 	geoCodeLimit    = 256
 	asnMarker       = "ASN"
 	geoCodeJoint    = "\n"
+	geoAttribute    = "@"
 	verifiedCode    = "cn"
 )
 
@@ -156,28 +157,37 @@ func copyFile(source string, target string) error {
 	return output.Close()
 }
 
-func siteCode(entry []byte) (string, error) {
+func siteCode(entry []byte) ([]string, error) {
 	var site router.GeoSite
 	if err := proto.Unmarshal(entry, &site); err != nil {
-		return "", errGeoDataCorrupt
+		return nil, errGeoDataCorrupt
 	}
-	return site.CountryCode, nil
+	codes := []string{site.CountryCode}
+	for _, domain := range site.Domain {
+		for _, attribute := range domain.Attribute {
+			key := strings.ToLower(strings.TrimSpace(attribute.GetKey()))
+			if key != "" && !strings.Contains(key, geoAttribute) {
+				codes = append(codes, site.CountryCode+geoAttribute+key)
+			}
+		}
+	}
+	return codes, nil
 }
 
-func ipCode(entry []byte) (string, error) {
+func ipCode(entry []byte) ([]string, error) {
 	var ip router.GeoIP
 	if err := proto.Unmarshal(entry, &ip); err != nil {
-		return "", errGeoDataCorrupt
+		return nil, errGeoDataCorrupt
 	}
 	for _, cidr := range ip.Cidr {
 		if size := len(cidr.Ip); size != 4 && size != 16 {
-			return "", errGeoDataWrongKind
+			return nil, errGeoDataWrongKind
 		}
 	}
-	return ip.CountryCode, nil
+	return []string{ip.CountryCode}, nil
 }
 
-func geoCodes(path string, decode func([]byte) (string, error)) ([]string, error) {
+func geoCodes(path string, decode func([]byte) ([]string, error)) ([]string, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -205,15 +215,17 @@ func geoCodes(path string, decode func([]byte) (string, error)) ([]string, error
 		if _, err := io.ReadFull(reader, entry); err != nil {
 			return nil, errGeoDataCorrupt
 		}
-		code, err := decode(entry)
+		decoded, err := decode(entry)
 		if err != nil {
 			return nil, err
 		}
-		code = strings.ToLower(strings.TrimSpace(code))
-		if code == "" || len(code) > geoCodeLimit || strings.ContainsAny(code, geoCodeJoint) {
-			return nil, errGeoDataCorrupt
+		for _, code := range decoded {
+			code = strings.ToLower(strings.TrimSpace(code))
+			if code == "" || len(code) > geoCodeLimit || strings.ContainsAny(code, geoCodeJoint) {
+				return nil, errGeoDataCorrupt
+			}
+			codes = append(codes, code)
 		}
-		codes = append(codes, code)
 	}
 	if len(codes) == 0 {
 		return nil, errGeoDataEmpty

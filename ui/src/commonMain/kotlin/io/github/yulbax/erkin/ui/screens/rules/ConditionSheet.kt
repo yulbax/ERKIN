@@ -1,0 +1,358 @@
+package io.github.yulbax.erkin.ui.screens.rules
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Lan
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yulbax.erkin.catalog.CatalogRuleSet
+import io.github.yulbax.erkin.catalog.CatalogSource
+import io.github.yulbax.erkin.geodata.GeoAttribute
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
+import io.github.yulbax.erkin.geodata.GeoCode
+import io.github.yulbax.erkin.geodata.GeoRuleType
+import io.github.yulbax.erkin.rulelist.RuleListState
+import io.github.yulbax.erkin.ui.components.ChoiceRow
+import io.github.yulbax.erkin.ui.components.CountryFlag
+import io.github.yulbax.erkin.ui.components.PickerList
+import io.github.yulbax.erkin.ui.components.PickerSheet
+import io.github.yulbax.erkin.ui.res.*
+import io.github.yulbax.erkin.ui.viewmodel.ConditionChoices
+import io.github.yulbax.erkin.ui.viewmodel.ConditionKind
+import io.github.yulbax.erkin.ui.viewmodel.ConditionPage
+import io.github.yulbax.erkin.ui.viewmodel.ConditionRow
+import io.github.yulbax.erkin.ui.viewmodel.Country
+import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
+import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
+import io.github.yulbax.erkin.ui.viewmodel.PresetsState
+import io.github.yulbax.erkin.ui.viewmodel.RuleCondition
+import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RuleSource
+import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.vpn.core.RuleValues
+import java.text.NumberFormat
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+private val ROW_PADDING = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+private val ROW_HEIGHT = 60.dp
+private val LEADING_WIDTH = 32.dp
+
+private class PageHeader(val title: String, val subtitle: String, val search: StringResource)
+
+@Composable
+internal fun ConditionSheet(
+    current: RuleCondition?,
+    geo: GeoChoices,
+    presets: PresetChoices,
+    ruleSets: Map<String, RuleListState>,
+    catalogSets: List<CatalogRuleSet>,
+    onOpenRuleSets: () -> Unit,
+    onPick: (RuleCondition, RuleTarget?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val inventory by geo.inventory.collectAsStateWithLifecycle()
+    val states by geo.states.collectAsStateWithLifecycle()
+    val catalog by presets.catalog.collectAsStateWithLifecycle()
+    val presetLoad by presets.load.collectAsStateWithLifecycle()
+    LaunchedEffect(presets) { presets.ensure() }
+    val countries = remember { RuleValues.Country.CODES.map { Country(it, countryName(it)) }.sortedBy { it.name } }
+    val choices = remember(current, catalog, presetLoad, inventory) { ConditionChoices(current, catalog, presetLoad, inventory, countries) }
+    val manualStart = current?.match?.ui?.input == RuleInput.Text || current?.match?.ui?.input == RuleInput.RuleSet && catalog.preset(current.match, current.value) == null
+    var page by remember { mutableStateOf<ConditionPage>(if (manualStart) ConditionPage.Manual else ConditionPage.Kinds) }
+    var query by remember { mutableStateOf("") }
+    fun open(next: ConditionPage) {
+        page = next
+        query = ""
+    }
+    val shown = page
+    val header = pageHeader(shown, choices, states[GeoBase.SITE] ?: GeoBaseState())
+
+    PickerSheet(
+        title = header.title,
+        subtitle = header.subtitle,
+        searchPlaceholder = stringResource(header.search),
+        query = query,
+        onQueryChange = { query = it },
+        onDismiss = onDismiss,
+        page = shown,
+        pageKey = { it },
+        onBack = shown.parent?.let { parent -> { open(parent) } },
+        searchable = shown.searchable
+    ) { visible, close ->
+        val pick: (RuleCondition, RuleTarget?) -> Unit = { condition, target -> close { onPick(condition, target) } }
+        if (visible == ConditionPage.Manual) {
+            ManualCondition(
+                initial = current?.takeIf { manualStart },
+                ruleSets = ruleSets,
+                catalogSets = catalogSets,
+                onOpenRuleSets = { close(onOpenRuleSets) },
+                onDone = { pick(it, null) }
+            )
+            return@PickerSheet
+        }
+        val rows = remember(choices, visible, query) { choices.rows(visible, query) }
+        PickerList {
+            items(rows, key = { it.key }) { row ->
+                ConditionRowView(
+                    row = row,
+                    states = states,
+                    onOpen = ::open,
+                    onPick = pick,
+                    onRetry = presets::retry,
+                    onDownload = { base -> geo.download(base) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun pageHeader(page: ConditionPage, choices: ConditionChoices, siteState: GeoBaseState): PageHeader = when (page) {
+    ConditionPage.Kinds -> PageHeader(stringResource(Res.string.rule_type), stringResource(Res.string.rule_condition_subtitle), Res.string.rule_condition_search)
+    ConditionPage.Presets -> PageHeader(stringResource(Res.string.rule_presets), stringResource(Res.string.rule_presets_hint), Res.string.rule_search_presets)
+    ConditionPage.Sites -> PageHeader(
+        stringResource(Res.string.rule_type_geosite_short),
+        choices.sites?.let { sites -> siteState.updatedAt?.let { stringResource(Res.string.geo_sites_info, count(sites.size), it.date()) } }
+            ?: stringResource(GeoBase.SITE.label),
+        Res.string.geo_search_site
+    )
+    is ConditionPage.Attributes -> PageHeader(page.code.name, stringResource(Res.string.geo_attributes), Res.string.geo_search_site)
+    ConditionPage.Countries -> PageHeader(
+        stringResource(Res.string.rule_type_geoip_short),
+        stringResource(Res.string.geo_countries_info, count(choices.countries.size)),
+        Res.string.geo_search_ip
+    )
+    ConditionPage.Networks -> PageHeader(stringResource(Res.string.geo_networks), stringResource(Res.string.geo_networks_hint), Res.string.geo_search_network)
+    ConditionPage.Manual -> PageHeader(stringResource(Res.string.rule_manual), stringResource(Res.string.rule_manual_subtitle), Res.string.geo_search_network)
+}
+
+@Composable
+private fun ConditionRowView(
+    row: ConditionRow,
+    states: Map<GeoBase, GeoBaseState>,
+    onOpen: (ConditionPage) -> Unit,
+    onPick: (RuleCondition, RuleTarget?) -> Unit,
+    onRetry: () -> Unit,
+    onDownload: (GeoBase) -> Unit
+) {
+    when (row) {
+        is ConditionRow.Presets -> PresetsKindRow(row.state, onRetry) { onOpen(ConditionPage.Presets) }
+        is ConditionRow.Kind -> KindRow(row.kind) { onOpen(row.kind.page) }
+        is ConditionRow.Group -> Text(
+            text = row.group.title(),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+        )
+        is ConditionRow.Preset -> PresetRow(row) { onPick(RuleCondition(RuleMatch.CATALOG, row.set.id), row.set.target) }
+        is ConditionRow.CountryCode -> CountryRow(row) { onPick(RuleCondition(RuleMatch.COUNTRY, row.country.code), null) }
+        is ConditionRow.Network -> NetworkRow(row) { onPick(RuleCondition(RuleMatch.GEOIP, row.code), null) }
+        is ConditionRow.Site -> SiteRow(row) {
+            if (row.code.attributes.isEmpty()) onPick(RuleCondition(RuleMatch.GEOSITE, row.code.name), null)
+            else onOpen(ConditionPage.Attributes(row.code))
+        }
+        is ConditionRow.Attribute -> AttributeRow(row) { onPick(row.condition, null) }
+        is ConditionRow.MissingBase -> MissingBaseRow(row.base, states[row.base] ?: GeoBaseState()) { onDownload(row.base) }
+    }
+}
+
+@Composable
+private fun PresetsKindRow(state: PresetsState, onRetry: () -> Unit, onOpen: () -> Unit) {
+    ChoiceRow(
+        title = stringResource(Res.string.rule_presets),
+        checked = false,
+        onClick = if (state == PresetsState.FAILED) onRetry else onOpen,
+        subtitle = stringResource(
+            when (state) {
+                PresetsState.AVAILABLE -> Res.string.rule_presets_hint
+                PresetsState.LOADING -> Res.string.rule_presets_loading
+                PresetsState.FAILED -> Res.string.rule_presets_failed
+                PresetsState.NONE -> Res.string.rule_presets_none
+            }
+        ),
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = { LeadingSlot { Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) } },
+        trailing = when (state) {
+            PresetsState.AVAILABLE -> ({ NextIcon() })
+            PresetsState.LOADING -> ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) })
+            PresetsState.FAILED -> ({ Icon(Icons.Default.Refresh, null, tint = MaterialTheme.colorScheme.primary) })
+            PresetsState.NONE -> null
+        },
+        enabled = state == PresetsState.AVAILABLE || state == PresetsState.FAILED
+    )
+}
+
+@Composable
+private fun KindRow(kind: ConditionKind, onClick: () -> Unit) {
+    val (icon, title, hint) = when (kind) {
+        ConditionKind.SITES -> Triple(Icons.Default.Language, Res.string.rule_type_geosite_short, Res.string.rule_geosite_hint)
+        ConditionKind.COUNTRIES -> Triple(Icons.Default.Lan, Res.string.rule_type_geoip_short, Res.string.rule_geoip_hint)
+        ConditionKind.NETWORKS -> Triple(Icons.Default.Hub, Res.string.geo_networks, Res.string.geo_networks_hint)
+        ConditionKind.MANUAL -> Triple(Icons.Default.Edit, Res.string.rule_manual, Res.string.rule_manual_hint)
+    }
+    ChoiceRow(
+        title = stringResource(title),
+        checked = false,
+        onClick = onClick,
+        subtitle = stringResource(hint),
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = { LeadingSlot { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) } },
+        trailing = { NextIcon() }
+    )
+}
+
+@Composable
+private fun PresetRow(row: ConditionRow.Preset, onClick: () -> Unit) {
+    val parts = presetParts(row.set)
+    ChoiceRow(
+        title = row.set.name,
+        checked = row.checked,
+        onClick = onClick,
+        subtitle = if (row.found) "${stringResource(Res.string.rule_preset)} · $parts" else parts,
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = {
+            LeadingSlot {
+                if (row.found) Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) else RuleTargetIcon(row.set.target)
+            }
+        }
+    )
+}
+
+@Composable
+private fun CountryRow(row: ConditionRow.CountryCode, onClick: () -> Unit) {
+    val code = row.country.code
+    ChoiceRow(
+        title = row.country.name,
+        checked = row.checked,
+        onClick = onClick,
+        subtitle = if (row.found) "${stringResource(Res.string.rule_type_country_short)} · $code" else code,
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = { LeadingSlot { CountryFlag(code, 20.sp) } }
+    )
+}
+
+@Composable
+private fun NetworkRow(row: ConditionRow.Network, onClick: () -> Unit) {
+    ChoiceRow(
+        title = row.code,
+        checked = row.checked,
+        onClick = onClick,
+        subtitle = if (row.found) "${stringResource(Res.string.rule_type_geoip_short)} · ${stringResource(Res.string.geo_network)}" else null,
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = if (row.found) ({ LeadingSlot { Icon(Icons.Default.Lan, null, tint = MaterialTheme.colorScheme.primary) } }) else null
+    )
+}
+
+@Composable
+private fun SiteRow(row: ConditionRow.Site, onClick: () -> Unit) {
+    val attributes = row.code.attributes.takeIf { it.isNotEmpty() }?.joinToString("  ") { "${GeoCode.ATTRIBUTE}$it" }
+    ChoiceRow(
+        title = row.code.name,
+        checked = row.checked,
+        onClick = onClick,
+        subtitle = if (row.found) listOfNotNull(stringResource(Res.string.rule_type_geosite_short), attributes).joinToString(" · ") else attributes,
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = if (row.found) ({ LeadingSlot { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) } }) else null,
+        trailing = if (row.code.attributes.isEmpty()) null else ({ NextIcon() })
+    )
+}
+
+@Composable
+private fun AttributeRow(row: ConditionRow.Attribute, onClick: () -> Unit) {
+    val attribute = row.attribute
+    ChoiceRow(
+        title = attribute?.let { "${GeoCode.ATTRIBUTE}$it" } ?: stringResource(Res.string.geo_attribute_all),
+        checked = row.checked,
+        onClick = onClick,
+        subtitle = if (attribute == null) row.code.name else GeoAttribute.fromWire(attribute)?.let { stringResource(it.meaning) },
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT
+    )
+}
+
+@Composable
+private fun MissingBaseRow(base: GeoBase, state: GeoBaseState, onDownload: () -> Unit) {
+    ChoiceRow(
+        title = stringResource(base.label),
+        checked = false,
+        onClick = { if (!state.downloading) onDownload() },
+        subtitle = state.text(),
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        trailing = if (state.downloading) null else ({ TextButton(onClick = onDownload) { Text(stringResource(Res.string.rule_set_download)) } })
+    )
+}
+
+@Composable
+private fun LeadingSlot(content: @Composable () -> Unit) {
+    Box(Modifier.padding(end = 12.dp).width(LEADING_WIDTH), contentAlignment = Alignment.Center) { content() }
+}
+
+@Composable
+private fun NextIcon() {
+    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+internal fun geoTypeName(type: GeoRuleType): String = when (type) {
+    GeoRuleType.GEOSITE -> stringResource(Res.string.rule_type_geosite_short)
+    GeoRuleType.GEOIP -> stringResource(Res.string.rule_type_geoip_short)
+    GeoRuleType.SRC_GEOIP, GeoRuleType.IP_ASN, GeoRuleType.SRC_IP_ASN -> type.mihomo
+}
+
+@Composable
+internal fun presetParts(set: CatalogRuleSet): String =
+    set.sources.filterIsInstance<CatalogSource.Geo>().map { "${geoTypeName(it.type)} ${it.code}" }.joinToString(", ")
+
+@Composable
+internal fun sourceParts(sources: List<RuleSource>): String = sources.map { source ->
+    when (source) {
+        is RuleSource.Geo -> "${geoTypeName(source.type)} ${source.code}"
+        is RuleSource.Listed -> linkName(source.url)
+        is RuleSource.Plain -> source.match.display(source.value)
+    }
+}.joinToString(", ")
+
+
+private val GeoAttribute.meaning: StringResource
+    get() = when (this) {
+        GeoAttribute.ADS -> Res.string.geo_attribute_ads
+        GeoAttribute.TELEMETRY -> Res.string.geo_attribute_telemetry
+        GeoAttribute.CHINA -> Res.string.geo_attribute_cn
+        GeoAttribute.OUTSIDE_CHINA -> Res.string.geo_attribute_not_cn
+    }
+
+private fun count(value: Int): String = NumberFormat.getIntegerInstance().format(value)

@@ -231,6 +231,24 @@ class EngineConfigComposerTest {
     }
 
     @Test
+    fun geoSiteAndNetworkRulesUseTheirCodesOnceTheBasesAreThere() {
+        val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
+        val ads = RoutingRule(RuleMatch.GEOSITE, "google@ads", RuleTarget.BLOCK)
+        val telegram = RoutingRule(RuleMatch.GEOIP, "telegram", RuleTarget.VPN)
+        val inputs = inputs(apps).withRules(listOf(ads, telegram))
+        fun compose(codes: Map<GeoBase, Set<String>>) = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT, GeoInventory(codes))
+
+        val missing = compose(emptyMap())
+        val ready = compose(mapOf(GeoBase.SITE to setOf("google", "google@ads"), GeoBase.IP to setOf("telegram")))
+
+        assertEquals(setOf(GeoBase.SITE, GeoBase.IP), missing.pending.bases)
+        assertEquals(listOf<PendingRule>(PendingRule.GeoCode(GeoBase.SITE, "google@ads"), PendingRule.GeoCode(GeoBase.IP, "telegram")), missing.pending.rules)
+        assertEquals(listOf("GEOSITE,google@ads"), ready.engineConfig.rules.first().conditions)
+        assertEquals(listOf("GEOIP,telegram"), ready.engineConfig.rules.last().conditions)
+        assertTrue(ready.pending.isEmpty)
+    }
+
+    @Test
     fun aClosedConfigCarriesNoRulesUntilTheDownloadsFinish() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)

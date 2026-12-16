@@ -29,7 +29,7 @@ object RuleLists {
 
     fun url(rule: RoutingRule): String? = when (rule.match) {
         RuleMatch.RULE_SET -> rule.value
-        RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.COUNTRY, RuleMatch.CATALOG -> null
+        RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.COUNTRY, RuleMatch.GEOSITE, RuleMatch.GEOIP, RuleMatch.CATALOG -> null
     }
 
     fun key(url: String): String =

@@ -63,7 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import io.github.yulbax.erkin.catalog.CatalogRuleSet
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheetMode
 import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
@@ -74,6 +74,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
     val hintSeen by viewModel.hintSeen.collectAsStateWithLifecycle()
     val listStates by viewModel.listStates.collectAsStateWithLifecycle()
     val catalogSets by viewModel.catalogSets.collectAsStateWithLifecycle()
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val choices by viewModel.serverChoices.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     var pickingServer by remember { mutableStateOf<RoutingRuleEntity?>(null) }
@@ -132,7 +133,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
                         RuleRow(
                             rule = rule,
                             listState = stateOf(rule),
-                            catalogSets = catalogSets,
+                            catalog = catalog,
                             selecting = selecting,
                             checked = isChecked,
                             onClick = { if (selecting) toggle(rule) else editing = rule },
@@ -207,9 +208,11 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
             },
             ruleSets = listStates,
             catalogSets = catalogSets,
+            presets = viewModel.presets,
             choices = choices,
             apps = apps,
             appSearch = viewModel.appSearch,
+            geo = viewModel.geo,
             onOpenRuleSets = {
                 adding = false
                 editing = null
@@ -227,7 +230,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
                 onPick = { serverId -> viewModel.setServer(rule, serverId) }
             ),
             onDismiss = { pickingServer = null },
-            subtitle = rule.displayValue(stateOf(rule), catalogSets)
+            subtitle = rule.displayValue(stateOf(rule), catalog)
         )
     }
 
@@ -243,7 +246,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
             text = {
                 val single = targets.singleOrNull()
                 if (single != null) {
-                    Text(stringResource(Res.string.delete_rule_message, single.displayValue(stateOf(single), catalogSets)))
+                    Text(stringResource(Res.string.delete_rule_message, single.displayValue(stateOf(single), catalog)))
                 } else {
                     Text(stringResource(Res.string.delete_rules_message, targets.size))
                 }
@@ -257,7 +260,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
 private fun RuleRow(
     rule: RoutingRuleEntity,
     listState: RuleListState?,
-    catalogSets: List<CatalogRuleSet>,
+    catalog: Catalog,
     selecting: Boolean,
     checked: Boolean,
     onClick: () -> Unit,
@@ -282,17 +285,22 @@ private fun RuleRow(
         Spacer(Modifier.width(4.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = rule.displayValue(listState, catalogSets),
+                text = rule.displayValue(listState, catalog),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (match != null) {
+                val preset = catalog.preset(match, rule.value)
+                val lacking = catalog.lacks(match, rule.value)
                 Text(
-                    text = listState?.text() ?: match.label(),
+                    text = listState?.text()
+                        ?: stringResource(Res.string.rule_catalog_missing).takeIf { lacking }
+                        ?: preset?.let { stringResource(Res.string.rule_preset_parts, presetParts(it)) }
+                        ?: match.label(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = listState?.textColor() ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = listState?.textColor() ?: MaterialTheme.colorScheme.error.takeIf { lacking } ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -343,17 +351,18 @@ private fun RuleRow(
 }
 
 @Composable
-private fun RoutingRuleEntity.displayValue(listState: RuleListState?, catalogSets: List<CatalogRuleSet>): String {
+private fun RoutingRuleEntity.displayValue(listState: RuleListState?, catalog: Catalog): String {
     val match = RuleMatch.fromWire(type) ?: return value
-    return ruleValueName(match, value, listState, catalogSets)
+    return ruleValueName(match, value, listState, catalog)
 }
 
 @Composable
-internal fun ruleValueName(match: RuleMatch, value: String, listState: RuleListState?, catalogSets: List<CatalogRuleSet>): String = when (match.ui.input) {
+internal fun ruleValueName(match: RuleMatch, value: String, listState: RuleListState?, catalog: Catalog): String = when (match.ui.input) {
     RuleInput.Text -> match.display(value)
     RuleInput.RuleSet ->
-        if (match == RuleMatch.CATALOG) catalogSets.firstOrNull { it.id == value }?.name ?: value else ruleSetName(value, listState)
+        if (match == RuleMatch.CATALOG) catalog.ruleSet(value)?.name ?: value else ruleSetName(value, listState)
     RuleInput.Country -> countryName(value)
+    RuleInput.Geo -> value
 }
 
 private const val HINT_KEY = "hint"

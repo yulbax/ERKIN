@@ -12,6 +12,8 @@ enum class RuleMatch(val wire: String, val mihomo: String, val format: RuleValue
     IP_CIDR("ip_cidr", "IP-CIDR", RuleValues.Cidr),
     RULE_SET("ruleset", "RULE-SET", RuleValues.Link),
     COUNTRY("country", "GEOIP", RuleValues.Country),
+    GEOSITE("geosite", "GEOSITE", RuleValues.GeoSite),
+    GEOIP("geoip", "GEOIP", RuleValues.GeoIp),
     CATALOG("catalog", "RULE-SET", RuleValues.CatalogId);
 
     fun normalize(raw: String): String? = format.normalize(raw)
@@ -109,6 +111,20 @@ object RuleValues {
         val CODES: Set<String> = ISO_COUNTRY_CODES
 
         override fun normalize(raw: String): String? = raw.trim().uppercase().takeIf { it in CODES }
+    }
+
+    object GeoSite : RuleValueFormat {
+        private val CODE = Regex("^[a-z0-9!][a-z0-9._!-]*(@[a-z0-9!._-]+)?$")
+
+        override fun normalize(raw: String): String? =
+            raw.trim().lowercase().takeIf { it.length <= MAX_DOMAIN_LENGTH && CODE.matches(it) }
+    }
+
+    object GeoIp : RuleValueFormat {
+        private val CODE = Regex("^[a-z0-9!][a-z0-9._!-]*$")
+
+        override fun normalize(raw: String): String? =
+            raw.trim().lowercase().takeIf { it.length <= MAX_DOMAIN_LENGTH && CODE.matches(it) && Country.normalize(it) == null }
     }
 
     object CatalogId : RuleValueFormat {

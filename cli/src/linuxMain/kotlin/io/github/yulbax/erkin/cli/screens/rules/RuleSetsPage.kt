@@ -57,7 +57,7 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
 
     override val header: PageHeader get() = PageHeader("${Tr(Text.rule_sets_title)} · ${session.view().library.size}")
 
-    override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.catalog, it.catalogSets, it.catalogStates, it.catalogUsage, it.apps, it.geoStates, it.serverChoices, it.appSearch.programs) }
+    override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.catalog, it.catalogSets, it.catalogStates, it.catalogUsage, it.apps, it.geoStates, it.geo.inventory, it.presets.load, it.serverChoices, it.appSearch.programs) }
 
     override val hints: List<KeyHint>
         get() = listOf(KeyHint("Enter", Tr(Text.new_rule)), RuleSetsPageKey.ADD.hint()) +

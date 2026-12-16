@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class RuleSetsViewModel(
     private val ruleListDatabase: RuleListDatabase,
-    private val geoDatabase: GeoDatabase,
+    geoDatabase: GeoDatabase,
     catalogStore: CatalogStore,
     private val library: CatalogLibrary,
     private val ruleRepository: RoutingRuleRepository,
@@ -56,13 +56,16 @@ class RuleSetsViewModel(
     val states: StateFlow<Map<String, RuleListState>> =
         ruleListDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
-    val geoStates: StateFlow<Map<GeoBase, GeoBaseState>> =
-        geoDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
+    val geo = GeoChoices(geoDatabase, commandBus, viewModelScope)
+
+    val geoStates: StateFlow<Map<GeoBase, GeoBaseState>> = geo.states
 
     val usage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byRuleSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
-    val catalog: StateFlow<Catalog> = catalogStore.catalog
+    val presets = PresetChoices(catalogStore, viewModelScope)
+
+    val catalog: StateFlow<Catalog> = presets.catalog
 
     val catalogSets: StateFlow<List<CatalogRuleSet>> =
         library.added.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
@@ -115,13 +118,7 @@ class RuleSetsViewModel(
         }
     }
 
-    fun updateGeo(base: GeoBase, onResult: (Throwable?) -> Unit) {
-        viewModelScope.launch {
-            val result = geoDatabase.download(base)
-            if (result.isSuccess) commandBus.reload()
-            onResult(result.exceptionOrNull())
-        }
-    }
+    fun updateGeo(base: GeoBase, onResult: (Throwable?) -> Unit) = geo.download(base, onResult)
 
     fun rename(url: String, name: String) {
         viewModelScope.launch { ruleListDatabase.rename(url, name) }

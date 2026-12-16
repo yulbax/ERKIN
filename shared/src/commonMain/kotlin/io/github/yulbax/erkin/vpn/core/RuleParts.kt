@@ -21,6 +21,8 @@ sealed interface RuleSource {
                 catalog.countrySites(rule.value)?.let { Geo(GeoRuleType.GEOSITE, it) },
                 Geo(GeoRuleType.GEOIP, rule.value.lowercase())
             )
+            RuleMatch.GEOSITE -> listOf(Geo(GeoRuleType.GEOSITE, rule.value))
+            RuleMatch.GEOIP -> listOf(Geo(GeoRuleType.GEOIP, rule.value))
             RuleMatch.CATALOG -> catalog.ruleSet(rule.value)?.sources.orEmpty().map { source ->
                 when (source) {
                     is CatalogSource.Remote -> Listed(source.list.url, source.list.kind)

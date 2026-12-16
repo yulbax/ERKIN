@@ -22,6 +22,8 @@ import io.github.yulbax.erkin.rulelist.RuleListException
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.AppSearch
+import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
+import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleMatch
@@ -53,14 +55,16 @@ internal class RuleSetsView(
     val choices: ServerChoices,
     val apps: List<RuleAppChoice>,
     val geo: Map<GeoBase, GeoBaseState>,
-    appSearch: AppSearch
+    presets: PresetChoices,
+    appSearch: AppSearch,
+    geoChoices: GeoChoices
 ) {
     val library: List<RuleSetEntry> = (
         states.map { (url, state) -> RuleSetEntry.Link(url, ruleSetName(url, state), state) } +
             catalogSets.map { set -> RuleSetEntry.Shared(set, catalogStates[set.id]) }
         ).sortedBy { it.name.lowercase() }
 
-    val environment = RuleEnvironment(choices, apps, appSearch, states, catalogSets)
+    val environment = RuleEnvironment(choices, apps, appSearch, states, catalogSets, catalog, presets, geoChoices)
 }
 
 internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
@@ -68,7 +72,7 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
     var addLink: AddLinkForm? by mutableStateOf(null)
     var draft: RuleDraft? by mutableStateOf(null)
 
-    fun view() = RuleSetsView(viewModel.states.value, viewModel.usage.value, viewModel.catalog.value, viewModel.catalogSets.value, viewModel.catalogStates.value, viewModel.catalogUsage.value, viewModel.serverChoices.value, viewModel.apps.value, viewModel.geoStates.value, viewModel.appSearch)
+    fun view() = RuleSetsView(viewModel.states.value, viewModel.usage.value, viewModel.catalog.value, viewModel.catalogSets.value, viewModel.catalogStates.value, viewModel.catalogUsage.value, viewModel.serverChoices.value, viewModel.apps.value, viewModel.geoStates.value, viewModel.presets, viewModel.appSearch, viewModel.geo)
 
     fun startAddLink() {
         addLink = AddLinkForm()

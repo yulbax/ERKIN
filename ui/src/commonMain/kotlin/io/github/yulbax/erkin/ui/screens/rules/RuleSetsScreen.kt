@@ -271,9 +271,11 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
             initial = rule,
             ruleSets = states,
             catalogSets = catalogSets,
+            presets = viewModel.presets,
             choices = choices,
             apps = apps,
             appSearch = viewModel.appSearch,
+            geo = viewModel.geo,
             onDismiss = { draft = null },
             onSave = { match, raw, target, serverId, app ->
                 viewModel.createRule(match, raw, target, serverId, app)

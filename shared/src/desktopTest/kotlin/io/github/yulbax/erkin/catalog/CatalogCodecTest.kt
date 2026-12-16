@@ -2,13 +2,15 @@ package io.github.yulbax.erkin.catalog
 
 import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.geodata.GeoRuleType
-import io.github.yulbax.erkin.vpn.core.RuleSetKind
+import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogCodecTest {
@@ -23,9 +25,10 @@ class CatalogCodecTest {
         assertEquals(count("strategies"), builtInCatalog.strategies.size)
         assertEquals(raw.getValue("countries").jsonObject.size, builtInCatalog.countries.size)
         assertEquals(
-            listOf(RuleSetKind.DOMAIN, RuleSetKind.IPCIDR),
-            builtInCatalog.ruleSet("telegram")?.lists?.map { it.kind }
+            listOf(CatalogSource.Geo(GeoRuleType.GEOSITE, "telegram"), CatalogSource.Geo(GeoRuleType.GEOIP, "telegram")),
+            builtInCatalog.ruleSet("telegram")?.sources
         )
+        assertTrue(builtInCatalog.ruleSet("telegram")?.isPreset == true)
         assertEquals("category-ru", builtInCatalog.countrySites("RU"))
     }
 
@@ -63,19 +66,32 @@ class CatalogCodecTest {
     }
 
     @Test
-    fun hiddenSetsAreNotOffered() {
+    fun setsOfGeoEntriesOnlyArePresetsAndHiddenOnesAreNotOffered() {
         val catalog = CatalogCodec.decode(
             """
             {"groups":[{"id":"ads","names":{"en":"Ads"}}],
              "ruleSets":[
                {"id":"b","group":"ads","name":"Beta","target":"block","author":"someone","sources":[{"geosite":"ads"}]},
                {"id":"a","group":"ads","name":"alpha","target":"block","author":"someone","sources":[{"geosite":"ads"}]},
-               {"id":"old","group":"ads","name":"Old","target":"block","author":"someone","hidden":true,"sources":[{"geosite":"ads"}]}
+               {"id":"old","group":"ads","name":"Old","target":"block","author":"someone","hidden":true,"sources":[{"geosite":"ads"}]},
+               {"id":"list","group":"ads","name":"List","target":"block","author":"someone","sources":[{"geosite":"ads"},{"url":"https://example.com/ads.txt","kind":"domain"}]}
              ]}
             """
         )!!
+        val group = catalog.groups.single()
 
-        assertEquals(listOf("a", "b"), catalog.offered(catalog.groups.single()).map { it.id })
+        assertEquals(listOf("a", "b"), catalog.presets(group).map { it.id })
+        assertEquals(listOf("list"), catalog.offered(group).map { it.id })
+        assertEquals(listOf(group to catalog.presets(group)), catalog.presetGroups)
+        assertEquals("a", catalog.preset(RuleMatch.CATALOG, "a")?.id)
+        assertNull(catalog.preset(RuleMatch.CATALOG, "list"))
+        assertNull(catalog.preset(RuleMatch.RULE_SET, "a"))
+        assertTrue(catalog.lacks(RuleMatch.CATALOG, "missing"))
+        assertFalse(catalog.lacks(RuleMatch.CATALOG, "old"))
+        assertFalse(catalog.lacks(RuleMatch.RULE_SET, "missing"))
+        assertEquals(listOf("a", "b"), catalog.findPresets(" ADS ").single().second.map { it.id })
+        assertEquals(listOf("a"), catalog.findPresets("alp").single().second.map { it.id })
+        assertEquals(emptyList<Any>(), catalog.findPresets("nothing"))
         assertEquals("Old", catalog.ruleSet("old")?.name)
     }
 }

@@ -8,6 +8,8 @@ sealed interface PendingRule {
 
     data class Country(val code: String) : PendingRule
 
+    data class GeoCode(val base: GeoBase, val code: String) : PendingRule
+
     data class CatalogSet(val name: String) : PendingRule
 
     data class Subscription(val name: String) : PendingRule

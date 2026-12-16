@@ -40,6 +40,7 @@ private fun PendingRule.name(): String = when (this) {
     is PendingRule.RuleList -> ruleSetName(url, null)
     is PendingRule.CatalogSet -> name
     is PendingRule.Country -> countryName(code)
+    is PendingRule.GeoCode -> code
     is PendingRule.Subscription -> name.ifBlank { stringResource(Res.string.vpn_rules_subscription) }
 }
 

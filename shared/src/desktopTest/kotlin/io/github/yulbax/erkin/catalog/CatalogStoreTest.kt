@@ -76,6 +76,37 @@ class CatalogStoreTest {
         assertEquals("Built-in", store(catalogNamed("Built-in")).catalog.value.groupName())
     }
 
+    @Test
+    fun aForcedRefreshDownloadsBeforeTheDayIsOverAndReportsFailures() = runBlocking {
+        val store = store(catalogNamed("Built-in"))
+        store.refreshIfDue()
+        body = catalogNamed("Newer remote")
+
+        assertEquals(CatalogRefresh.CHANGED, store.refreshNow())
+        assertEquals("Newer remote", store.catalog.value.groupName())
+        assertEquals(CatalogRefresh.UNCHANGED, store.refreshNow())
+        body = "<html>blocked</html>"
+        assertEquals(CatalogRefresh.FAILED, store.refreshNow())
+        assertEquals("Newer remote", store.catalog.value.groupName())
+    }
+
+    @Test
+    fun aDownloadOlderThanTheBuiltInCatalogIsNotUsed() = runBlocking {
+        body = catalogNamed("Stale remote", revision = 5)
+        val store = store(catalogNamed("Built-in", revision = 9))
+
+        assertFalse(store.refreshIfDue())
+        assertEquals("Built-in", store.catalog.value.groupName())
+        assertEquals(CatalogRefresh.UNCHANGED, store.refreshNow())
+        assertEquals("Built-in", store(catalogNamed("Built-in", revision = 9)).catalog.value.groupName())
+        assertFalse(store.refreshIfDue())
+        assertEquals(2, requests.get())
+
+        body = catalogNamed("Newer remote", revision = 12)
+        assertEquals(CatalogRefresh.CHANGED, store.refreshNow())
+        assertEquals("Newer remote", store.catalog.value.groupName())
+    }
+
     private fun store(builtIn: String) = CatalogStore(
         Path(root.path),
         DownloadRoute(),
@@ -87,5 +118,5 @@ class CatalogStoreTest {
 
     private fun Catalog.groupName() = groups.single().names.pick("en")
 
-    private fun catalogNamed(name: String) = """{"groups":[{"id":"ads","names":{"en":"$name"}}]}"""
+    private fun catalogNamed(name: String, revision: Long = 0) = """{"revision":$revision,"groups":[{"id":"ads","names":{"en":"$name"}}]}"""
 }

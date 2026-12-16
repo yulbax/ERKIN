@@ -4,7 +4,7 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import org.jetbrains.compose.resources.StringResource
 
-internal enum class RuleInput { Text, RuleSet, Country }
+internal enum class RuleInput { Text, RuleSet, Country, Geo }
 
 internal class RuleMatchUi(
     val label: StringResource,
@@ -22,4 +22,6 @@ internal val RuleMatch.ui: RuleMatchUi
         RuleMatch.RULE_SET -> RuleMatchUi(Res.string.rule_type_set, Res.string.rule_type_set_short, Res.string.rule_set_choose, RuleInput.RuleSet)
         RuleMatch.CATALOG -> RuleMatchUi(Res.string.rule_type_set, Res.string.rule_type_set_short, Res.string.rule_set_choose, RuleInput.RuleSet)
         RuleMatch.COUNTRY -> RuleMatchUi(Res.string.rule_type_country, Res.string.rule_type_country_short, Res.string.rule_country_search, RuleInput.Country)
+        RuleMatch.GEOSITE -> RuleMatchUi(Res.string.rule_type_geosite, Res.string.rule_type_geosite_short, Res.string.geo_search_site, RuleInput.Geo)
+        RuleMatch.GEOIP -> RuleMatchUi(Res.string.rule_type_geoip, Res.string.rule_type_geoip_short, Res.string.geo_search_network, RuleInput.Geo)
     }

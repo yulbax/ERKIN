@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 object CatalogCodec {
     const val MAX_BYTES = 1024L * 1024
@@ -33,6 +34,7 @@ object CatalogCodec {
         if (groups.isEmpty()) return null
         val groupIds = groups.mapTo(HashSet()) { it.id }
         return Catalog(
+            revision = (root["revision"] as? JsonPrimitive)?.longOrNull?.takeIf { it >= 0 } ?: 0,
             groups = groups,
             ruleSets = root.array("ruleSets").mapNotNull { ruleSet(it, groupIds) }.distinctBy { it.id },
             siteLists = root.array("siteLists").mapNotNull(::siteList).distinctBy { it.id },

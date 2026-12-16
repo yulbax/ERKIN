@@ -1,11 +1,15 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogLibrary
+import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.geodata.GeoDatabase
+import io.github.yulbax.erkin.vpn.VpnCommandBus
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
@@ -31,6 +35,9 @@ class RulesViewModel(
     private val settingsRepository: SettingsRepository,
     ruleListDatabase: RuleListDatabase,
     library: CatalogLibrary,
+    catalogStore: CatalogStore,
+    geoDatabase: GeoDatabase,
+    commandBus: VpnCommandBus,
     vpnStateRepository: VpnStateRepository,
     installedApps: InstalledAppsSource,
     probeResults: ProbeResults,
@@ -42,6 +49,12 @@ class RulesViewModel(
     val appSearch = AppSearch(installedApps, apps.map { choices -> choices.map { it.packageName } }, viewModelScope)
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
+
+    val geo = GeoChoices(geoDatabase, commandBus, viewModelScope)
+
+    val presets = PresetChoices(catalogStore, viewModelScope)
+
+    val catalog: StateFlow<Catalog> = presets.catalog
 
     val rules: StateFlow<List<RoutingRuleEntity>> =
         stored.profile.map { it.rules }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())

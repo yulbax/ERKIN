@@ -65,21 +65,25 @@ class GeoDatabase(
                 GeoBaseState(
                     updatedAt = store.installedAt(base),
                     bytes = record?.bytes ?: 0,
-                    codes = record?.codes?.let(::codesOf)?.size ?: 0,
+                    codes = record?.codes?.let(::codesOf)?.let(GeoCode::count) ?: 0,
                     error = record?.failure?.let(RuleListFailure::fromWire)?.let { RuleListError(it, record.failureDetail) },
                     downloading = base in running
                 )
             }
         }.flowOn(Dispatchers.IO)
 
-    suspend fun inventory(): GeoInventory = withContext(Dispatchers.IO) {
+    val inventories: Flow<GeoInventory> =
+        combine(dao.observeAll(), revision) { records, _ -> inventoryOf(records) }.flowOn(Dispatchers.IO)
+
+    suspend fun inventory(): GeoInventory = withContext(Dispatchers.IO) { inventoryOf(dao.observeAll().first()) }
+
+    private fun inventoryOf(records: List<GeoBaseEntity>): GeoInventory =
         GeoInventory(
-            dao.observeAll().first()
+            records
                 .mapNotNull { record -> GeoBase.fromWire(record.base)?.let { it to record } }
                 .filter { (base, _) -> store.installedAt(base) != null }
                 .associate { (base, record) -> base to codesOf(record.codes) }
         )
-    }
 
     suspend fun download(base: GeoBase, onTransfer: (Transfer) -> Unit = {}): Result<Unit> =
         flights.run(base, onTransfer) { report -> fetchBase(base, report) }

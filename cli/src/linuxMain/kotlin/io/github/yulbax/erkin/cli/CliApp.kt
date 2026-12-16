@@ -172,7 +172,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
             servers = ServersViewModel(servers, profiles, settings, checks, probeResults, log, state, stored, ruleLists) { "Group $it" },
             apps = AppsViewModel(installedApps, settings, profiles, state, probeResults, stored),
             connections = ConnectionsViewModel(monitor, installedApps, profiles, servers, state, routingRules, probeResults, stored, catalog),
-            rules = RulesViewModel(routingRules, profiles, settings, ruleLists, library, state, installedApps, probeResults, stored),
+            rules = RulesViewModel(routingRules, profiles, settings, ruleLists, library, catalog, geo, commands, state, installedApps, probeResults, stored),
             ruleSets = RuleSetsViewModel(ruleLists, geo, catalog, library, routingRules, profiles, commands, state, installedApps, probeResults, stored),
             chains = ChainsViewModel(servers, settings, state, probeResults, stored),
             byeDpi = ByeDpiViewModel(

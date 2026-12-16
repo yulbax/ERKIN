@@ -22,16 +22,24 @@ import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.cli.tui.pickField
 import io.github.yulbax.erkin.cli.tui.textField
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.geodata.GeoAttribute
+import io.github.yulbax.erkin.geodata.GeoBase
+import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.AppSearch
+import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
+import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
+import io.github.yulbax.erkin.ui.viewmodel.PresetLoad
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.vpn.core.RuleValues
 
 private val theme get() = Theme.current
 
@@ -41,7 +49,7 @@ internal sealed interface RulePicker {
     class App(val pick: AppPick) : RulePicker
 }
 
-internal class RuleEnvironment(val choices: ServerChoices, val apps: List<RuleAppChoice>, val appSearch: AppSearch, val ruleSets: Map<String, RuleListState>, val catalogSets: List<CatalogRuleSet>)
+internal class RuleEnvironment(val choices: ServerChoices, val apps: List<RuleAppChoice>, val appSearch: AppSearch, val ruleSets: Map<String, RuleListState>, val catalogSets: List<CatalogRuleSet>, val catalog: Catalog, val presets: PresetChoices, val geo: GeoChoices)
 
 internal class RuleDraft(
     match: RuleMatch,
@@ -62,10 +70,13 @@ internal class RuleDraft(
     val isNew: Boolean get() = existing == null
     val normalized: String? get() = match.normalize(value)
 
-    fun cycleMatch(by: Int) {
-        val current = if (match == RuleMatch.CATALOG) RuleMatch.RULE_SET else match
+    fun kind(catalog: Catalog): RuleMatch =
+        if (match == RuleMatch.CATALOG && value.isNotEmpty() && catalog.preset(match, value) == null) RuleMatch.RULE_SET else match
+
+    fun cycleMatch(by: Int, catalog: Catalog) {
+        val current = kind(catalog)
         val next = CYCLE_MATCHES[(CYCLE_MATCHES.indexOf(current) + by).mod(CYCLE_MATCHES.size)]
-        if (next != match && (next in CHOICE_MATCHES || match in CHOICE_MATCHES)) value = ""
+        if (next != current && (next in CHOICE_MATCHES || current in CHOICE_MATCHES)) value = ""
         match = next
     }
 
@@ -93,14 +104,28 @@ internal fun TuiFrame.ruleDialog(
 ) {
     val normalized = draft.normalized
     val save: () -> Unit = { if (normalized != null) onSave(draft, normalized) }
+    val kind = draft.kind(env.catalog)
     if (draft.focusPending) {
         draft.focusPending = false
-        requestFocus(if (draft.match in SET_MATCHES) RULE_SET_KEY else RULE_VALUE_KEY)
+        requestFocus(
+            when (kind) {
+                RuleMatch.CATALOG -> RULE_PRESET_KEY
+                RuleMatch.RULE_SET -> RULE_SET_KEY
+                in GEO_MATCHES -> RULE_GEO_KEY
+                else -> RULE_VALUE_KEY
+            }
+        )
     }
     val title = if (draft.isNew) Text.new_rule else Text.edit_rule
     dialog("rule", Tr(title), onDismiss, confirm = Tr(Text.save) to save, dismiss = Tr(Text.cancel) to onDismiss) {
-        cycleField("rule.match", Tr(Text.rule_type), Tr(draft.match.shortLabel), onStep = draft::cycleMatch)
-        if (draft.match in SET_MATCHES) ruleSetChoice(draft, env.ruleSets, env.catalogSets, navigator) else valueField(draft, normalized, save)
+        val kindLabel = if (kind == RuleMatch.CATALOG) Tr(Text.rule_preset) else Tr(kind.shortLabel)
+        cycleField("rule.match", Tr(Text.rule_type), kindLabel, onStep = { draft.cycleMatch(it, env.catalog) })
+        when (kind) {
+            RuleMatch.CATALOG -> presetChoice(draft, env, navigator)
+            RuleMatch.RULE_SET -> ruleSetChoice(draft, env.ruleSets, env.catalogSets, navigator)
+            in GEO_MATCHES -> geoChoice(draft, env.geo, navigator)
+            else -> valueField(draft, normalized, save)
+        }
         cycleField("rule.target", Tr(Text.rule_target), "${Glyph.DOT} ${Tr(draft.target.channel.label)}", draft.target.channel.color(), draft::cycleTarget)
         if (draft.target == RuleTarget.VPN) serverRow(draft, env.choices)
         appRow(draft, env)
@@ -141,6 +166,71 @@ private fun TuiFrame.ruleSetChoice(draft: RuleDraft, ruleSets: Map<String, RuleL
     pickField(RULE_SET_KEY, Tr(Text.rule_value), library.getOrNull(chosen)?.name ?: Tr(Text.rule_set_choose), choose)
 }
 
+private fun TuiFrame.presetChoice(draft: RuleDraft, env: RuleEnvironment, navigator: Navigator) {
+    val presets = env.catalog.presetGroups.flatMap { (group, sets) -> sets.map { group to it } }
+    if (presets.isEmpty()) {
+        env.presets.ensure()
+        when (env.presets.load.value) {
+            PresetLoad.FAILED -> pickField(RULE_PRESET_KEY, Tr(Text.rule_preset), Tr(Text.rule_presets_failed)) { env.presets.retry() }
+            PresetLoad.LOADED -> note(Tr(Text.rule_presets_none), Look.Foreground(theme.onSurfaceVariant))
+            PresetLoad.IDLE, PresetLoad.LOADING -> note(Tr(Text.rule_presets_loading), Look.Foreground(theme.onSurfaceVariant))
+        }
+        return
+    }
+    val chosen = presets.indexOfFirst { it.second.id == draft.value }
+    val choose = {
+        val options = presets.map { (group, set) ->
+            ChoiceOption("${group.title()} · ${set.name}") {
+                draft.match = RuleMatch.CATALOG
+                draft.value = set.id
+                if (draft.isNew) {
+                    draft.target = set.target
+                    if (set.target != RuleTarget.VPN) draft.serverId = null
+                }
+            }
+        }
+        navigator.ask(Ask.Choice(Tr(Text.rule_presets), options, chosen.takeIf { it >= 0 }))
+    }
+    val set = presets.getOrNull(chosen)?.second
+    pickField(RULE_PRESET_KEY, Tr(Text.rule_preset), set?.name ?: Tr(Text.rule_search_presets), choose)
+    if (set != null) note(presetParts(set), Look.Foreground(theme.onSurfaceVariant))
+}
+
+private class GeoOption(val code: String, val note: String? = null)
+
+private fun TuiFrame.geoChoice(draft: RuleDraft, geo: GeoChoices, navigator: Navigator) {
+    val inventory = geo.inventory.value
+    val match = draft.match
+    val options = when (match) {
+        RuleMatch.GEOSITE -> inventory.sites?.flatMap { code ->
+            listOf(GeoOption(code.name)) + code.attributes.map { attribute -> GeoOption(code.code(attribute), GeoAttribute.fromWire(attribute)?.let { Tr(it.meaning) }) }
+        }
+        RuleMatch.GEOIP -> inventory.networks?.map { GeoOption(it) }
+        else -> RuleValues.Country.CODES.map { GeoOption(it) }
+    }
+    if (options == null) {
+        val base = if (match == RuleMatch.GEOSITE) GeoBase.SITE else GeoBase.IP
+        val state = geo.states.value[base] ?: GeoBaseState()
+        if (state.downloading) note("${Tr(base.label)}: ${state.text()}", Look.Foreground(state.textColor()))
+        else pickField(RULE_GEO_KEY, Tr(base.label), "${state.text()} · ${Tr(Text.rule_set_download)}") { geo.download(base) }
+        return
+    }
+    val chosen = options.indexOfFirst { it.code == draft.value }
+    val choose = {
+        val choices = options.map { option -> ChoiceOption(option.code, option.note) { draft.value = option.code } }
+        navigator.ask(Ask.Choice(Tr(match.shortLabel), choices, chosen.takeIf { it >= 0 }))
+    }
+    pickField(RULE_GEO_KEY, Tr(Text.rule_value), draft.value.ifEmpty { Tr(match.example) }, onPick = choose)
+}
+
+private val GeoAttribute.meaning: Text
+    get() = when (this) {
+        GeoAttribute.ADS -> Text.geo_attribute_ads
+        GeoAttribute.TELEMETRY -> Text.geo_attribute_telemetry
+        GeoAttribute.CHINA -> Text.geo_attribute_cn
+        GeoAttribute.OUTSIDE_CHINA -> Text.geo_attribute_not_cn
+    }
+
 private fun TuiFrame.serverRow(draft: RuleDraft, choices: ServerChoices) {
     val server = choices.menuServer(ConnectionType.VPN, draft.serverId) ?: return
     val open = { draft.picker = RulePicker.Server(ServerPick.opening(choices, choices.current(ConnectionType.VPN, draft.serverId))) }
@@ -165,8 +255,10 @@ private fun TuiFrame.pickers(draft: RuleDraft, env: RuleEnvironment) {
     }
 }
 
-private val CHOICE_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.CATALOG, RuleMatch.COUNTRY)
-private val SET_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.CATALOG)
-private val CYCLE_MATCHES = RuleMatch.entries.filter { it != RuleMatch.CATALOG }
+private val GEO_MATCHES = setOf(RuleMatch.COUNTRY, RuleMatch.GEOSITE, RuleMatch.GEOIP)
+private val CHOICE_MATCHES = setOf(RuleMatch.RULE_SET, RuleMatch.CATALOG) + GEO_MATCHES
+private val CYCLE_MATCHES = listOf(RuleMatch.CATALOG) + RuleMatch.entries.filter { it != RuleMatch.CATALOG }
 private const val RULE_VALUE_KEY = "rule.value"
 private const val RULE_SET_KEY = "rule.set"
+private const val RULE_PRESET_KEY = "rule.preset"
+private const val RULE_GEO_KEY = "rule.geo"

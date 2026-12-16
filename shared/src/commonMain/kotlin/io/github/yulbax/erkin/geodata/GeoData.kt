@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.geodata
 
+import io.github.yulbax.erkin.vpn.core.RuleValues
+
 enum class GeoBase(val wire: String, val fileName: String, private val release: String) {
     SITE("geosite", "GeoSite.dat", "geosite.dat"),
     IP("geoip", "GeoIP.dat", "geoip.dat"),
@@ -28,14 +30,13 @@ enum class GeoRuleType(val mihomo: String, val base: GeoBase) {
         return when (base) {
             GeoBase.ASN -> GeoNeed(base)
             GeoBase.IP -> code.takeUnless { it == LAN || it.isEmpty() }?.let { GeoNeed(base, it) }
-            GeoBase.SITE -> code.removePrefix(NEGATION).substringBefore(ATTRIBUTE).takeIf { it.isNotEmpty() }?.let { GeoNeed(base, it) }
+            GeoBase.SITE -> code.removePrefix(NEGATION).substringBefore(GeoCode.ATTRIBUTE).takeIf { it.isNotEmpty() }?.let { GeoNeed(base, it) }
         }
     }
 
     companion object {
         private const val LAN = "lan"
         private const val NEGATION = "!"
-        private const val ATTRIBUTE = '@'
 
         fun of(mihomo: String): GeoRuleType? = entries.firstOrNull { it.mihomo.equals(mihomo.trim(), ignoreCase = true) }
     }
@@ -52,6 +53,54 @@ data class GeoInventory(val codes: Map<GeoBase, Set<String>> = emptyMap()) {
     }
 
     fun missing(needs: Collection<GeoNeed>): Set<GeoBase> = needs.mapTo(LinkedHashSet()) { it.base }.filterNotTo(LinkedHashSet(), ::installed)
+
+    val sites: List<GeoCode>? get() = codes[GeoBase.SITE]?.let(GeoCode::listOf)
+
+    val networks: List<String>? get() = codes[GeoBase.IP]?.filter { RuleValues.GeoIp.normalize(it) == it }?.sorted()
+}
+
+enum class GeoAttribute(val wire: String) {
+    ADS("ads"),
+    TELEMETRY("telemetry"),
+    CHINA("cn"),
+    OUTSIDE_CHINA("!cn");
+
+    companion object {
+        fun fromWire(value: String): GeoAttribute? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+data class GeoCode(val name: String, val attributes: List<String> = emptyList()) {
+    fun code(attribute: String?): String = if (attribute == null) name else "$name$ATTRIBUTE$attribute"
+
+    companion object {
+        const val ATTRIBUTE = '@'
+
+        fun listOf(codes: Collection<String>): List<GeoCode> =
+            codes.groupBy({ it.substringBefore(ATTRIBUTE) }, { it.substringAfter(ATTRIBUTE, "") })
+                .map { (name, attributes) -> GeoCode(name, attributes.filter { it.isNotEmpty() }.sorted()) }
+                .sortedBy { it.name }
+
+        fun count(codes: Collection<String>): Int = codes.count { ATTRIBUTE !in it }
+
+        fun search(codes: List<GeoCode>, query: String): List<GeoCode> {
+            val wanted = query.trim().lowercase()
+            if (wanted.isEmpty()) return codes
+            return codes.mapNotNull { code -> rank(code.name, wanted)?.let { it to code } }
+                .sortedWith(compareBy({ it.first }, { it.second.name.length }, { it.second.name }))
+                .map { it.second }
+        }
+
+        private fun rank(name: String, query: String): Int? = when {
+            name == query -> 0
+            name.startsWith(query) -> 1
+            WORD_STARTS.any { "$it$query" in name } -> 2
+            query in name -> 3
+            else -> null
+        }
+
+        private val WORD_STARTS = listOf('-', '!', '.')
+    }
 }
 
 object GeoNeeds {

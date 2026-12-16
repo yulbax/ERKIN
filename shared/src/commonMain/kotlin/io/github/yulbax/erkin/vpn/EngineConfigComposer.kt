@@ -15,6 +15,7 @@ import io.github.yulbax.erkin.data.server.runnableIn
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.ManagedList
 import io.github.yulbax.erkin.catalog.Catalog
+import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoInventory
 import io.github.yulbax.erkin.rulelist.InstalledRuleList
 import io.github.yulbax.erkin.vpn.core.AppliedRule
@@ -183,6 +184,8 @@ object EngineConfigComposer {
     private fun pendingRule(rule: RoutingRule, catalog: Catalog): PendingRule? = when (rule.match) {
         RuleMatch.RULE_SET -> PendingRule.RuleList(rule.value)
         RuleMatch.COUNTRY -> PendingRule.Country(rule.value)
+        RuleMatch.GEOSITE -> PendingRule.GeoCode(GeoBase.SITE, rule.value)
+        RuleMatch.GEOIP -> PendingRule.GeoCode(GeoBase.IP, rule.value)
         RuleMatch.CATALOG -> PendingRule.CatalogSet(catalog.ruleSet(rule.value)?.name ?: rule.value)
         RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR -> null
     }

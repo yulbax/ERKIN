@@ -5,11 +5,14 @@ import io.github.yulbax.erkin.cli.screens.formatDate
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Theme
+import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogGroup
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.catalog.CatalogSetState
+import io.github.yulbax.erkin.catalog.CatalogSource
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoBaseState
+import io.github.yulbax.erkin.geodata.GeoRuleType
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListFailure
 import io.github.yulbax.erkin.rulelist.RuleListState
@@ -28,6 +31,8 @@ internal val RuleMatch.shortLabel: Text
         RuleMatch.RULE_SET -> Text.rule_type_set_short
         RuleMatch.CATALOG -> Text.rule_type_set_short
         RuleMatch.COUNTRY -> Text.rule_type_country_short
+        RuleMatch.GEOSITE -> Text.rule_type_geosite_short
+        RuleMatch.GEOIP -> Text.rule_type_geoip_short
     }
 
 internal val RuleMatch.example: Text
@@ -39,16 +44,27 @@ internal val RuleMatch.example: Text
         RuleMatch.RULE_SET -> Text.rule_set_choose
         RuleMatch.CATALOG -> Text.rule_set_choose
         RuleMatch.COUNTRY -> Text.rule_country_search
+        RuleMatch.GEOSITE -> Text.geo_search_site
+        RuleMatch.GEOIP -> Text.geo_search_network
     }
 
 internal fun ruleSetName(url: String, state: RuleListState?): String = state?.name ?: state?.title ?: linkName(url)
 
 internal fun CatalogGroup.title(): String = names.pick(Tr.language)
 
-internal fun ruleValueName(match: RuleMatch, value: String, state: RuleListState?, catalogSets: List<CatalogRuleSet>): String = when (match) {
+internal fun ruleValueName(match: RuleMatch, value: String, state: RuleListState?, catalog: Catalog): String = when (match) {
     RuleMatch.RULE_SET -> ruleSetName(value, state)
-    RuleMatch.CATALOG -> catalogSets.firstOrNull { it.id == value }?.name ?: value
+    RuleMatch.CATALOG -> catalog.ruleSet(value)?.name ?: value
     else -> match.display(value)
+}
+
+internal fun presetParts(set: CatalogRuleSet): String = set.sources.filterIsInstance<CatalogSource.Geo>().joinToString(", ") { source ->
+    val type = when (source.type) {
+        GeoRuleType.GEOSITE -> Tr(Text.rule_type_geosite_short)
+        GeoRuleType.GEOIP -> Tr(Text.rule_type_geoip_short)
+        GeoRuleType.SRC_GEOIP, GeoRuleType.IP_ASN, GeoRuleType.SRC_IP_ASN -> source.type.mihomo
+    }
+    "$type ${source.code}"
 }
 
 internal fun linkName(url: String): String = url.substringBefore('?').substringAfterLast('/').ifEmpty { linkHost(url) }
@@ -102,6 +118,7 @@ private fun PendingRule.name(): String = when (this) {
     is PendingRule.RuleList -> ruleSetName(url, null)
     is PendingRule.CatalogSet -> name
     is PendingRule.Country -> code
+    is PendingRule.GeoCode -> code
     is PendingRule.Subscription -> name.ifBlank { Tr(Text.vpn_rules_subscription) }
 }
 

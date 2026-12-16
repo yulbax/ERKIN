@@ -108,6 +108,7 @@ fun <P> PickerSheet(
     onBack: (() -> Unit)?,
     action: (@Composable () -> Unit)? = null,
     extra: (@Composable () -> Unit)? = null,
+    searchable: Boolean = true,
     content: @Composable (page: P, close: (then: () -> Unit) -> Unit) -> Unit
 ) {
     val sheetState = expandedSheetState()
@@ -154,13 +155,15 @@ fun <P> PickerSheet(
                 action?.invoke()
             }
             extra?.let { CollapsingBox(header, it) }
-            AppSearchBar(
-                query = query,
-                onQueryChange = onQueryChange,
-                placeholder = searchPlaceholder,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(SEARCH_HEIGHT)
-            )
-            Spacer(Modifier.height(SEARCH_GAP))
+            if (searchable) {
+                AppSearchBar(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    placeholder = searchPlaceholder,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(SEARCH_HEIGHT)
+                )
+                Spacer(Modifier.height(SEARCH_GAP))
+            }
             AnimatedContent(
                 targetState = page,
                 contentKey = pageKey,
@@ -169,7 +172,7 @@ fun <P> PickerSheet(
                     (slideInHorizontally { width -> towards * width } togetherWith slideOutHorizontally { width -> -towards * width })
                         .using(SizeTransform(clip = true))
                 }
-            ) { shown -> content(shown, close) }
+            ) { shown -> Box(Modifier.fillMaxWidth()) { content(shown, close) } }
         }
     }
 }

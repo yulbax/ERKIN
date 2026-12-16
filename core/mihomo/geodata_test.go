@@ -67,6 +67,29 @@ func TestAGeoSiteDatabaseIsInstalledWithItsCodes(t *testing.T) {
 	}
 }
 
+func TestAGeoSiteDatabaseListsTheAttributesOfEachCode(t *testing.T) {
+	_, staging := geoHome(t)
+	ads := []*router.Domain_Attribute{{Key: "ads"}}
+	list := &router.GeoSiteList{Entry: []*router.GeoSite{
+		{CountryCode: "google", Domain: []*router.Domain{
+			{Type: router.Domain_Domain, Value: "google.com"},
+			{Type: router.Domain_Domain, Value: "googleadservices.com", Attribute: ads},
+			{Type: router.Domain_Domain, Value: "doubleclick.net", Attribute: ads},
+			{Type: router.Domain_Domain, Value: "google.cn", Attribute: []*router.Domain_Attribute{{Key: "!CN"}}},
+		}},
+		{CountryCode: "cn", Domain: []*router.Domain{{Type: router.Domain_Domain, Value: "baidu.com"}}},
+	}}
+	source := writeProto(t, staging, "geosite.download", list)
+
+	installed, err := InstallGeoData(source, GeoSiteBase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if installed.Codes != "cn\ngoogle\ngoogle@!cn\ngoogle@ads" || installed.Count != 4 {
+		t.Fatalf("codes %q count %d", installed.Codes, installed.Count)
+	}
+}
+
 func TestADamagedDatabaseKeepsTheInstalledOne(t *testing.T) {
 	home, staging := geoHome(t)
 	good := sites(t, staging, "good", map[string][]string{"ru": {"ya.ru"}, "cn": {"baidu.com"}})
