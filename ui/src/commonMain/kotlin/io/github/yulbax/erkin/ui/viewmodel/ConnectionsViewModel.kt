@@ -6,6 +6,7 @@ import io.github.yulbax.erkin.data.AppDao
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
@@ -32,9 +33,16 @@ data class ConnectionApp(
     val path: String?,
     val channel: ConnectionType?,
     val serverId: Long?,
-    val activity: AppActivity
+    val activity: AppActivity,
+    val location: String? = null
 ) {
     val isService: Boolean get() = activity.isService
+    val shownName: String get() = name ?: executableName(id)
+}
+
+internal fun List<ConnectionApp>.withNamesakesLocated(): List<ConnectionApp> {
+    val namesakes = groupBy { it.shownName }.values.filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.id }
+    return map { app -> if (app.id in namesakes) app.copy(location = app.path) else app }
 }
 
 class ConnectionsViewModel(
@@ -57,7 +65,7 @@ class ConnectionsViewModel(
         appInfosOf(installedApps, appDao, settings)
     ) { activity, apps ->
         val lookup = AppLookup(apps)
-        activity.map { app -> app.resolve(lookup.find(app.app, app.path)) }
+        activity.map { app -> app.resolve(lookup.find(app.app, app.path)) }.withNamesakesLocated()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)

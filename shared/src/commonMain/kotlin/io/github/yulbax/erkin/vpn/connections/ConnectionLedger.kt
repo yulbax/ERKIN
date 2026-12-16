@@ -89,7 +89,7 @@ object ConnectionLedger {
 
     private fun appOf(row: TrafficRow): String = when {
         ServicePurpose.of(row.inbound, row.inName) != null -> SERVICE_APP
-        isExecutablePath(row.process) && row.path.isNotEmpty() -> executableName(row.path)
+        row.path.isNotEmpty() && (isExecutablePath(row.process) || executableName(row.path) == row.process) -> row.path
         else -> row.process.ifEmpty { row.path }
     }
 

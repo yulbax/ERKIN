@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
 import io.github.yulbax.erkin.vpn.core.RuleValues
@@ -234,6 +233,7 @@ private fun AppRow(app: ConnectionApp, servers: ServerChoices, index: Int, lastI
             ConnectionAppIcon(app, 40.dp, Modifier.padding(end = 12.dp))
             Column(Modifier.weight(1f)) {
                 Text(app.displayName(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                app.location?.let { AppLocationLine(it) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(Res.string.connections_app_line, app.activity.active, formatBytes(app.activity.up + app.activity.down)),
@@ -262,6 +262,7 @@ private fun AppHeader(app: ConnectionApp, servers: ServerChoices) {
         ConnectionAppIcon(app, 48.dp, Modifier.padding(end = 16.dp))
         Column(Modifier.weight(1f)) {
             Text(app.displayName(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            app.location?.let { AppLocationLine(it) }
             if (app.isService) {
                 Text(
                     stringResource(Res.string.connections_service_subtitle),
@@ -577,8 +578,19 @@ private fun HostActivity.ruleDraft(scope: RuleScope, app: String): RoutingRuleEn
 }
 
 @Composable
+private fun AppLocationLine(location: String) {
+    Text(
+        location,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.StartEllipsis
+    )
+}
+
+@Composable
 private fun ConnectionApp.displayName(): String =
-    if (isService) SERVICE_NAME else name ?: executableName(id).ifEmpty { stringResource(Res.string.connections_unknown_app) }
+    if (isService) SERVICE_NAME else shownName.ifEmpty { stringResource(Res.string.connections_unknown_app) }
 
 private fun ConnectionApp.route(channel: ConnectionType, choices: ServerChoices): ConnectionRoute {
     val bound = choices.current(channel, serverId) as? CurrentServer.Bound

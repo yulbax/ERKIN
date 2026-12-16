@@ -57,7 +57,7 @@ class ConnectionLedgerTest {
     }
 
     @Test
-    fun aCommandRoutedByItsTerminalIsShownUnderItsOwnName() {
+    fun aCommandRoutedByItsTerminalIsShownAsItsOwnProgram() {
         val table = ConnectionTable.parse(
             """{"rows":[
                 {"process":"/usr/bin/ghostty","path":"/usr/bin/curl","host":"example.org","inbound":"Tun","route":"p1","rule":"ProcessName","connections":1,"lastSeen":5},
@@ -66,8 +66,31 @@ class ConnectionLedgerTest {
         )
         val apps = ConnectionLedger.activity(table)
 
-        assertEquals(setOf("curl", "ghostty"), apps.map { it.app }.toSet())
-        assertEquals("/usr/bin/curl", apps.first { it.app == "curl" }.path)
+        assertEquals(setOf("/usr/bin/curl", "/usr/bin/ghostty"), apps.map { it.app }.toSet())
+        assertEquals("/usr/bin/curl", apps.first { it.app == "/usr/bin/curl" }.path)
+    }
+
+    @Test
+    fun copiesOfOneProgramInOtherFoldersAreShownApart() {
+        val table = ConnectionTable.parse(
+            """{"rows":[
+                {"process":"firefox.exe","path":"C:\\Program Files\\Mozilla Firefox\\firefox.exe","host":"example.org","inbound":"Tun","route":"p1","rule":"ProcessPath","connections":1,"lastSeen":5},
+                {"process":"firefox.exe","path":"D:\\Portable\\Firefox\\firefox.exe","host":"example.org","inbound":"Tun","route":"DIRECT","rule":"ProcessPath","connections":1,"lastSeen":6},
+                {"process":"org.mozilla.firefox","path":"/app/lib/firefox/firefox","host":"example.com","inbound":"Tun","route":"byedpi","rule":"ProcessName","connections":1,"lastSeen":7},
+                {"process":"org.telegram.messenger","host":"telegram.org","inbound":"Tun","route":"p1","rule":"ProcessName","connections":1,"lastSeen":8}
+            ]}"""
+        )
+        val routes = ConnectionLedger.activity(table).associate { app -> app.app to app.hosts.map { it.route.channel } }
+
+        assertEquals(
+            mapOf(
+                "C:\\Program Files\\Mozilla Firefox\\firefox.exe" to listOf(ConnectionType.VPN),
+                "D:\\Portable\\Firefox\\firefox.exe" to listOf(ConnectionType.DIRECT),
+                "org.mozilla.firefox" to listOf(ConnectionType.BYEDPI),
+                "org.telegram.messenger" to listOf(ConnectionType.VPN)
+            ),
+            routes
+        )
     }
 
     @Test
