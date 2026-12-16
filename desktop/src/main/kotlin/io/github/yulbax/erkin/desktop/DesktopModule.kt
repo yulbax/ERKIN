@@ -109,7 +109,7 @@ val desktopModule = module {
     single<InstalledAppsSource>(createdAtStart = true) {
         val settings = get<SettingsRepository>()
         ProcessInstalledApps(
-            appDao = get(),
+            database = get(),
             own = DesktopPaths.ownApp,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             hostProcesses = { get<DesktopService>().running()?.processes().orEmpty() },

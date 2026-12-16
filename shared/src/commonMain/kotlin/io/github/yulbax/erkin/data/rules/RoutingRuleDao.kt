@@ -35,6 +35,9 @@ interface RoutingRuleDao {
     @Query("UPDATE routing_rules SET serverId = NULL WHERE serverId IN (:serverIds)")
     suspend fun clearServers(serverIds: List<Long>)
 
+    @Query("UPDATE routing_rules SET app = :to WHERE app IN (:from)")
+    suspend fun moveApp(from: List<String>, to: String)
+
     @Query("SELECT COALESCE(MAX(position), 0) FROM routing_rules")
     suspend fun lastPosition(): Int
 

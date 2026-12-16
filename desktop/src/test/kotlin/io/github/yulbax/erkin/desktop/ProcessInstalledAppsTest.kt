@@ -1,9 +1,20 @@
 package io.github.yulbax.erkin.desktop
 
+import androidx.room.Room
 import io.github.yulbax.erkin.data.App
+import io.github.yulbax.erkin.data.AppDatabase
 import java.io.File
 import java.nio.file.Files
 import io.github.yulbax.erkin.data.ConnectionType
+import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RuleTarget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -119,6 +130,64 @@ class ProcessInstalledAppsTest {
 
         assertEquals(listOf("Firefox", "Foot", "GIMP", "Ghostty", "curl"), apps.map { it.name }.sorted())
         assertTrue(apps.all { it.isRegular })
+    }
+
+    @Test
+    fun aProgramSavedUnderAPathOfAnotherCaseIsTheSameProgram() {
+        val saved = listOf(App("/opt/Firefox/firefox", "firefox", isSystemApp = false, path = "/opt/Firefox/firefox"))
+        val apps = discover("/opt/firefox/firefox", saved = saved)
+        assertEquals(listOf("/opt/Firefox/firefox"), apps.map { it.packageName })
+    }
+
+    @Test
+    fun entriesOfOneProgramKeepTheOneWithItsOwnChannel() {
+        val saved = listOf(
+            App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = "/opt/firefox/firefox"),
+            App("/opt/firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox"),
+            App("/opt/Firefox/Firefox", "Firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/Firefox/Firefox"),
+            App("/opt/other/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/other/firefox"),
+            App("org.mozilla.firefox", "Firefox", isSystemApp = false, connectionType = ConnectionType.BYEDPI)
+        )
+
+        val merges = ProcessInstalledApps.duplicates(saved, ConnectionType.VPN, PlainPrograms)
+
+        assertEquals(listOf(AppMerge("firefox", listOf("/opt/firefox/firefox", "/opt/Firefox/Firefox"))), merges)
+    }
+
+    @Test
+    fun entriesOfOneProgramWithoutTheirOwnChannelKeepTheOneSavedByPath() {
+        val saved = listOf(
+            App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox"),
+            App("/opt/firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox")
+        )
+
+        val merges = ProcessInstalledApps.duplicates(saved, ConnectionType.VPN, PlainPrograms)
+
+        assertEquals(listOf(AppMerge("/opt/firefox/firefox", listOf("firefox"))), merges)
+    }
+
+    @Test
+    fun theAppsListMergesEntriesOfOneProgramAndMovesTheirRules() = runBlocking {
+        val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = false)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            database.appDao().addApps(
+                listOf(
+                    App("firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/firefox/firefox"),
+                    App("/opt/Firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = "/opt/Firefox/firefox")
+                )
+            )
+            database.routingRuleDao().append(RoutingRuleEntity(type = RuleMatch.DOMAIN.wire, value = "example.org", target = RuleTarget.VPN.wire, app = "firefox"))
+
+            val apps = ProcessInstalledApps(database, OwnApp("ERKIN", null), scope, { emptyList() }, PlainPrograms) { ConnectionType.VPN }
+            apps.isLoading.first { !it }
+
+            assertEquals(listOf("/opt/Firefox/firefox" to ConnectionType.DIRECT), database.appDao().getAllAppsSnapshot().map { it.packageName to it.connectionType })
+            assertEquals(listOf("/opt/Firefox/firefox"), database.routingRuleDao().getAll().map { it.app })
+        } finally {
+            scope.cancel()
+            database.close()
+        }
     }
 
     @Test

@@ -51,4 +51,7 @@ interface AppDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addApps(apps: List<App>)
+
+    @Query("DELETE FROM apps WHERE packageName IN (:packageNames)")
+    suspend fun deleteApps(packageNames: List<String>)
 }

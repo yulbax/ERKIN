@@ -1,11 +1,12 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.App
-import io.github.yulbax.erkin.data.AppDao
+import io.github.yulbax.erkin.data.AppDatabase
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.hasOwnChannel
+import io.github.yulbax.erkin.data.isExecutablePath
 import io.github.yulbax.erkin.ui.platform.DesktopAppIcons
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -22,8 +23,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+data class AppMerge(val keep: String, val drop: List<String>)
+
 class ProcessInstalledApps(
-    private val appDao: AppDao,
+    private val database: AppDatabase,
     private val own: OwnApp,
     private val scope: CoroutineScope,
     private val hostProcesses: () -> List<HostProcess>,
@@ -65,14 +68,14 @@ class ProcessInstalledApps(
 
     private suspend fun discoverApps() = refreshMutex.withLock {
         try {
-            val saved = appDao.getAllAppsSnapshot()
             val newApps = newAppsType()
+            val saved = mergeDuplicates(database.appDao().getAllAppsSnapshot(), newApps)
             val catalog = currentCatalog()
             val running = discover(programs.running(hostProcesses), saved, own, programs)
             val savedById = saved.associateBy { it.packageName }
             val started = running.filter { !it.isSystemApp && it.packageName !in savedById }
             if (started.isNotEmpty()) {
-                appDao.addApps(started.map { App(it.packageName, it.name, isSystemApp = false, connectionType = newApps, path = it.path) })
+                database.appDao().addApps(started.map { App(it.packageName, it.name, isSystemApp = false, connectionType = newApps, path = it.path) })
             }
             _installedApps.value = listed(running, saved, catalog, newApps, own, programs).sortedBy { it.name.lowercase() }
             _error.value = null
@@ -83,6 +86,19 @@ class ProcessInstalledApps(
         } finally {
             _isLoading.value = false
         }
+    }
+
+    private suspend fun mergeDuplicates(saved: List<App>, newApps: ConnectionType): List<App> {
+        val merges = duplicates(saved, newApps, programs)
+        if (merges.isEmpty()) return saved
+        database.transaction {
+            merges.forEach { merge ->
+                database.routingRuleDao().moveApp(merge.drop, merge.keep)
+                database.appDao().deleteApps(merge.drop)
+            }
+        }
+        val dropped = merges.flatMapTo(HashSet()) { it.drop }
+        return saved.filterNot { it.packageName in dropped }
     }
 
     private fun currentCatalog(): List<CatalogProgram> {
@@ -100,6 +116,20 @@ class ProcessInstalledApps(
 
         fun executableOf(command: String): File = File(command.removeSuffix(DELETED_SUFFIX))
 
+        fun programKey(path: String, programs: DesktopPrograms): String = programs.stableId(path).lowercase()
+
+        fun duplicates(saved: List<App>, newApps: ConnectionType, programs: DesktopPrograms): List<AppMerge> {
+            val keepFirst = compareBy<App>({ !it.hasOwnChannel(newApps) }, { !isExecutablePath(it.packageName) }, { it.packageName })
+            return saved.filter { it.path != null || isExecutablePath(it.packageName) }
+                .groupBy { programKey(it.path ?: it.packageName, programs) }
+                .values
+                .filter { it.size > 1 }
+                .map { same ->
+                    val keep = same.minWith(keepFirst)
+                    AppMerge(keep.packageName, same.map { it.packageName } - keep.packageName)
+                }
+        }
+
         fun listed(
             running: List<InstalledApp>,
             saved: List<App>,
@@ -108,7 +138,7 @@ class ProcessInstalledApps(
             own: OwnApp,
             programs: DesktopPrograms
         ): List<InstalledApp> {
-            fun keyOf(path: String) = programs.stableId(path).lowercase()
+            fun keyOf(path: String) = programKey(path, programs)
             val entries = catalog.groupBy { it.id.lowercase() }.values.map { same -> same.minBy { it.name.length } }
             val catalogByKey = entries.associateBy { it.id.lowercase() }
             val ownChannel = saved.filter { it.hasOwnChannel(newApps) }.mapTo(HashSet()) { it.packageName }
