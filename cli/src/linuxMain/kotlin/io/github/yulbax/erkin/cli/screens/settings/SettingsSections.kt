@@ -40,6 +40,7 @@ internal fun settingSections(session: SettingsSession, view: SettingsView): List
     return listOf(
         SettingSection(Text.interface_section, listOf(choice(SettingChoice.SERVER_SORT))),
         SettingSection(Text.applications, listOf(choice(SettingChoice.NEW_APPS))),
+        SettingSection(Text.subscriptions_section, listOf(choice(SettingChoice.SUBSCRIPTION_UPDATE))),
         SettingSection(
             Text.autostart_title,
             listOf(toggle("autoconnect", Text.auto_connect, ui.autoConnect, model::setAutoConnect), choice(SettingChoice.MISSES))

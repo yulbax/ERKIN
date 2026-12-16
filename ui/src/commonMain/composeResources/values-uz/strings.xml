@@ -62,6 +62,8 @@
     <string name="auto_connect">Ishga tushganda ulanish</string>
     <string name="misses_to_switch">Server almashtirilishidan oldingi muvaffaqiyatsiz tekshiruvlar</string>
     <string name="misses_to_switch_default">%1$d (standart)</string>
+    <string name="subscriptions_section">Obunalar</string>
+    <string name="subscription_update_fallback">Oʻz oraligʻi boʻlmagan obunalarni yangilash</string>
     <string name="always_on_vpn">Tizimning doimiy VPN’i</string>
     <string name="backup_title">Diagnostika va zaxira nusxa</string>
     <string name="export_logs">Jurnalni eksport qilish</string>

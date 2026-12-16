@@ -107,7 +107,7 @@ val desktopModule = module {
     single { ProfileRepository(get(), PlatformChannels(get<DesktopSystem>().newAppsChannel)) }
     single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass) }
     single { RoutingRuleRepository(get()) }
-    single { DueSubscriptionRefresher(get(), get()) }
+    single { DueSubscriptionRefresher(get(), get(), get()) }
     single<VpnSessionStore> { RoomVpnSessionStore(get(), get(), get(), get(), get(), get()) }
 
     single { VpnStateRepository() }

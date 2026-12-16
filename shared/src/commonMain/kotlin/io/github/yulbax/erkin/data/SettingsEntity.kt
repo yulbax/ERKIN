@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import io.github.yulbax.erkin.data.server.ServerSort
+import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 import kotlinx.serialization.Serializable
@@ -24,7 +25,8 @@ data class SettingsEntity(
     val themeMode: String = ThemeMode.DEFAULT.wire,
     val missesToSwitch: Int = ServerProbePolicy.MISSES_TO_SWITCH,
     val balancerMode: String = BalancerMode.DEFAULT.wire,
-    val palette: String = Palette.DEFAULT.wire
+    val palette: String = Palette.DEFAULT.wire,
+    val subscriptionUpdateHours: Int = SubscriptionSchedule.DEFAULT_HOURS
 ) {
     fun palette(): Palette = Palette.fromWire(palette) ?: Palette.DEFAULT
 

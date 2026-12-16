@@ -37,7 +37,7 @@ internal fun testStore(database: AppDatabase, servers: ServerRepository = testSe
     SettingsRepository(database, database.settingsDao()),
     testProfiles(database),
     servers,
-    DueSubscriptionRefresher(servers, testLog),
+    DueSubscriptionRefresher(servers, SettingsRepository(database, database.settingsDao()), testLog),
     CatalogStore(Path(SystemTemporaryDirectory, "erkin-test-catalog-${Random.nextLong()}"), DownloadRoute(), testLog)
 )
 

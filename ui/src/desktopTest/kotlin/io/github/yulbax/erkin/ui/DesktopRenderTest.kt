@@ -187,7 +187,7 @@ class DesktopRenderTest {
                     single { DeviceIdentitySource(DeviceIdentity("9774d56d682e549c", "Linux", "6", ""), NoStoredHwid) }
                     single { ServerRepository(get(), get(), get(), get()) }
                     single { ProfileRepository(get(), PlatformChannels(ConnectionType.DIRECT)) }
-                    single { DueSubscriptionRefresher(get(), get()) }
+                    single { DueSubscriptionRefresher(get(), get(), get()) }
                     single { GeoDatabase(TestGeoStore, get<AppDatabase>().geoBaseDao()) }
                     single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass = true) }
                     single { ServerLatencyProbe(RoomVpnSessionStore(get(), get(), get(), get(), get(), get())) { _, _, _, _, _, _ -> "{}" } }

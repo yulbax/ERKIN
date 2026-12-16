@@ -62,6 +62,8 @@
     <string name="auto_connect">Açılışta bağlan</string>
     <string name="misses_to_switch">Sunucu değiştirmeden önceki başarısız denetimler</string>
     <string name="misses_to_switch_default">%1$d (varsayılan)</string>
+    <string name="subscriptions_section">Abonelikler</string>
+    <string name="subscription_update_fallback">Kendi aralığı olmayan abonelikleri güncelle</string>
     <string name="always_on_vpn">Sistemin Her zaman açık VPN’i</string>
     <string name="backup_title">Tanılama ve yedekleme</string>
     <string name="export_logs">Günlüğü dışa aktar</string>

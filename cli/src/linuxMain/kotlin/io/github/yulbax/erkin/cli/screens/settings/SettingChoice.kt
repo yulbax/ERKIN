@@ -2,10 +2,12 @@ package io.github.yulbax.erkin.cli.screens.settings
 
 import io.github.yulbax.erkin.cli.CliApp
 import io.github.yulbax.erkin.cli.screens.apps.label
+import io.github.yulbax.erkin.cli.text.Plural
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.server.ServerSort
+import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.ui.viewmodel.SettingsUiState
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
@@ -34,6 +36,12 @@ internal enum class SettingChoice(val title: Text) {
             ServerProbePolicy.MISSES_TO_SWITCH_RANGE.toList(), ui.missesToSwitch,
             { if (it == ServerProbePolicy.MISSES_TO_SWITCH) Tr(Text.misses_to_switch_default, it) else it.toString() },
             SettingsViewModel::setMissesToSwitch
+        )
+    },
+    SUBSCRIPTION_UPDATE(Text.subscription_update_fallback) {
+        override fun options(ui: SettingsUiState) = optionsOf(
+            SubscriptionSchedule.HOURS_CHOICES, ui.subscriptionUpdateHours,
+            { Tr.plural(Plural.subscription_update_every, it, it) }, SettingsViewModel::setSubscriptionUpdateHours
         )
     },
     BALANCER(Text.balancer_mode) {

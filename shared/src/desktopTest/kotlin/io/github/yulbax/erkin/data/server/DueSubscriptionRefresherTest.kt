@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.data.server
 
 import androidx.room.Room
 import io.github.yulbax.erkin.data.AppDatabase
+import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.util.AppLog
 import kotlinx.coroutines.runBlocking
@@ -14,6 +15,7 @@ import org.junit.Test
 
 class DueSubscriptionRefresherTest {
     private lateinit var database: AppDatabase
+    private lateinit var settings: SettingsRepository
     private lateinit var refresher: DueSubscriptionRefresher
     private val source = RecordingSource()
     private var now = 1_000 * HOUR
@@ -21,7 +23,8 @@ class DueSubscriptionRefresherTest {
     @Before
     fun setUp() {
         database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = true)
-        refresher = DueSubscriptionRefresher(ServerRepository(database, database.serverDao(), source, SilentLog), SilentLog) { now }
+        settings = SettingsRepository(database, database.settingsDao())
+        refresher = DueSubscriptionRefresher(ServerRepository(database, database.serverDao(), source, SilentLog), settings, SilentLog) { now }
     }
 
     @After
@@ -31,49 +34,55 @@ class DueSubscriptionRefresherTest {
 
     @Test
     fun providerHoursAreTheInterval() {
-        assertEquals(6, SubscriptionSchedule.intervalHours(6))
-        assertEquals(720, SubscriptionSchedule.intervalHours(720))
+        assertEquals(6, SubscriptionSchedule.intervalHours(6, SubscriptionSchedule.DEFAULT_HOURS))
+        assertEquals(720, SubscriptionSchedule.intervalHours(720, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
     fun withoutProviderHoursTheIntervalIsADay() {
-        assertEquals(24, SubscriptionSchedule.intervalHours(null))
+        assertEquals(24, SubscriptionSchedule.intervalHours(null, SubscriptionSchedule.DEFAULT_HOURS))
+    }
+
+    @Test
+    fun withoutProviderHoursTheChosenIntervalApplies() {
+        assertEquals(6, SubscriptionSchedule.intervalHours(null, 6))
+        assertEquals(12, SubscriptionSchedule.intervalHours(12, 6))
     }
 
     @Test
     fun theIntervalIsNeverShorterThanAnHour() {
-        assertEquals(1, SubscriptionSchedule.intervalHours(0))
-        assertEquals(1, SubscriptionSchedule.intervalHours(-5))
+        assertEquals(1, SubscriptionSchedule.intervalHours(0, SubscriptionSchedule.DEFAULT_HOURS))
+        assertEquals(1, SubscriptionSchedule.intervalHours(-5, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
     fun aNeverRefreshedSubscriptionIsDue() {
-        assertTrue(SubscriptionSchedule.isDue(subscription(updatedAt = 0), now, null))
+        assertTrue(SubscriptionSchedule.isDue(subscription(updatedAt = 0), now, null, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
     fun aSubscriptionIsDueOnceItsIntervalHasPassed() {
         val group = subscription(updatedAt = now - 5 * HOUR, updateHours = 6)
-        assertFalse(SubscriptionSchedule.isDue(group, now, null))
-        assertTrue(SubscriptionSchedule.isDue(group, now + HOUR, null))
+        assertFalse(SubscriptionSchedule.isDue(group, now, null, SubscriptionSchedule.DEFAULT_HOURS))
+        assertTrue(SubscriptionSchedule.isDue(group, now + HOUR, null, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
     fun theDefaultIntervalAppliesWithoutProviderHours() {
-        assertFalse(SubscriptionSchedule.isDue(subscription(updatedAt = now - 23 * HOUR), now, null))
-        assertTrue(SubscriptionSchedule.isDue(subscription(updatedAt = now - 24 * HOUR), now, null))
+        assertFalse(SubscriptionSchedule.isDue(subscription(updatedAt = now - 23 * HOUR), now, null, SubscriptionSchedule.DEFAULT_HOURS))
+        assertTrue(SubscriptionSchedule.isDue(subscription(updatedAt = now - 24 * HOUR), now, null, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
     fun aFailedAttemptHoldsTheSubscriptionBackForAnHour() {
         val group = subscription(updatedAt = 0)
-        assertFalse(SubscriptionSchedule.isDue(group, now, now - 59 * 60_000))
-        assertTrue(SubscriptionSchedule.isDue(group, now, now - HOUR))
+        assertFalse(SubscriptionSchedule.isDue(group, now, now - 59 * 60_000, SubscriptionSchedule.DEFAULT_HOURS))
+        assertTrue(SubscriptionSchedule.isDue(group, now, now - HOUR, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
     fun aLocalGroupIsNeverDue() {
-        assertFalse(SubscriptionSchedule.isDue(ServerGroupEntity(id = 1, name = "Mine"), now, null))
+        assertFalse(SubscriptionSchedule.isDue(ServerGroupEntity(id = 1, name = "Mine"), now, null, SubscriptionSchedule.DEFAULT_HOURS))
     }
 
     @Test
@@ -105,6 +114,17 @@ class DueSubscriptionRefresherTest {
         now += HOUR
         source.failing.clear()
         refresher.refreshDue()
+        assertEquals(listOf("https://a.example/sub"), source.fetched)
+    }
+
+    @Test
+    fun subscriptionsWithoutTheirOwnIntervalFollowTheSetting() = runBlocking {
+        settings.update { it.copy(subscriptionUpdateHours = 6) }
+        store("https://a.example/sub", updatedAt = now - 7 * HOUR)
+        store("https://b.example/sub", updatedAt = now - 7 * HOUR, updateHours = 12)
+
+        refresher.refreshDue()
+
         assertEquals(listOf("https://a.example/sub"), source.fetched)
     }
 

@@ -107,7 +107,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     private val backups = ConfigBackupRepository(database, profiles, servers, siteLists, identity, APPS_CAN_BYPASS)
     private val core = CoreService(workDir, log)
     private val siteCheck = ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active)
-    private val dueSubscriptions = DueSubscriptionRefresher(servers, log)
+    private val dueSubscriptions = DueSubscriptionRefresher(servers, settings, log)
     private val store = RoomVpnSessionStore(database, settings, profiles, servers, dueSubscriptions, catalog)
     private val state = VpnStateRepository()
     private val host = CliHost()

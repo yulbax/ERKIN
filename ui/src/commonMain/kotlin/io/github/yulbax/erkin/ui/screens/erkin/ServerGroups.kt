@@ -73,7 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.data.server.SubscriptionRules
-import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.data.server.SubscriptionUsage
 import io.github.yulbax.erkin.ui.components.AppDialog
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
@@ -207,7 +206,7 @@ internal fun subscriptionDetails(group: ServerNode.Group, actions: GroupActions)
     val facts: @Composable () -> Unit = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             expiry?.let { ExpiryFact(it.expire) }
-            group.updatedAt?.let { UpdatedFact(it, SubscriptionSchedule.intervalHours(notes?.updateHours)) }
+            group.updatedAt?.let { UpdatedFact(it, group.updateEveryHours) }
         }
     }
     val body = buildList<@Composable () -> Unit> {

@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import io.github.yulbax.erkin.data.server.ServerSort
+import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.data.server.DeviceIdentitySource
 import io.github.yulbax.erkin.data.server.Hwid
 import io.github.yulbax.erkin.data.server.ServerRepository
@@ -65,6 +66,7 @@ class SettingsViewModel(
     fun setAutoConnect(value: Boolean) = update { it.copy(autoConnect = value) }
     fun setMissesToSwitch(value: Int) = update { it.copy(missesToSwitch = value.coerceIn(ServerProbePolicy.MISSES_TO_SWITCH_RANGE)) }
     fun setBalancerMode(value: BalancerMode) = update { it.copy(balancerMode = value.wire) }
+    fun setSubscriptionUpdateHours(value: Int) = update { it.copy(subscriptionUpdateHours = value) }
     fun setServerSort(value: ServerSort) {
         viewModelScope.launch {
             settingsRepository.update { it.copy(serverSort = value.wire) }
@@ -155,7 +157,8 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val palette: Palette = Palette.DEFAULT,
     val newAppsConnectionType: ConnectionType = ConnectionType.DIRECT,
-    val network: NetworkOptions = NetworkOptions.DEFAULT
+    val network: NetworkOptions = NetworkOptions.DEFAULT,
+    val subscriptionUpdateHours: Int = SubscriptionSchedule.DEFAULT_HOURS
 )
 
 private fun uiStateOf(settings: SettingsEntity, profile: Profile) = SettingsUiState(
@@ -167,5 +170,6 @@ private fun uiStateOf(settings: SettingsEntity, profile: Profile) = SettingsUiSt
     themeMode = settings.themeMode(),
     palette = settings.palette(),
     newAppsConnectionType = profile.newApps,
-    network = profile.network
+    network = profile.network,
+    subscriptionUpdateHours = settings.subscriptionUpdateHours
 )

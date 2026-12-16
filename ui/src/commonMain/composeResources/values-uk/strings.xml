@@ -62,6 +62,8 @@
     <string name="auto_connect">Підключатися під час запуску</string>
     <string name="misses_to_switch">Невдалих перевірок до зміни сервера</string>
     <string name="misses_to_switch_default">%1$d (за замовчуванням)</string>
+    <string name="subscriptions_section">Підписки</string>
+    <string name="subscription_update_fallback">Оновлювати підписки без власного інтервалу</string>
     <string name="always_on_vpn">Системний постійний VPN</string>
     <string name="backup_title">Діагностика та резервна копія</string>
     <string name="export_logs">Експорт журналу</string>

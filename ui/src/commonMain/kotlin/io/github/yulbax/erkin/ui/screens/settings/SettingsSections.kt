@@ -52,6 +52,8 @@ import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 import io.github.yulbax.erkin.ui.platform.rememberSystemVpnSettings
 import kotlinx.coroutines.launch
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
+import io.github.yulbax.erkin.data.server.SubscriptionSchedule
+import org.jetbrains.compose.resources.pluralStringResource
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
 import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.RemoteDns
@@ -152,6 +154,23 @@ private val ServerSort.label: StringResource
         ServerSort.NAME -> Res.string.server_sort_name
         ServerSort.MANUAL -> Res.string.server_sort_manual
     }
+
+@Composable
+internal fun SubscriptionsSection(ui: SettingsUiState, viewModel: SettingsViewModel) {
+    val labels = SubscriptionSchedule.HOURS_CHOICES.associateWith { pluralStringResource(Res.plurals.subscription_update_every, it, it) }
+    GroupCard(
+        title = stringResource(Res.string.subscriptions_section),
+        items = listOf {
+            DropdownSetting(
+                label = stringResource(Res.string.subscription_update_fallback),
+                options = SubscriptionSchedule.HOURS_CHOICES,
+                selected = ui.subscriptionUpdateHours,
+                optionLabel = { labels[it] ?: it.toString() },
+                onSelect = viewModel::setSubscriptionUpdateHours
+            )
+        }
+    )
+}
 
 @Composable
 internal fun AutostartSection(ui: SettingsUiState, viewModel: SettingsViewModel) {

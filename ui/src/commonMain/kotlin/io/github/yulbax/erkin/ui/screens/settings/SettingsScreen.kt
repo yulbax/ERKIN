@@ -42,6 +42,7 @@ fun Settings(
             }
         )
 
+        SubscriptionsSection(ui, viewModel)
         AutostartSection(ui, viewModel)
         NetworkSection(ui, viewModel)
         DeviceSection(viewModel)

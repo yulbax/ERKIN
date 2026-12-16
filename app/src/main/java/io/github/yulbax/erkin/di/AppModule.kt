@@ -185,8 +185,8 @@ class AppModule {
     fun probeResults(): ProbeResults = ProbeResults()
 
     @Single
-    fun dueSubscriptionRefresher(serverRepository: ServerRepository, log: AppLog): DueSubscriptionRefresher =
-        DueSubscriptionRefresher(serverRepository, log)
+    fun dueSubscriptionRefresher(serverRepository: ServerRepository, settings: SettingsRepository, log: AppLog): DueSubscriptionRefresher =
+        DueSubscriptionRefresher(serverRepository, settings, log)
 
     @Single
     fun vpnSessionStore(

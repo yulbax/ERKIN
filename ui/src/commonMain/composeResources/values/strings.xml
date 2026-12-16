@@ -64,6 +64,8 @@
     <string name="auto_connect">Connect on startup</string>
     <string name="misses_to_switch">Failed checks before switching server</string>
     <string name="misses_to_switch_default">%1$d (default)</string>
+    <string name="subscriptions_section">Subscriptions</string>
+    <string name="subscription_update_fallback">Update subscriptions without their own interval</string>
     <string name="always_on_vpn">System Always-on VPN</string>
     <string name="backup_title">Diagnostics &amp; backup</string>
     <string name="export_logs">Export logs</string>

@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data.server
 
+import io.github.yulbax.erkin.data.SettingsRepository
 import io.github.yulbax.erkin.util.AppLog
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -9,6 +10,7 @@ import kotlinx.coroutines.sync.withLock
 
 class DueSubscriptionRefresher(
     private val repository: ServerRepository,
+    private val settings: SettingsRepository,
     private val log: AppLog,
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) {
@@ -16,7 +18,8 @@ class DueSubscriptionRefresher(
     private val failedAt = mutableMapOf<Long, Long>()
 
     suspend fun refreshDue() = mutex.withLock {
-        val due = repository.groups.first().filter { SubscriptionSchedule.isDue(it, nowMs(), failedAt[it.id]) }
+        val fallbackHours = settings.settings.first().subscriptionUpdateHours
+        val due = repository.groups.first().filter { SubscriptionSchedule.isDue(it, nowMs(), failedAt[it.id], fallbackHours) }
         due.groupBy { it.url }.values.forEach { copies -> refresh(copies.map { it.id }) }
     }
 

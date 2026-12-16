@@ -62,6 +62,8 @@
     <string name="auto_connect">اتصال هنگام راه‌اندازی</string>
     <string name="misses_to_switch">تعداد بررسی ناموفق پیش از تعویض سرور</string>
     <string name="misses_to_switch_default">%1$d (پیش‌فرض)</string>
+    <string name="subscriptions_section">اشتراک‌ها</string>
+    <string name="subscription_update_fallback">به‌روزرسانی اشتراک‌هایی که بازهٔ خودشان را ندارند</string>
     <string name="always_on_vpn">VPN همیشه‌روشن سیستم</string>
     <string name="backup_title">عیب‌یابی و پشتیبان‌گیری</string>
     <string name="export_logs">خروجی گرفتن گزارش‌ها</string>

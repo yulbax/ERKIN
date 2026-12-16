@@ -26,6 +26,7 @@ import io.github.yulbax.erkin.data.byedpi.SiteListEntity
 import io.github.yulbax.erkin.data.server.ServerDao
 import io.github.yulbax.erkin.data.server.SYNC_REMEMBERED_SQL
 import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.data.server.ServerGroupDao
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.profile.ProfileDao
@@ -70,7 +71,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 47
+        const val VERSION = 48
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -353,6 +354,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val SUBSCRIPTION_INTERVAL_MIGRATION = object : Migration(47, 48) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "ALTER TABLE settings ADD COLUMN subscriptionUpdateHours INTEGER NOT NULL DEFAULT ${SubscriptionSchedule.DEFAULT_HOURS}"
+                )
+            }
+        }
+
         private val MISSES_TO_SWITCH_MIGRATION = object : Migration(37, 38) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL(
@@ -413,7 +422,7 @@ abstract class AppDatabase : RoomDatabase() {
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
                 CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL + GeoMigrations.COUNTRY_RULES_ON_GEODATA +
-                CatalogMigrations.RULE_SETS_FROM_CATALOG
+                CatalogMigrations.RULE_SETS_FROM_CATALOG + SUBSCRIPTION_INTERVAL_MIGRATION
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {

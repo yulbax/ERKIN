@@ -34,7 +34,8 @@ sealed interface ServerNode {
         val notes: SubscriptionNotes? = null,
         val rules: SubscriptionRules? = null,
         val rulesEnabled: Boolean = false,
-        val wholeGroup: Boolean = false
+        val wholeGroup: Boolean = false,
+        val updateEveryHours: Int = SubscriptionSchedule.DEFAULT_HOURS
     ) : ServerNode {
         val current: ServerEntity = members.ifEmpty { hidden }.shownServer(rememberedId)
 
@@ -53,7 +54,8 @@ sealed interface ServerNode {
 class ServerTree(
     val servers: List<ServerEntity> = emptyList(),
     val groups: Map<Long, ServerGroupEntity> = emptyMap(),
-    private val route: MainRoute = MainRoute.None
+    private val route: MainRoute = MainRoute.None,
+    private val subscriptionHours: Int = SubscriptionSchedule.DEFAULT_HOURS
 ) {
     val main: MainServer = route.resolve(servers, groups)
 
@@ -61,7 +63,7 @@ class ServerTree(
 
     val wholeGroup: ServerGroupEntity? get() = (main as? MainServer.Whole)?.group
 
-    val root: List<ServerNode> = nodesOf(servers, groups, main)
+    val root: List<ServerNode> = nodesOf(servers, groups, main, subscriptionHours)
 
     private val testOrder: List<Long> = (root.map { it.server } + root.flatMap { it.others }).map { it.id }
 
@@ -98,14 +100,14 @@ class ServerTree(
             }
 
     fun orderedByDelay(tested: Set<Long>, results: Map<Long, ProbeResult>): List<Long> =
-        ServerTree(servers.sortedByDelay(tested, results) { it }, groups, route).root
+        ServerTree(servers.sortedByDelay(tested, results) { it }, groups, route, subscriptionHours).root
             .sortedByDelay(tested, results) { it.server }
             .flatMap { it.storedIds }
 
     private fun List<ServerEntity>.byName(): List<ServerEntity> = sortedWith(compareBy(ServerNameOrder) { it.name })
 
     private companion object {
-        fun nodesOf(servers: List<ServerEntity>, groups: Map<Long, ServerGroupEntity>, main: MainServer): List<ServerNode> {
+        fun nodesOf(servers: List<ServerEntity>, groups: Map<Long, ServerGroupEntity>, main: MainServer, subscriptionHours: Int): List<ServerNode> {
             val membersOf = servers.filter { it.groupId != null }.groupBy { it.groupId }
             val seen = HashSet<Long>()
             val running = main.server?.takeIf { it.groupId != null }
@@ -129,6 +131,7 @@ class ServerTree(
                         members = members.filterNot { it.hidden },
                         rememberedId = running?.takeIf { it.groupId == id }?.id ?: stored.currentId,
                         updatedAt = stored.updatedAt.takeIf { stored.kind is GroupKind.Subscription && it > 0 },
+                        updateEveryHours = SubscriptionSchedule.intervalHours(stored.updateHours, subscriptionHours),
                         hidden = members.filter { it.hidden }
                     )
                 }

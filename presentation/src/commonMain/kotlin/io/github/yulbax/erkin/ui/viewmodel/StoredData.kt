@@ -33,7 +33,7 @@ data class StoredData(
     val servers: List<ServerEntity>,
     val groups: List<ServerGroupEntity>
 ) {
-    val tree: ServerTree by lazy { ServerTree(servers, groups.associateBy { it.id }, profile.main) }
+    val tree: ServerTree by lazy { ServerTree(servers, groups.associateBy { it.id }, profile.main, settings.subscriptionUpdateHours) }
 }
 
 class StoredDataCache(
