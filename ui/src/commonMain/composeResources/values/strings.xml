@@ -195,7 +195,7 @@
     <string name="refresh_subscription">Refresh</string>
     <string name="subscription_exists_title">Subscription already added</string>
     <string name="subscription_exists_text">Refresh it, or add a copy with its own hidden servers and Whole group mode.</string>
-    <string name="subscription_link_change">Change link</string>
+    <string name="edit_subscription">Edit subscription</string>
     <string name="subscription_link">Subscription link</string>
     <string name="subscription_link_taken">This link is already used by another subscription.</string>
     <string name="subscription_add_copy">Add a copy</string>
@@ -498,8 +498,6 @@
     <string name="login_password">Password</string>
     <string name="login_show_password">Show password</string>
     <string name="login_hide_password">Hide password</string>
-    <string name="login_menu">Login and password</string>
-    <string name="login_edit_hint">The login and password this server signs in with.</string>
     <string name="login_wrong">Wrong login or password.</string>
     <string name="server_ping_login_rejected">login failed</string>
     <string name="server_ping_access_denied">access denied</string>

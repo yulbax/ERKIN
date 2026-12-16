@@ -42,6 +42,15 @@ internal fun TuiFrame.byeDpiOverlays(session: ByeDpiSession, view: ByeDpiView) {
         null -> Unit
         is ByeDpiDialog.Search -> searchDialog(session, view, current)
         is ByeDpiDialog.Details -> view.ui.cards.firstOrNull { it.id == current.id }?.let { detailsDialog(it, current, close) } ?: close()
+        is ByeDpiDialog.Edit -> editDialog(session, current, close)
+    }
+}
+
+private fun TuiFrame.editDialog(session: ByeDpiSession, edit: ByeDpiDialog.Edit, close: () -> Unit) {
+    val save = { session.save(edit) }
+    dialog("strategy", Tr(Text.byedpi_edit), close, Tr(Text.save) to save, Tr(Text.cancel) to close, width = DIALOG_WIDTH) {
+        textField("strategy.name", edit.name, { edit.name = it.replace("\n", "") }, label = Tr(Text.name_label), onSubmit = save)
+        textField("strategy.args", edit.args, { edit.args = it.replace("\n", " ") }, label = Tr(Text.byedpi_args_label), onSubmit = save)
     }
 }
 

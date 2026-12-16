@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
 import io.github.yulbax.erkin.ui.res.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -32,14 +33,12 @@ fun LoginDialog(
     onDismiss: () -> Unit,
     onSubmit: (username: String, password: String) -> Unit
 ) {
-    var username by remember { mutableStateOf(initialUsername) }
-    var password by remember { mutableStateOf("") }
-    var shown by remember { mutableStateOf(false) }
+    var login by remember { mutableStateOf(OpenVpnLogin(initialUsername, "")) }
     EditorDialog(
         title = stringResource(Res.string.login_title),
         onDismiss = onDismiss,
-        confirm = DialogAction(confirmLabel, enabled = username.isNotBlank() && password.isNotEmpty()) {
-            onSubmit(username, password)
+        confirm = DialogAction(confirmLabel, enabled = login.username.isNotBlank() && login.password.isNotEmpty()) {
+            onSubmit(login.username, login.password)
         }
     ) {
         Text(
@@ -48,41 +47,47 @@ fun LoginDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 12.dp)
         )
-        GroupCard(
-            itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            items = listOf(
-                {
-                    TextField(
-                        value = username,
-                        onValueChange = { username = it.replace("\n", "") },
-                        label = { Text(stringResource(Res.string.login_username)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        colors = transparentFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                {
-                    TextField(
-                        value = password,
-                        onValueChange = { password = it.replace("\n", "") },
-                        label = { Text(stringResource(Res.string.login_password)) },
-                        singleLine = true,
-                        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            IconButton(onClick = { shown = !shown }) {
-                                Icon(
-                                    if (shown) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = stringResource(if (shown) Res.string.login_hide_password else Res.string.login_show_password)
-                                )
-                            }
-                        },
-                        colors = transparentFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            )
-        )
+        LoginFields(login, { login = it })
     }
+}
+
+@Composable
+fun LoginFields(login: OpenVpnLogin, onChange: (OpenVpnLogin) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    GroupCard(
+        itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        items = listOf(
+            {
+                TextField(
+                    value = login.username,
+                    onValueChange = { onChange(login.copy(username = it.replace("\n", ""))) },
+                    label = { Text(stringResource(Res.string.login_username)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    colors = transparentFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            {
+                TextField(
+                    value = login.password,
+                    onValueChange = { onChange(login.copy(password = it.replace("\n", ""))) },
+                    label = { Text(stringResource(Res.string.login_password)) },
+                    singleLine = true,
+                    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    trailingIcon = {
+                        IconButton(onClick = { shown = !shown }) {
+                            Icon(
+                                if (shown) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = stringResource(if (shown) Res.string.login_hide_password else Res.string.login_show_password)
+                            )
+                        }
+                    },
+                    colors = transparentFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        )
+    )
 }

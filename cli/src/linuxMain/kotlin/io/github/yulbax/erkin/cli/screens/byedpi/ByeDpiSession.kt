@@ -24,6 +24,11 @@ internal sealed interface ByeDpiDialog {
     }
 
     class Details(val id: Long, val expanded: MutableSet<String>) : ByeDpiDialog
+
+    class Edit(val card: StrategyCard) : ByeDpiDialog {
+        var name: String = card.name
+        var args: String = card.args
+    }
 }
 
 internal class ByeDpiView(val ui: UiState) {
@@ -54,9 +59,15 @@ internal class ByeDpiSession(val models: TuiModels, private val navigator: Navig
 
     fun add() = navigator.ask(Ask.Input(Tr(Text.byedpi_args_label)) { viewModel.save(it) })
 
-    fun edit(card: StrategyCard) = navigator.ask(Ask.Input(Tr(Text.byedpi_args_label), card.args) { viewModel.edit(card, it) })
+    fun edit(card: StrategyCard) {
+        dialog = ByeDpiDialog.Edit(card)
+    }
 
-    fun rename(card: StrategyCard) = navigator.ask(Ask.Input(Tr(Text.name_label), card.name) { viewModel.rename(card.id, it) })
+    fun save(edit: ByeDpiDialog.Edit) {
+        if (edit.args.isBlank()) return
+        viewModel.edit(edit.card, edit.name, edit.args)
+        dialog = null
+    }
 
     fun togglePin(card: StrategyCard) = viewModel.setPinned(card.id, !card.pinned)
 

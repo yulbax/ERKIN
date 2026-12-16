@@ -38,30 +38,6 @@ internal fun RenameDialog(
 }
 
 @Composable
-internal fun SubscriptionLinkDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var link by remember { mutableStateOf(current) }
-    EditorDialog(
-        title = stringResource(Res.string.subscription_link_change),
-        onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.save)) { onSave(link) }
-    ) {
-        GroupCard(
-            itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            items = listOf {
-                TextField(
-                    value = link,
-                    onValueChange = { link = it },
-                    label = { Text(stringResource(Res.string.subscription_link)) },
-                    singleLine = true,
-                    colors = transparentFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        )
-    }
-}
-
-@Composable
 fun NameField(value: String, onValueChange: (String) -> Unit, placeholder: String? = null) {
     TextField(
         value = value,

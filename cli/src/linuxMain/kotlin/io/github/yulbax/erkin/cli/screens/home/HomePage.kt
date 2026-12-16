@@ -69,11 +69,9 @@ private enum class RowKey(val char: Char, val label: Text, val brief: Boolean, v
     MARK(' ', Text.tui_key_mark, true, HomeSession::toggleMark),
     SHARE('s', Text.share, false, HomeSession::share),
     REFRESH('r', Text.refresh_subscription, false, HomeSession::refresh),
-    LINK('k', Text.subscription_link_change, false, HomeSession::changeLink),
     MOVE('m', Text.move_to_group, false, HomeSession::move),
     HIDE('h', Text.tui_key_hide, false, HomeSession::toggleHidden),
-    UNGROUP('u', Text.tui_key_ungroup, false, HomeSession::ungroup),
-    LOGIN('l', Text.tui_key_login, false, HomeSession::login);
+    UNGROUP('u', Text.tui_key_ungroup, false, HomeSession::ungroup);
 
     val keys: String get() = keyLabel(char)
 

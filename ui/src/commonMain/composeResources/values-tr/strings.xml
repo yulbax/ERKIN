@@ -189,7 +189,7 @@
     <string name="refresh_subscription">Yenile</string>
     <string name="subscription_exists_title">Abonelik zaten ekli</string>
     <string name="subscription_exists_text">Yenileyebilir ya da kendi gizli sunucuları ve Tüm grup modu olan bir kopya ekleyebilirsiniz.</string>
-    <string name="subscription_link_change">Bağlantıyı değiştir</string>
+    <string name="edit_subscription">Aboneliği düzenle</string>
     <string name="subscription_link">Abonelik bağlantısı</string>
     <string name="subscription_link_taken">Bu bağlantı başka bir abonelikte kullanılıyor.</string>
     <string name="subscription_add_copy">Kopya ekle</string>
@@ -474,8 +474,6 @@
     <string name="login_password">Parola</string>
     <string name="login_show_password">Parolayı göster</string>
     <string name="login_hide_password">Parolayı gizle</string>
-    <string name="login_menu">Kullanıcı adı ve parola</string>
-    <string name="login_edit_hint">Bu sunucunun bağlanırken kullandığı kullanıcı adı ve parola.</string>
     <string name="login_wrong">Kullanıcı adı veya parola yanlış.</string>
     <string name="server_ping_login_rejected">giriş hatası</string>
     <string name="server_ping_access_denied">erişim reddedildi</string>

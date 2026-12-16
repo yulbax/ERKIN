@@ -27,7 +27,14 @@ class ByeDpiHistory(
 
     suspend fun remember(line: String) = record(ByeDpiArgs.effective(line), markUsed = false)
 
-    suspend fun rename(id: Long, name: String) = dao.rename(id, name.trim())
+    suspend fun edit(id: Long, line: String, name: String, activeIn: ProfileId?) {
+        if (activeIn != null) apply(activeIn, line) else remember(line)
+        database.transaction {
+            val edited = dao.find(ByeDpiArgs.effective(line)) ?: return@transaction
+            dao.rename(edited.id, name.trim())
+            if (edited.id != id) dao.delete(id, kept = usedByProfiles())
+        }
+    }
 
     suspend fun setPinned(id: Long, pinned: Boolean) = dao.setPinned(id, pinned)
 

@@ -115,16 +115,9 @@ class ByeDpiViewModel(
         viewModelScope.launch { history.remember(args) }
     }
 
-    fun edit(card: StrategyCard, args: String) {
-        if (args.isBlank() || args.trim() == card.args) return
-        viewModelScope.launch {
-            if (card.active) history.apply(profiles.active().id, args) else history.remember(args)
-            history.delete(card.id)
-        }
-    }
-
-    fun rename(id: Long, name: String) {
-        viewModelScope.launch { history.rename(id, name) }
+    fun edit(card: StrategyCard, name: String, args: String) {
+        if (args.isBlank()) return
+        viewModelScope.launch { history.edit(card.id, args, name, profiles.active().id.takeIf { card.active }) }
     }
 
     fun setPinned(id: Long, pinned: Boolean) {

@@ -17,8 +17,8 @@ import io.github.yulbax.erkin.cli.text.Plural
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.data.server.GroupKind
+import io.github.yulbax.erkin.ui.viewmodel.ServerEdit
 import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.data.server.ServerKind
 import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.data.server.canJoinGroup
@@ -84,10 +84,10 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
     fun edit(row: HomeRow) {
         when (row) {
             is HomeRow.Server -> dialog = when (row.server.kind) {
-                is ServerKind.Link -> HomeDialog.Edit(row.server)
+                is ServerKind.Link -> HomeDialog.Edit(ServerEdit(row.server))
                 is ServerKind.Chain -> HomeDialog.Chain(ChainEditor(row.server, state.choices))
             }
-            is HomeRow.Group -> rename(row.node)
+            is HomeRow.Group -> editGroup(row.node)
             is HomeRow.Whole -> Unit
         }
     }
@@ -112,12 +112,6 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
 
     fun refresh(row: HomeRow) {
         subscriptionOf(row)?.let(servers::refreshSubscription)
-    }
-
-    fun changeLink(row: HomeRow) {
-        val id = subscriptionOf(row) ?: return
-        val url = (state.groups[id]?.kind as? GroupKind.Subscription)?.url ?: return
-        navigator.ask(Ask.Input(Tr(Text.subscription_link), url) { servers.changeSubscriptionUrl(id, it) })
     }
 
     private fun subscriptionOf(row: HomeRow): Long? {
@@ -167,11 +161,6 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         marks.clear()
     }
 
-    fun login(row: HomeRow) {
-        val server = (row as? HomeRow.Server)?.server?.takeIf { it.protocol == ProxyProtocol.OPENVPN } ?: return
-        servers.editLogin(server)
-    }
-
     fun confirmDelete(targets: List<ServerEntity>) {
         if (targets.isEmpty()) return
         val last = targets.size >= state.servers.size && models.connection.uiState.value.hasVpnApps
@@ -192,9 +181,13 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         if (row.server.hidden || (group?.hidesServers == true && siblings > 1)) toggleHidden(row) else confirmDelete(listOf(row.server))
     }
 
-    private fun rename(group: ServerNode.Group) {
+    private fun editGroup(group: ServerNode.Group) {
         val stored = state.groups[group.id] ?: return
-        navigator.ask(Ask.Input(Tr(Text.tui_name_prompt), stored.name.orEmpty()) { servers.renameGroup(group.id, it) })
+        val url = (stored.kind as? GroupKind.Subscription)?.url
+        when {
+            url == null -> navigator.ask(Ask.Input(Tr(Text.tui_name_prompt), stored.name.orEmpty()) { servers.renameGroup(group.id, it) })
+            group.id !in state.refreshing -> dialog = HomeDialog.Subscription(group.id, stored.name.orEmpty(), url)
+        }
     }
 
     private fun askMove(ids: List<Long>) {

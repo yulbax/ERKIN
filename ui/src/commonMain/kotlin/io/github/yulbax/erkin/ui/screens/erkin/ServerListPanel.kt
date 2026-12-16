@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.data.server.kind
-import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.ui.components.AppSearchBar
 import io.github.yulbax.erkin.ui.components.EmptyAction
 import io.github.yulbax.erkin.ui.components.EmptyState
@@ -194,7 +193,6 @@ private fun ServerListRow(
             onShare = if (chainLabel == null) ({ c.onShare(server) }) else null,
             onRefreshSubscription = group?.takeIf { it.kind is GroupKind.Subscription }?.let { { c.groups.onRefresh(it.id) } },
             onRemoveFromGroup = sheet?.takeIf { it.kind == GroupKind.Local }?.let { { c.onRemoveFromGroup(server) } },
-            onEditLogin = if (server.protocol == ProxyProtocol.OPENVPN) ({ c.onEditLogin(server) }) else null,
             onMenuEnd = {
                 when (menuEnd) {
                     ServerMenuEnd.DELETE -> c.onDelete(server)

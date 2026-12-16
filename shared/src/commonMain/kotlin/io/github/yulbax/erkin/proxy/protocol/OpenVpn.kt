@@ -12,6 +12,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
+data class OpenVpnLogin(val username: String, val password: String)
+
 object OpenVpn : LinkHandler, DocumentHandler {
     override val coreType = "openvpn"
     override val schemes: List<String> = listOf("ovpn")
@@ -49,8 +51,20 @@ object OpenVpn : LinkHandler, DocumentHandler {
     fun withLogin(input: String, username: String, password: String): String =
         LOGIN.replace(document(input), "").trimEnd() + "\n$LOGIN_BLOCK\n$username\n$password\n</auth-user-pass>\n"
 
-    fun username(input: String): String? =
-        LOGIN.find(document(input))?.groupValues?.get(1)?.lines()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+    fun withLogin(input: String, login: OpenVpnLogin): String =
+        if (login.username.isBlank()) withoutLogin(input) else withLogin(input, login.username.trim(), login.password)
+
+    fun withoutLogin(input: String): String {
+        val text = document(input)
+        return if (LOGIN.containsMatchIn(text)) LOGIN.replace(text, "").trimEnd() + "\n" else input
+    }
+
+    fun login(input: String): OpenVpnLogin {
+        val lines = LOGIN.find(document(input))?.groupValues?.get(1)?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return OpenVpnLogin(lines.getOrElse(0) { "" }, lines.getOrElse(1) { "" })
+    }
+
+    fun username(input: String): String? = login(input).username.takeIf { it.isNotEmpty() }
 
     override fun parse(link: ShareLink): ParsedLink {
         val parsed = parse(requireNotNull(linkDocument(link)) { "invalid ovpn payload" })

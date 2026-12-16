@@ -77,7 +77,7 @@ import io.github.yulbax.erkin.ui.components.color
 import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.components.EmptyAction
 import io.github.yulbax.erkin.ui.components.EmptyState
-import io.github.yulbax.erkin.ui.components.RenameDialog
+import io.github.yulbax.erkin.ui.components.NameField
 import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.SelectionBar
 import io.github.yulbax.erkin.ui.components.SwitchRow
@@ -99,7 +99,6 @@ import org.koin.compose.viewmodel.koinViewModel
 private sealed interface StrategyDialog {
     data object Add : StrategyDialog
     data class Edit(val card: StrategyCard) : StrategyDialog
-    data class Rename(val card: StrategyCard) : StrategyDialog
     data class Details(val id: Long) : StrategyDialog
     data object Search : StrategyDialog
 }
@@ -137,7 +136,6 @@ fun ByeDpi(viewModel: ByeDpiViewModel = koinViewModel()) {
                                 onDetails = { dialog = StrategyDialog.Details(card.id) },
                                 onTest = { viewModel.test(card.args) },
                                 onEdit = { dialog = StrategyDialog.Edit(card) },
-                                onRename = { dialog = StrategyDialog.Rename(card) },
                                 onPin = { viewModel.setPinned(card.id, !card.pinned) },
                                 onDelete = { viewModel.delete(card.id) }
                             )
@@ -187,21 +185,17 @@ fun ByeDpi(viewModel: ByeDpiViewModel = koinViewModel()) {
     when (val current = dialog) {
         StrategyDialog.Add -> StrategyEditor(
             initial = "",
+            initialName = null,
             onDismiss = { dialog = null },
-            onSave = { viewModel.save(it); dialog = null },
+            onSave = { _, args -> viewModel.save(args); dialog = null },
             onApply = { viewModel.apply(it); dialog = null }
         )
         is StrategyDialog.Edit -> StrategyEditor(
             initial = current.card.args,
+            initialName = current.card.name,
             onDismiss = { dialog = null },
-            onSave = { viewModel.edit(current.card, it); dialog = null },
+            onSave = { name, args -> viewModel.edit(current.card, name, args); dialog = null },
             onApply = null
-        )
-        is StrategyDialog.Rename -> RenameDialog(
-            current = current.card.name,
-            placeholder = "",
-            onDismiss = { dialog = null },
-            onSave = { viewModel.rename(current.card.id, it); dialog = null }
         )
         is StrategyDialog.Details -> ui.cards.firstOrNull { it.id == current.id }?.let { card ->
             DetailsSheet(card, onDismiss = { dialog = null })
@@ -330,7 +324,6 @@ private fun StrategyRow(
     onDetails: () -> Unit,
     onTest: () -> Unit,
     onEdit: () -> Unit,
-    onRename: () -> Unit,
     onPin: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -376,7 +369,7 @@ private fun StrategyRow(
         if (selecting) {
             Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
         } else {
-            StrategyMenu(card, idle, onDetails, onTest, onEdit, onRename, onPin, onDelete)
+            StrategyMenu(card, idle, onDetails, onTest, onEdit, onPin, onDelete)
         }
     }
 }
@@ -402,7 +395,6 @@ private fun StrategyMenu(
     onDetails: () -> Unit,
     onTest: () -> Unit,
     onEdit: () -> Unit,
-    onRename: () -> Unit,
     onPin: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -419,7 +411,6 @@ private fun StrategyMenu(
                 onClick = { open = false; onTest() }
             )
             DropdownMenuItem(text = { Text(stringResource(Res.string.byedpi_edit)) }, onClick = { open = false; onEdit() })
-            DropdownMenuItem(text = { Text(stringResource(Res.string.rename)) }, onClick = { open = false; onRename() })
             DropdownMenuItem(
                 text = { Text(stringResource(if (card.pinned) Res.string.byedpi_unpin else Res.string.byedpi_pin)) },
                 onClick = { open = false; onPin() }
@@ -432,26 +423,34 @@ private fun StrategyMenu(
 }
 
 @Composable
-private fun StrategyEditor(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit, onApply: ((String) -> Unit)?) {
+private fun StrategyEditor(
+    initial: String,
+    initialName: String?,
+    onDismiss: () -> Unit,
+    onSave: (name: String, args: String) -> Unit,
+    onApply: ((String) -> Unit)?
+) {
     var text by remember { mutableStateOf(initial) }
+    var name by remember { mutableStateOf(initialName.orEmpty()) }
+    val argsField: @Composable () -> Unit = {
+        TextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(stringResource(Res.string.byedpi_args_label)) },
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            colors = transparentFieldColors(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
+        )
+    }
     EditorDialog(
-        title = stringResource(if (initial.isEmpty()) Res.string.byedpi_add_strategy else Res.string.byedpi_edit),
+        title = stringResource(if (initialName == null) Res.string.byedpi_add_strategy else Res.string.byedpi_edit),
         onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.save), enabled = text.isNotBlank()) { onSave(text) },
+        confirm = DialogAction(stringResource(Res.string.save), enabled = text.isNotBlank()) { onSave(name, text) },
         secondary = onApply?.let { apply -> DialogAction(stringResource(Res.string.byedpi_apply), enabled = text.isNotBlank()) { apply(text) } }
     ) {
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            items = listOf {
-                TextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(stringResource(Res.string.byedpi_args_label)) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    colors = transparentFieldColors(),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
-                )
-            }
+            items = if (initialName == null) listOf(argsField) else listOf({ NameField(name, { name = it.replace("\n", "") }) }, argsField)
         )
     }
 }

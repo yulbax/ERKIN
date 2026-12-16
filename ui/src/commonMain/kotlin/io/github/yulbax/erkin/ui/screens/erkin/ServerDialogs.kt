@@ -3,7 +3,9 @@ package io.github.yulbax.erkin.ui.screens.erkin
 import io.github.yulbax.erkin.ui.components.NameField
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +20,9 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.res.*
-import io.github.yulbax.erkin.data.server.ServerEntity
+import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
+import io.github.yulbax.erkin.ui.components.LoginFields
+import io.github.yulbax.erkin.ui.viewmodel.ServerEdit
 import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.platform.PickedFile
@@ -27,17 +31,18 @@ import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 
 @Composable
 internal fun EditServerDialog(
-    server: ServerEntity,
+    edit: ServerEdit,
     onDismiss: () -> Unit,
-    onSave: (name: String, link: String) -> Unit
+    onSave: (name: String, link: String, login: OpenVpnLogin?) -> Unit
 ) {
-    var name by remember { mutableStateOf(server.name) }
-    var link by remember { mutableStateOf(server.link) }
+    var name by remember { mutableStateOf(edit.server.name) }
+    var link by remember { mutableStateOf(edit.link) }
+    var login by remember { mutableStateOf(edit.login) }
 
     EditorDialog(
         title = stringResource(Res.string.edit_server),
         onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.save)) { onSave(name, link) }
+        confirm = DialogAction(stringResource(Res.string.save)) { onSave(name, link, login) }
     ) {
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -50,6 +55,47 @@ internal fun EditServerDialog(
                         value = link,
                         onValueChange = { link = it },
                         label = { Text(stringResource(Res.string.share_link_label)) },
+                        colors = transparentFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            )
+        )
+        login?.let { current ->
+            Spacer(Modifier.height(12.dp))
+            LoginFields(current, { login = it })
+        }
+    }
+}
+
+@Composable
+internal fun EditSubscriptionDialog(
+    name: String,
+    placeholder: String,
+    link: String,
+    onDismiss: () -> Unit,
+    onSave: (name: String, link: String) -> Unit
+) {
+    var edited by remember { mutableStateOf(name) }
+    var url by remember { mutableStateOf(link) }
+
+    EditorDialog(
+        title = stringResource(Res.string.edit_subscription),
+        onDismiss = onDismiss,
+        confirm = DialogAction(stringResource(Res.string.save), enabled = url.isNotBlank()) { onSave(edited, url) }
+    ) {
+        GroupCard(
+            itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            items = listOf(
+                {
+                    NameField(edited, { edited = it.replace("\n", "") }, placeholder)
+                },
+                {
+                    TextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        label = { Text(stringResource(Res.string.subscription_link)) },
+                        singleLine = true,
                         colors = transparentFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )

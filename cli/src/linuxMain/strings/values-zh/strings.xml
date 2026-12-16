@@ -15,7 +15,6 @@
     <string name="tui_key_hide">隐藏/显示</string>
     <string name="tui_key_ungroup">解散分组</string>
     <string name="tui_key_new_chain">新建链</string>
-    <string name="tui_key_login">登录</string>
     <string name="tui_add_prompt">链接、订阅 URL 或文件路径</string>
     <string name="tui_search_prompt">搜索</string>
     <string name="tui_name_prompt">名称</string>

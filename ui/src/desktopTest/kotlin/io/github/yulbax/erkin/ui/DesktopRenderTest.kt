@@ -319,13 +319,13 @@ class DesktopRenderTest {
         }
         val actions = GroupActions(
             refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onStopTest = {}, onRefresh = {},
-            onAdd = {}, onRename = {}, onChangeLink = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
+            onAdd = {}, onEdit = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
         )
         render("server-groups", width = 420, height = 860) { MainScreen() }
         render("server-group-sheet", width = 420, height = 700) {
             val choices = ServerChoices(ServerTree(group.members, mapOf(group.id to runBlocking { repository.groups.first().single { it.id == group.id } })))
             ServerSheet(ServerFolder.Group(group.id), choices, ServerSheetMode.Manage(actions, ServerBulkActions({ _, _ -> }, {}, {}, { _, _ -> }, { false }, {})) { node, _, _, _ ->
-                ServerRow(node.server, isSelected = false, ServerActions({}, {}, null, {}, null, {}), onSelect = {}, onLongClick = {})
+                ServerRow(node.server, isSelected = false, ServerActions({}, {}, null, {}, {}), onSelect = {}, onLongClick = {})
             }, onDismiss = {})
         }
         render("move-to-group", width = 420, height = 600) { MoveToGroupDialog(listOf(group), onDismiss = {}, onNewGroup = {}, onGroup = {}) }
@@ -362,12 +362,12 @@ class DesktopRenderTest {
         )
         val actions = GroupActions(
             refreshing = emptySet(), waitingLists = emptySet(), onOpen = {}, onTest = { CompletableDeferred(null) }, onStopTest = {}, onRefresh = {},
-            onAdd = {}, onRename = {}, onChangeLink = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
+            onAdd = {}, onEdit = {}, onShare = {}, onUngroup = {}, onDelete = {}, onRulesEnabled = { _, _ -> }
         )
         val choices = ServerChoices(ServerTree(members, mapOf(subscription.id to subscription)))
         val sheet: @Composable () -> Unit = {
             ServerSheet(ServerFolder.Group(subscription.id), choices, ServerSheetMode.Manage(actions, ServerBulkActions({ _, _ -> }, {}, {}, { _, _ -> }, { false }, {})) { node, _, _, _ ->
-                ServerRow(node.server, isSelected = false, ServerActions({}, {}, null, {}, null, {}), onSelect = {}, onLongClick = {})
+                ServerRow(node.server, isSelected = false, ServerActions({}, {}, null, {}, {}), onSelect = {}, onLongClick = {})
             }, onDismiss = {})
         }
         val dialog: @Composable () -> Unit = {

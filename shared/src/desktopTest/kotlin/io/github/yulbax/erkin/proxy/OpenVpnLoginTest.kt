@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.proxy
 
 import io.github.yulbax.erkin.proxy.protocol.OpenVpn
+import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,6 +45,19 @@ class OpenVpnLoginTest {
         assertEquals(1, Regex("<auth-user-pass>").findAll(second).count())
         assertTrue("\"password\":\"new\"" in proxy)
         assertNull(OpenVpn.username(asking))
+    }
+
+    @Test
+    fun theLoginIsEditedApartFromTheConfig() {
+        val filled = OpenVpn.withLogin(asking, "user@example.org", "secret")
+        val config = OpenVpn.withoutLogin(filled)
+
+        assertEquals(OpenVpnLogin("user@example.org", "secret"), OpenVpn.login(filled))
+        assertFalse("<auth-user-pass>" in config)
+        assertEquals(filled, OpenVpn.withLogin(config, OpenVpnLogin(" user@example.org ", "secret")))
+        assertEquals(config, OpenVpn.withLogin(filled, OpenVpnLogin("", "")))
+        assertEquals(asking, OpenVpn.withoutLogin(asking))
+        assertEquals(OpenVpnLogin("", ""), OpenVpn.login(asking))
     }
 
     @Test

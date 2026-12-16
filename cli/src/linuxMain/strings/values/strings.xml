@@ -15,7 +15,6 @@
     <string name="tui_key_hide">hide/show</string>
     <string name="tui_key_ungroup">ungroup</string>
     <string name="tui_key_new_chain">new chain</string>
-    <string name="tui_key_login">login</string>
     <string name="tui_add_prompt">Link, subscription URL or file path</string>
     <string name="tui_search_prompt">Search</string>
     <string name="tui_name_prompt">Name</string>

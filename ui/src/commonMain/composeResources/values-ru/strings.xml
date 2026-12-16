@@ -191,7 +191,7 @@
     <string name="refresh_subscription">Обновить</string>
     <string name="subscription_exists_title">Подписка уже добавлена</string>
     <string name="subscription_exists_text">Её можно обновить или добавить копию со своими скрытыми серверами и режимом «Вся группа».</string>
-    <string name="subscription_link_change">Изменить ссылку</string>
+    <string name="edit_subscription">Изменить подписку</string>
     <string name="subscription_link">Ссылка подписки</string>
     <string name="subscription_link_taken">Эта ссылка уже используется другой подпиской.</string>
     <string name="subscription_add_copy">Добавить копию</string>
@@ -492,8 +492,6 @@
     <string name="login_password">Пароль</string>
     <string name="login_show_password">Показать пароль</string>
     <string name="login_hide_password">Скрыть пароль</string>
-    <string name="login_menu">Логин и пароль</string>
-    <string name="login_edit_hint">Логин и пароль, с которыми подключается этот сервер.</string>
     <string name="login_wrong">Неправильный логин или пароль.</string>
     <string name="server_ping_login_rejected">ошибка входа</string>
     <string name="server_ping_access_denied">доступ запрещён</string>

@@ -15,7 +15,6 @@
     <string name="tui_key_hide">gizle/göster</string>
     <string name="tui_key_ungroup">grubu dağıt</string>
     <string name="tui_key_new_chain">yeni zincir</string>
-    <string name="tui_key_login">giriş</string>
     <string name="tui_add_prompt">Bağlantı, abonelik URL\'si veya dosya yolu</string>
     <string name="tui_search_prompt">Ara</string>
     <string name="tui_name_prompt">Ad</string>

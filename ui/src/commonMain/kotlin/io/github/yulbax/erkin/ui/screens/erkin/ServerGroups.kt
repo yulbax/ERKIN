@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.MoreVert
@@ -98,8 +98,7 @@ internal class GroupActions(
     val onStopTest: () -> Unit,
     val onRefresh: (Long) -> Unit,
     val onAdd: (Long) -> Unit,
-    val onRename: (Long) -> Unit,
-    val onChangeLink: (Long) -> Unit,
+    val onEdit: (Long) -> Unit,
     val onShare: (Long) -> Unit,
     val onUngroup: (Long) -> Unit,
     val onDelete: (Long) -> Unit,
@@ -506,13 +505,14 @@ private fun GroupMenuItems(item: ServerNode.Group, actions: GroupActions, withRe
             close()
         }
     }
-    IconMenuItem(Res.string.rename, Icons.Default.DriveFileRenameOutline) {
-        actions.onRename(id)
-        close()
-    }
     if (item.kind is GroupKind.Subscription) {
-        IconMenuItem(Res.string.subscription_link_change, Icons.Default.Link, enabled = id !in actions.refreshing) {
-            actions.onChangeLink(id)
+        IconMenuItem(Res.string.edit, Icons.Default.Edit, enabled = id !in actions.refreshing) {
+            actions.onEdit(id)
+            close()
+        }
+    } else {
+        IconMenuItem(Res.string.rename, Icons.Default.DriveFileRenameOutline) {
+            actions.onEdit(id)
             close()
         }
     }

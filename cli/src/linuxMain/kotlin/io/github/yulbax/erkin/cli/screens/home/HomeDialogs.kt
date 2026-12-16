@@ -17,13 +17,18 @@ import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
 import io.github.yulbax.erkin.ui.viewmodel.LoginRequest
+import io.github.yulbax.erkin.ui.viewmodel.ServerEdit
 
 internal sealed interface HomeDialog {
-    class Edit(val server: ServerEntity) : HomeDialog {
-        var name: String = server.name
-        var link: String = server.link
+    class Edit(val edit: ServerEdit) : HomeDialog {
+        var name: String = edit.server.name
+        var link: String = edit.link
+        var login: OpenVpnLogin? = edit.login
     }
+
+    class Subscription(val id: Long, var name: String, var link: String) : HomeDialog
 
     class Chain(val editor: ChainEditor) : HomeDialog
 
@@ -47,12 +52,28 @@ private fun TuiFrame.sessionDialog(session: HomeSession, current: HomeDialog) {
     when (current) {
         is HomeDialog.Edit -> {
             val save = {
-                session.models.servers.update(current.server, current.name, current.link)
+                session.models.servers.save(current.edit, current.name, current.link, current.login)
                 close()
             }
             dialog("edit", Tr(Text.edit_server), close, Tr(Text.save) to save, Tr(Text.cancel) to close) {
                 textField("edit.name", current.name, { current.name = it }, label = Tr(Text.name_label), onSubmit = save)
                 textField("edit.link", current.link, { current.link = it }, label = Tr(Text.share_link_label), onSubmit = save)
+                current.login?.let { login ->
+                    textField("edit.username", login.username, { current.login = login.copy(username = it.replace("\n", "")) }, label = Tr(Text.login_username), onSubmit = save)
+                    textField("edit.password", login.password, { current.login = login.copy(password = it.replace("\n", "")) }, label = Tr(Text.login_password), masked = true, onSubmit = save)
+                }
+            }
+        }
+        is HomeDialog.Subscription -> {
+            val save = {
+                if (current.link.isNotBlank()) {
+                    session.models.servers.editSubscription(current.id, current.name, current.link)
+                    close()
+                }
+            }
+            dialog("subscription", Tr(Text.edit_subscription), close, Tr(Text.save) to save, Tr(Text.cancel) to close) {
+                textField("subscription.name", current.name, { current.name = it.replace("\n", "") }, label = Tr(Text.name_label), onSubmit = save)
+                textField("subscription.link", current.link, { current.link = it.replace("\n", "") }, label = Tr(Text.subscription_link), onSubmit = save)
             }
         }
         is HomeDialog.Chain -> {
@@ -80,8 +101,7 @@ private fun TuiFrame.modelDialogs(session: HomeSession) {
         val form = session.loginForm?.takeIf { it.request === login } ?: LoginForm(login).also { session.loginForm = it }
         val hint = when {
             login is LoginRequest.NewServer -> Text.login_openvpn_hint
-            login is LoginRequest.Existing && login.rejected -> Text.login_wrong
-            else -> Text.login_edit_hint
+            else -> Text.login_wrong
         }
         val submit = { if (form.username.isNotBlank() && form.password.isNotEmpty()) servers.submitLogin(form.username, form.password) }
         val confirmLabel = if (login is LoginRequest.NewServer) Text.add else Text.save

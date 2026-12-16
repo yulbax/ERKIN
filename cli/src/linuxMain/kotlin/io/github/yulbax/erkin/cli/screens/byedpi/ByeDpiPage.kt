@@ -44,7 +44,6 @@ private enum class StrategyPageKey(val char: Char, val label: (ByeDpiView) -> Te
 private enum class StrategyRowKey(val char: Char, val label: Text, val brief: Boolean, val act: ByeDpiSession.(ByeDpiView, StrategyCard) -> Unit) {
     TEST_ONE('T', Text.byedpi_test, true, { view, card -> testOne(view, card) }),
     EDIT('e', Text.edit, false, { _, card -> edit(card) }),
-    RENAME('r', Text.rename, false, { _, card -> rename(card) }),
     PIN('p', Text.byedpi_pin, false, { _, card -> togglePin(card) }),
     DETAILS('i', Text.byedpi_details, false, { _, card -> openDetails(card) }),
     DELETE('d', Text.delete, false, { _, card -> delete(card) });

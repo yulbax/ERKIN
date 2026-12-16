@@ -45,6 +45,29 @@ class ByeDpiHistoryTest {
     }
 
     @Test
+    fun editingAStrategyChangesItsNameAndArgumentsTogether() = runBlocking {
+        history.remember("-a")
+        val id = history.entries.first().single().id
+
+        history.edit(id, "-a", "  Mine  ", activeIn = null)
+        assertEquals(listOf("-a" to "Mine"), history.entries.first().map { it.args to it.name })
+
+        history.edit(id, "-b", "Other", activeIn = null)
+        assertEquals(listOf("-b" to "Other"), history.entries.first().map { it.args to it.name })
+    }
+
+    @Test
+    fun editingTheActiveStrategyAppliesItToTheProfile() = runBlocking {
+        use("-a")
+        val id = history.entries.first().single { it.args == "-a" }.id
+
+        history.edit(id, "-c", "", activeIn = profiles.active().id)
+
+        assertEquals("-c", profiles.active().byeDpiArgs)
+        assertEquals(listOf("-c"), history.entries.first().map { it.args })
+    }
+
+    @Test
     fun onlyRecentUnpinnedArgumentsAreKept() = runBlocking {
         use("-pinned")
         history.setPinned(history.entries.first().single().id, true)

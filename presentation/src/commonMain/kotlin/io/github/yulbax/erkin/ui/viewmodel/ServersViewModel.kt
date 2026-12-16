@@ -25,7 +25,9 @@ import io.github.yulbax.erkin.data.server.SubscriptionRefusal
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
+import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.proxy.protocol.OpenVpn
+import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
 import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.util.redactSensitiveData
 import io.github.yulbax.erkin.vpn.core.ProbeResult
@@ -55,9 +57,16 @@ import io.github.yulbax.erkin.vpn.TestProgress
 sealed interface LoginRequest {
     class NewServer(val raw: String, val fileName: String?, val groupId: Long?) : LoginRequest
 
-    class Existing(val server: ServerEntity, val rejected: Boolean) : LoginRequest {
+    class Existing(val server: ServerEntity) : LoginRequest {
         val username: String get() = OpenVpn.username(server.link).orEmpty()
     }
+}
+
+class ServerEdit(val server: ServerEntity) {
+    val login: OpenVpnLogin? = OpenVpn.login(server.link).takeIf { server.protocol == ProxyProtocol.OPENVPN }
+    val link: String = if (login != null) OpenVpn.withoutLogin(server.link) else server.link
+
+    fun linkWith(edited: String, login: OpenVpnLogin?): String = login?.let { OpenVpn.withLogin(edited, it) } ?: edited
 }
 
 class ExistingSubscriptionRequest(val raw: String, val fileName: String?, val groupId: Long?)
@@ -240,10 +249,6 @@ class ServersViewModel(
 
     private suspend fun addTarget(groupId: Long?): AddTarget = groupId?.let(AddTarget::Group) ?: AddTarget.Main(newGroupName())
 
-    fun editLogin(server: ServerEntity) {
-        _login.value = LoginRequest.Existing(server, rejected = false)
-    }
-
     fun submitLogin(username: String, password: String) {
         val request = _login.value ?: return
         _login.value = null
@@ -260,7 +265,7 @@ class ServersViewModel(
     private suspend fun askLogin(id: Long) {
         if (_login.value != null || !questioned.add(id)) return
         val server = serverRepository.servers.first().firstOrNull { it.id == id } ?: return
-        if (_login.value == null) _login.value = LoginRequest.Existing(server, rejected = true)
+        if (_login.value == null) _login.value = LoginRequest.Existing(server)
     }
 
     fun cancelLogin() {
@@ -303,7 +308,12 @@ class ServersViewModel(
         }
     }
 
-    fun update(server: ServerEntity, name: String, link: String) {
+    fun save(edit: ServerEdit, name: String, link: String, login: OpenVpnLogin?) {
+        if (login != null) questioned -= edit.server.id
+        update(edit.server, name, edit.linkWith(link, login))
+    }
+
+    private fun update(server: ServerEntity, name: String, link: String) {
         viewModelScope.launch(Dispatchers.IO) {
             handleResult("edit server", serverRepository.update(server, name, link))
         }
@@ -321,11 +331,12 @@ class ServersViewModel(
         }
     }
 
-    fun changeSubscriptionUrl(id: Long, url: String) {
+    fun editSubscription(id: Long, name: String, url: String) {
         if (id in _refreshing.value) return
         _refreshing.value += id
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                serverRepository.renameGroup(id, name)
                 val result = serverRepository.changeSubscriptionUrl(id, url)
                 if (result is ServerOperationResult.SubscriptionExists) {
                     log.i(TAG, "subscription link change: the link belongs to another subscription")

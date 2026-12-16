@@ -189,7 +189,7 @@
     <string name="refresh_subscription">Yangilash</string>
     <string name="subscription_exists_title">Obuna allaqachon qoʻshilgan</string>
     <string name="subscription_exists_text">Uni yangilash yoki oʻz yashirin serverlari va «Butun guruh» rejimi bilan nusxasini qoʻshish mumkin.</string>
-    <string name="subscription_link_change">Havolani oʻzgartirish</string>
+    <string name="edit_subscription">Obunani tahrirlash</string>
     <string name="subscription_link">Obuna havolasi</string>
     <string name="subscription_link_taken">Bu havola boshqa obunada ishlatilmoqda.</string>
     <string name="subscription_add_copy">Nusxa qoʻshish</string>
@@ -474,8 +474,6 @@
     <string name="login_password">Parol</string>
     <string name="login_show_password">Parolni koʻrsatish</string>
     <string name="login_hide_password">Parolni yashirish</string>
-    <string name="login_menu">Login va parol</string>
-    <string name="login_edit_hint">Bu server ulanishda foydalanadigan login va parol.</string>
     <string name="login_wrong">Login yoki parol notoʻgʻri.</string>
     <string name="server_ping_login_rejected">kirish xatosi</string>
     <string name="server_ping_access_denied">ruxsat yoʻq</string>

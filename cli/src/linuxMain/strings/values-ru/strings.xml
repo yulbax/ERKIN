@@ -15,7 +15,6 @@
     <string name="tui_key_hide">скрыть/показать</string>
     <string name="tui_key_ungroup">разгруппировать</string>
     <string name="tui_key_new_chain">новая цепочка</string>
-    <string name="tui_key_login">логин</string>
     <string name="tui_add_prompt">Ссылка, подписка или путь к файлу</string>
     <string name="tui_search_prompt">Поиск</string>
     <string name="tui_name_prompt">Название</string>

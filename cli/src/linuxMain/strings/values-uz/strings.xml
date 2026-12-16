@@ -15,7 +15,6 @@
     <string name="tui_key_hide">yashirish/ko\'rsatish</string>
     <string name="tui_key_ungroup">guruhni tarqatish</string>
     <string name="tui_key_new_chain">yangi zanjir</string>
-    <string name="tui_key_login">kirish</string>
     <string name="tui_add_prompt">Havola, obuna URL yoki fayl yo\'li</string>
     <string name="tui_search_prompt">Qidiruv</string>
     <string name="tui_name_prompt">Nomi</string>

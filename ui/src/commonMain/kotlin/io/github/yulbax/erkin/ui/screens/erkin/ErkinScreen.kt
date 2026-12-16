@@ -70,13 +70,13 @@ import io.github.yulbax.erkin.data.server.SubscriptionRefusal
 import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.RenameDialog
-import io.github.yulbax.erkin.ui.components.SubscriptionLinkDialog
 import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.screens.chains.ChainDialog
 import io.github.yulbax.erkin.ui.platform.rememberLocalNetworkRequest
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 import io.github.yulbax.erkin.ui.platform.rememberVpnStartRequest
 import io.github.yulbax.erkin.ui.viewmodel.ServerError
+import io.github.yulbax.erkin.ui.viewmodel.ServerEdit
 import io.github.yulbax.erkin.ui.viewmodel.ChainsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ErkinUiState
@@ -133,8 +133,7 @@ fun ErkinScreen(
     var editingChain by remember { mutableStateOf<ServerEntity?>(null) }
     var deleting by remember { mutableStateOf<List<ServerEntity>?>(null) }
     var sheetId by remember { mutableStateOf<Long?>(null) }
-    var renamingId by remember { mutableStateOf<Long?>(null) }
-    var linkingId by remember { mutableStateOf<Long?>(null) }
+    var editingGroupId by remember { mutableStateOf<Long?>(null) }
     val selection = rememberSelection(servers.servers.map { it.id })
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val found = query?.takeIf { it.isNotBlank() }?.let(servers::search)
@@ -219,15 +218,13 @@ fun ErkinScreen(
             onStopTest = serversViewModel::stopTest,
             onRefresh = serversViewModel::refreshSubscription,
             onAdd = { adding = AddRequest(groupId = it) },
-            onRename = { renamingId = it },
-            onChangeLink = { linkingId = it },
+            onEdit = { editingGroupId = it },
             onShare = { id -> shareText(servers, id)?.let { sharer.shareText(it, shareChooserTitle) } },
             onUngroup = serversViewModel::dissolveGroup,
             onDelete = { id -> deleting = servers.servers.filter { it.groupId == id } },
             onRulesEnabled = serversViewModel::setSubscriptionRulesEnabled
         ),
         onRemoveFromGroup = { serversViewModel.removeFromGroup(listOf(it.id)) },
-        onEditLogin = serversViewModel::editLogin,
         snackbarHostState = snackbarHostState,
         selection = selection,
         bulk = bulk,
@@ -299,45 +296,41 @@ fun ErkinScreen(
         )
     }
 
-    renamingId?.let { id ->
+    editingGroupId?.let { id ->
         val stored = servers.groups[id]
-        if (stored == null) {
-            LaunchedEffect(id) { renamingId = null }
-        } else {
-            RenameDialog(
-                current = stored.name.orEmpty(),
-                placeholder = stored.title ?: stored.url?.let(ServerGroupEntity::hostOf) ?: stored.name.orEmpty(),
-                onDismiss = { renamingId = null },
-                onSave = { name ->
-                    serversViewModel.renameGroup(id, name)
-                    renamingId = null
+        val url = stored?.url
+        val placeholder = stored?.title ?: url?.let(ServerGroupEntity::hostOf) ?: stored?.name.orEmpty()
+        when {
+            stored == null -> LaunchedEffect(id) { editingGroupId = null }
+            url != null -> EditSubscriptionDialog(
+                name = stored.name.orEmpty(),
+                placeholder = placeholder,
+                link = url,
+                onDismiss = { editingGroupId = null },
+                onSave = { name, link ->
+                    serversViewModel.editSubscription(id, name, link)
+                    editingGroupId = null
                 }
             )
-        }
-    }
-
-    linkingId?.let { id ->
-        val url = servers.groups[id]?.url
-        if (url == null) {
-            LaunchedEffect(id) { linkingId = null }
-        } else {
-            SubscriptionLinkDialog(
-                current = url,
-                onDismiss = { linkingId = null },
-                onSave = { link ->
-                    serversViewModel.changeSubscriptionUrl(id, link)
-                    linkingId = null
+            else -> RenameDialog(
+                current = stored.name.orEmpty(),
+                placeholder = placeholder,
+                onDismiss = { editingGroupId = null },
+                onSave = { name ->
+                    serversViewModel.renameGroup(id, name)
+                    editingGroupId = null
                 }
             )
         }
     }
 
     editing?.let { server ->
+        val edit = remember(server) { ServerEdit(server) }
         EditServerDialog(
-            server = server,
+            edit = edit,
             onDismiss = { editing = null },
-            onSave = { name, link ->
-                serversViewModel.update(server, name, link)
+            onSave = { name, link, login ->
+                serversViewModel.save(edit, name, link, login)
                 editing = null
             }
         )
@@ -390,8 +383,7 @@ fun ErkinScreen(
             hint = stringResource(
                 when {
                     request is LoginRequest.NewServer -> Res.string.login_openvpn_hint
-                    request is LoginRequest.Existing && request.rejected -> Res.string.login_wrong
-                    else -> Res.string.login_edit_hint
+                    else -> Res.string.login_wrong
                 }
             ),
             confirmLabel = stringResource(if (request is LoginRequest.NewServer) Res.string.add else Res.string.save),
@@ -482,7 +474,6 @@ internal class ErkinScreenContent(
     val onDelete: (ServerEntity) -> Unit,
     val groups: GroupActions,
     val onRemoveFromGroup: (ServerEntity) -> Unit,
-    val onEditLogin: (ServerEntity) -> Unit,
     val snackbarHostState: SnackbarHostState,
     val selection: Selection,
     val bulk: ServerBulkActions,

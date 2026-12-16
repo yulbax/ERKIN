@@ -15,7 +15,6 @@
     <string name="tui_key_hide">پنهان/نمایش</string>
     <string name="tui_key_ungroup">لغو گروه</string>
     <string name="tui_key_new_chain">زنجیره جدید</string>
-    <string name="tui_key_login">ورود</string>
     <string name="tui_add_prompt">پیوند، نشانی اشتراک یا مسیر فایل</string>
     <string name="tui_search_prompt">جستجو</string>
     <string name="tui_name_prompt">نام</string>
