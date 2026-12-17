@@ -56,6 +56,11 @@ dependencies {
     if (desktopOs == "windows") implementation(libs.jna)
 }
 
+tasks.test {
+    systemProperty("user.home", temporaryDir.resolve("home").path)
+    environment("APPDATA", temporaryDir.resolve("appdata").path)
+}
+
 val bundledResourcesDir = layout.buildDirectory.dir("bundled-resources")
 
 object WindowsSdk {

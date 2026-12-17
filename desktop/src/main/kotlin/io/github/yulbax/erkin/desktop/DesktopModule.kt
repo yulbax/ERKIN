@@ -143,7 +143,7 @@ val desktopModule = module {
             own = DesktopPaths.ownApp,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             hostProcesses = { ruled -> get<DesktopService>().running()?.processes(ruled).orEmpty() },
-            programs = get()
+            programs = get<DesktopPrograms>()
         )
     }
 
