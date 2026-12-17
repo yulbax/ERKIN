@@ -28,7 +28,7 @@ class CatalogCodecTest {
             listOf(CatalogSource.Geo(GeoRuleType.GEOSITE, "telegram"), CatalogSource.Geo(GeoRuleType.GEOIP, "telegram")),
             builtInCatalog.ruleSet("telegram")?.sources
         )
-        assertTrue(builtInCatalog.ruleSet("telegram")?.isPreset == true)
+        assertFalse(builtInCatalog.ruleSet("telegram")?.downloadable == true)
         assertEquals("category-ru", builtInCatalog.countrySites("RU"))
     }
 
@@ -66,7 +66,7 @@ class CatalogCodecTest {
     }
 
     @Test
-    fun setsOfGeoEntriesOnlyArePresetsAndHiddenOnesAreNotOffered() {
+    fun everyShownSetIsAPresetAndSetsWithListsAreDownloadable() {
         val catalog = CatalogCodec.decode(
             """
             {"groups":[{"id":"ads","names":{"en":"Ads"}}],
@@ -80,16 +80,17 @@ class CatalogCodecTest {
         )!!
         val group = catalog.groups.single()
 
-        assertEquals(listOf("a", "b"), catalog.presets(group).map { it.id })
-        assertEquals(listOf("list"), catalog.offered(group).map { it.id })
-        assertEquals(listOf(group to catalog.presets(group)), catalog.presetGroups)
+        assertEquals(listOf("a", "b", "list"), catalog.presetGroups.single().second.map { it.id })
+        assertEquals(group, catalog.group("ads"))
         assertEquals("a", catalog.preset(RuleMatch.CATALOG, "a")?.id)
-        assertNull(catalog.preset(RuleMatch.CATALOG, "list"))
+        assertEquals("list", catalog.preset(RuleMatch.CATALOG, "list")?.id)
+        assertTrue(catalog.ruleSet("list")?.downloadable == true)
+        assertFalse(catalog.ruleSet("a")?.downloadable == true)
         assertNull(catalog.preset(RuleMatch.RULE_SET, "a"))
         assertTrue(catalog.lacks(RuleMatch.CATALOG, "missing"))
         assertFalse(catalog.lacks(RuleMatch.CATALOG, "old"))
         assertFalse(catalog.lacks(RuleMatch.RULE_SET, "missing"))
-        assertEquals(listOf("a", "b"), catalog.findPresets(" ADS ").single().second.map { it.id })
+        assertEquals(listOf("a", "b", "list"), catalog.findPresets(" ADS ").single().second.map { it.id })
         assertEquals(listOf("a"), catalog.findPresets("alp").single().second.map { it.id })
         assertEquals(emptyList<Any>(), catalog.findPresets("nothing"))
         assertEquals("Old", catalog.ruleSet("old")?.name)

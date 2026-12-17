@@ -15,6 +15,8 @@ enum class GeoBase(val wire: String, val fileName: String, private val release: 
         private const val RELEASE_URL = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/"
 
         fun fromWire(value: String?): GeoBase? = entries.firstOrNull { it.wire == value }
+
+        fun listed(present: Set<GeoBase>): List<GeoBase> = entries.filter { it.hasCodes || it in present }
     }
 }
 

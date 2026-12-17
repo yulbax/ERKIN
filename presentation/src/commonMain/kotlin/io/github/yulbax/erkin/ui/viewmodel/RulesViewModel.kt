@@ -52,7 +52,7 @@ class RulesViewModel(
 
     val geo = GeoChoices(geoDatabase, commandBus, viewModelScope)
 
-    val presets = PresetChoices(catalogStore, viewModelScope)
+    val presets = PresetChoices(catalogStore, library, viewModelScope)
 
     val catalog: StateFlow<Catalog> = presets.catalog
 

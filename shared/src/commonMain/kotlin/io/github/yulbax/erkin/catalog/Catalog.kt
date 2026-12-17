@@ -37,7 +37,7 @@ data class CatalogRuleSet(
 
     val geoNeeds: List<GeoNeed> get() = sources.filterIsInstance<CatalogSource.Geo>().mapNotNull { it.type.need(it.code) }
 
-    val isPreset: Boolean get() = sources.isNotEmpty() && sources.all { it is CatalogSource.Geo }
+    val downloadable: Boolean get() = lists.isNotEmpty()
 
     internal fun matches(query: String): Boolean =
         name.lowercase().contains(query) || sources.any { it is CatalogSource.Geo && query in it.code }
@@ -62,16 +62,14 @@ data class Catalog(
 
     fun countrySites(code: String): String? = countries[code.uppercase()]
 
-    fun offered(group: CatalogGroup): List<CatalogRuleSet> = shown(group).filterNot { it.isPreset }
-
-    fun presets(group: CatalogGroup): List<CatalogRuleSet> = shown(group).filter { it.isPreset }
+    fun group(id: String): CatalogGroup? = groups.firstOrNull { it.id == id }
 
     val presetGroups: List<Pair<CatalogGroup, List<CatalogRuleSet>>>
-        get() = groups.map { it to presets(it) }.filter { it.second.isNotEmpty() }
+        get() = groups.map { it to shown(it) }.filter { it.second.isNotEmpty() }
 
     fun lacks(match: RuleMatch, value: String): Boolean = match == RuleMatch.CATALOG && ruleSet(value) == null
 
-    fun preset(match: RuleMatch, value: String): CatalogRuleSet? = ruleSet(value)?.takeIf { match == RuleMatch.CATALOG && it.isPreset }
+    fun preset(match: RuleMatch, value: String): CatalogRuleSet? = ruleSet(value)?.takeIf { match == RuleMatch.CATALOG }
 
     fun findPresets(query: String): List<Pair<CatalogGroup, List<CatalogRuleSet>>> {
         val wanted = query.trim().lowercase()

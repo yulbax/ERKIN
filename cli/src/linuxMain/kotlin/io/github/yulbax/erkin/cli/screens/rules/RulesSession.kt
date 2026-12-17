@@ -17,6 +17,7 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.rulelist.RuleListState
+import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.AppSearch
 import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
@@ -48,15 +49,13 @@ internal class RulesView(
         rule.app?.let { id -> apps.firstOrNull { it.packageName == id }?.name ?: executableName(id) }
 
     fun failed(rule: RoutingRuleEntity): Boolean =
-        stateOf(rule)?.let { !it.downloading && it.error != null } == true || lacks(rule)
+        stateOf(rule)?.failed == true || lacks(rule)
 
     private fun lacks(rule: RoutingRuleEntity): Boolean = RuleMatch.fromWire(rule.type)?.let { catalog.lacks(it, rule.value) } == true
 
     fun scopeOf(rule: RoutingRuleEntity): String =
         listOfNotNull(
-            RuleMatch.fromWire(rule.type)?.let { match ->
-                Tr(Text.rule_catalog_missing).takeIf { lacks(rule) } ?: catalog.preset(match, rule.value)?.let { Tr(Text.rule_preset_parts, presetParts(it)) } ?: Tr(match.shortLabel)
-            },
+            RuleMatch.fromWire(rule.type)?.let { match -> RuleOrigin.of(match, rule.value, catalog).text() },
             appNameOf(rule)
         )
             .joinToString(SCOPE_SEPARATOR)

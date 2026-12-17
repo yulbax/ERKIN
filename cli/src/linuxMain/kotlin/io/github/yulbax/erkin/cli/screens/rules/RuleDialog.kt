@@ -177,10 +177,12 @@ private fun TuiFrame.presetChoice(draft: RuleDraft, env: RuleEnvironment, naviga
         }
         return
     }
+    val downloads = env.presets.downloads.value
     val chosen = presets.indexOfFirst { it.second.id == draft.value }
     val choose = {
         val options = presets.map { (group, set) ->
-            ChoiceOption("${group.title()} · ${set.name}") {
+            ChoiceOption("${group.title()} · ${set.name}", presetFetchNote(set, downloads[set.id])) {
+                env.presets.fetch(set)
                 draft.match = RuleMatch.CATALOG
                 draft.value = set.id
                 if (draft.isNew) {
@@ -193,7 +195,7 @@ private fun TuiFrame.presetChoice(draft: RuleDraft, env: RuleEnvironment, naviga
     }
     val set = presets.getOrNull(chosen)?.second
     pickField(RULE_PRESET_KEY, Tr(Text.rule_preset), set?.name ?: Tr(Text.rule_search_presets), choose)
-    if (set != null) note(presetParts(set), Look.Foreground(theme.onSurfaceVariant))
+    if (set != null) note(presetFetchNote(set, downloads[set.id]) ?: presetParts(set), Look.Foreground(theme.onSurfaceVariant))
 }
 
 private class GeoOption(val code: String, val note: String? = null)

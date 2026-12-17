@@ -52,7 +52,9 @@ data class RuleListState(
     val entries: Long = 0,
     val error: RuleListError? = null,
     val downloading: Boolean = false
-)
+) {
+    val failed: Boolean get() = !downloading && error != null
+}
 
 class RuleListDatabase(
     private val store: RuleListStore,

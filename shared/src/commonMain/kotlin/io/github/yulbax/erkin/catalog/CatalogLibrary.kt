@@ -36,7 +36,7 @@ class CatalogLibrary(
     private val dao get() = database.catalogSetDao()
     private val downloading = MutableStateFlow(emptySet<String>())
 
-    val added: Flow<List<CatalogRuleSet>> = combine(dao.observeIds(), catalog) { ids, current -> ids.mapNotNull(current::ruleSet).filterNot { it.isPreset } }
+    val added: Flow<List<CatalogRuleSet>> = combine(dao.observeIds(), catalog) { ids, current -> ids.mapNotNull(current::ruleSet).filter { it.downloadable } }
 
     val managedLists: Flow<Set<ManagedList>> = added.map { sets -> sets.flatMapTo(HashSet()) { it.lists } }.distinctUntilChanged()
 

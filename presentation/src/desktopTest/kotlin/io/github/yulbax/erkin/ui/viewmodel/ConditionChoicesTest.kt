@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.ui.viewmodel
 
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogCodec
+import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoCode
 import io.github.yulbax.erkin.geodata.GeoInventory
@@ -31,8 +32,9 @@ class ConditionChoicesTest {
         current: RuleCondition? = null,
         catalog: Catalog = this.catalog,
         load: PresetLoad = PresetLoad.IDLE,
-        inventory: GeoInventory = this.inventory
-    ) = ConditionChoices(current, catalog, load, inventory, countries)
+        inventory: GeoInventory = this.inventory,
+        downloads: Map<String, CatalogSetState> = emptyMap()
+    ) = ConditionChoices(current, catalog, load, inventory, countries, downloads)
 
     @Test
     fun theFirstLevelOffersPresetsAndEveryKind() {
@@ -66,11 +68,17 @@ class ConditionChoicesTest {
     }
 
     @Test
-    fun thePresetsPageGroupsPresetsAndLeavesOutDownloadedSets() {
+    fun thePresetsPageGroupsEveryPresetAndCarriesListDownloads() {
+        val downloading = CatalogSetState(ready = false, downloading = true, updatedAt = null)
+        val rows = choices(downloads = mapOf("list" to downloading)).rows(ConditionPage.Presets, "")
+
         assertEquals(
-            listOf("group:services", "preset:telegram", "group:ads", "preset:ads"),
-            choices().rows(ConditionPage.Presets, "").map { it.key }
+            listOf("group:services", "preset:telegram", "group:ads", "preset:ads", "preset:list"),
+            rows.map { it.key }
         )
+        assertEquals(downloading, rows.filterIsInstance<ConditionRow.Preset>().single { it.set.id == "list" }.download)
+        assertEquals(listOf(PresetFetch.NONE, PresetFetch.NONE, PresetFetch.DOWNLOADING), rows.filterIsInstance<ConditionRow.Preset>().map { it.fetch })
+        assertEquals(PresetFetch.ON_PICK, choices().rows(ConditionPage.Presets, "").filterIsInstance<ConditionRow.Preset>().single { it.set.id == "list" }.fetch)
         assertEquals(listOf("group:ads", "preset:ads"), choices().rows(ConditionPage.Presets, "ads").map { it.key })
     }
 

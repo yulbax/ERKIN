@@ -63,15 +63,14 @@ class RuleSetsViewModel(
     val usage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byRuleSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
-    val presets = PresetChoices(catalogStore, viewModelScope)
+    val presets = PresetChoices(catalogStore, library, viewModelScope)
 
     val catalog: StateFlow<Catalog> = presets.catalog
 
     val catalogSets: StateFlow<List<CatalogRuleSet>> =
         library.added.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
-    val catalogStates: StateFlow<Map<String, CatalogSetState>> =
-        library.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
+    val catalogStates: StateFlow<Map<String, CatalogSetState>> = presets.downloads
 
     val catalogUsage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byCatalogSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
@@ -82,14 +81,6 @@ class RuleSetsViewModel(
         viewModelScope.launch {
             val result = ruleListDatabase.add(source, name?.trim()?.takeIf { it.isNotEmpty() })
             if (result.isSuccess) commandBus.reload()
-            onResult(result.exceptionOrNull())
-        }
-    }
-
-    fun addCatalogSet(set: CatalogRuleSet, onResult: (Throwable?) -> Unit) {
-        viewModelScope.launch {
-            val result = library.add(set)
-            commandBus.reload()
             onResult(result.exceptionOrNull())
         }
     }

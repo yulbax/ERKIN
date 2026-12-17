@@ -26,8 +26,6 @@
     <string name="tui_program_prompt">مسیر برنامه</string>
     <string name="tui_filter_title">فیلتر بر اساس کانال</string>
     <string name="tui_key_move">جابه‌جایی</string>
-    <string name="tui_key_catalog">فهرست</string>
-    <string name="tui_rule_sets_empty">برای دانلود مجموعه از فهرست %1$s و برای افزودن مجموعهٔ خودتان با پیوند %2$s را بزنید.</string>
     <string name="tui_delete_prompt">«%1$s» حذف شود؟ این کار قابل بازگشت نیست.</string>
     <string name="tui_key_level">سطح</string>
     <string name="tui_key_scroll">پیمایش</string>

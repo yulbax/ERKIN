@@ -26,8 +26,6 @@
     <string name="tui_program_prompt">Dastur yo\'li</string>
     <string name="tui_filter_title">Kanal bo\'yicha filtr</string>
     <string name="tui_key_move">ko\'chirish</string>
-    <string name="tui_key_catalog">katalog</string>
-    <string name="tui_rule_sets_empty">Katalogdan toʻplam yuklash uchun %1$s, oʻzingiznikini havola orqali qoʻshish uchun %2$s tugmasini bosing.</string>
     <string name="tui_delete_prompt">“%1$s” o‘chirilsinmi? Buni bekor qilib bo‘lmaydi.</string>
     <string name="tui_key_level">daraja</string>
     <string name="tui_key_scroll">aylantirish</string>

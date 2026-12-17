@@ -26,8 +26,6 @@
     <string name="tui_program_prompt">程序路径</string>
     <string name="tui_filter_title">按通道筛选</string>
     <string name="tui_key_move">移动</string>
-    <string name="tui_key_catalog">目录</string>
-    <string name="tui_rule_sets_empty">按 %1$s 从目录下载规则集，或按 %2$s 通过链接添加自己的规则集。</string>
     <string name="tui_delete_prompt">删除“%1$s”?此操作无法撤销。</string>
     <string name="tui_key_level">级别</string>
     <string name="tui_key_scroll">滚动</string>

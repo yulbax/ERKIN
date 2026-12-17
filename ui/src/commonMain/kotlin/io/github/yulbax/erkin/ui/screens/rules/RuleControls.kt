@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
+import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.geodata.GeoBaseState
@@ -527,7 +528,18 @@ internal fun entriesText(entries: Long, date: String): String =
 
 @Composable
 internal fun RuleListState.textColor(): Color =
-    if (!downloading && error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+
+@Composable
+internal fun CatalogSetState?.text(): String = when {
+    this == null -> stringResource(Res.string.rule_list_missing)
+    downloading -> stringResource(Res.string.rule_list_downloading)
+    ready -> {
+        val date = updatedAt?.date().orEmpty()
+        entries?.let { entriesText(it, date) } ?: date
+    }
+    else -> stringResource(Res.string.rule_list_missing)
+}
 
 @Composable
 internal fun GeoBaseState.text(): String {

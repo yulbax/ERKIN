@@ -16,6 +16,9 @@ import io.github.yulbax.erkin.geodata.GeoRuleType
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListFailure
 import io.github.yulbax.erkin.rulelist.RuleListState
+import io.github.yulbax.erkin.ui.viewmodel.ConditionKind
+import io.github.yulbax.erkin.ui.viewmodel.PresetFetch
+import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
 import io.github.yulbax.erkin.vpn.PendingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -67,6 +70,28 @@ internal fun presetParts(set: CatalogRuleSet): String = set.sources.filterIsInst
     "$type ${source.code}"
 }
 
+internal val ConditionKind.title: Text
+    get() = when (this) {
+        ConditionKind.SITES -> Text.rule_type_geosite_short
+        ConditionKind.COUNTRIES -> Text.rule_type_geoip_short
+        ConditionKind.NETWORKS -> Text.geo_networks
+        ConditionKind.MANUAL -> Text.rule_manual
+    }
+
+internal fun RuleOrigin.text(): String = when (this) {
+    is RuleOrigin.Preset -> group.title()
+    is RuleOrigin.Kind -> Tr(kind.title)
+    is RuleOrigin.Typed -> Tr(match.shortLabel)
+    RuleOrigin.OwnList -> Tr(Text.rule_set_own_link)
+    RuleOrigin.MissingPreset -> Tr(Text.rule_catalog_missing)
+}
+
+internal fun presetFetchNote(set: CatalogRuleSet, state: CatalogSetState?): String? = when (PresetFetch.of(set, state)) {
+    PresetFetch.NONE -> null
+    PresetFetch.ON_PICK -> "${Tr(Text.rule_preset_list)} · ${Tr(Text.rule_preset_on_pick)}"
+    PresetFetch.DOWNLOADING, PresetFetch.READY -> "${Tr(Text.rule_preset_list)} · ${state.text()}"
+}
+
 internal fun linkName(url: String): String = url.substringBefore('?').substringAfterLast('/').ifEmpty { linkHost(url) }
 
 internal fun linkHost(url: String): String = url.substringAfter("://").substringBefore('/').ifEmpty { url }
@@ -95,8 +120,8 @@ internal fun CatalogSetState?.text(): String = when {
 
 internal val GeoBase.label: Text
     get() = when (this) {
-        GeoBase.SITE -> Text.geo_base_site
-        GeoBase.IP -> Text.geo_base_ip
+        GeoBase.SITE -> Text.rule_type_geosite_short
+        GeoBase.IP -> Text.rule_type_geoip_short
         GeoBase.ASN -> Text.geo_base_asn
     }
 
@@ -129,7 +154,7 @@ internal fun pendingRulesText(rules: List<PendingRule>): String {
 }
 
 internal fun RuleListState.textColor(): UInt =
-    if (!downloading && error != null) Theme.current.error else Theme.current.onSurfaceVariant
+    if (failed) Theme.current.error else Theme.current.onSurfaceVariant
 
 internal fun RuleListError.text(): String = when (failure) {
     RuleListFailure.DOWNLOAD -> Tr(Text.rule_list_failed_download, detail.orEmpty())

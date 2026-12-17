@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Lan
@@ -50,8 +51,10 @@ import io.github.yulbax.erkin.ui.viewmodel.ConditionRow
 import io.github.yulbax.erkin.ui.viewmodel.Country
 import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
 import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
+import io.github.yulbax.erkin.ui.viewmodel.PresetFetch
 import io.github.yulbax.erkin.ui.viewmodel.PresetsState
 import io.github.yulbax.erkin.ui.viewmodel.RuleCondition
+import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleSource
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -81,9 +84,10 @@ internal fun ConditionSheet(
     val states by geo.states.collectAsStateWithLifecycle()
     val catalog by presets.catalog.collectAsStateWithLifecycle()
     val presetLoad by presets.load.collectAsStateWithLifecycle()
+    val downloads by presets.downloads.collectAsStateWithLifecycle()
     LaunchedEffect(presets) { presets.ensure() }
     val countries = remember { RuleValues.Country.CODES.map { Country(it, countryName(it)) }.sortedBy { it.name } }
-    val choices = remember(current, catalog, presetLoad, inventory) { ConditionChoices(current, catalog, presetLoad, inventory, countries) }
+    val choices = remember(current, catalog, presetLoad, inventory, downloads) { ConditionChoices(current, catalog, presetLoad, inventory, countries, downloads) }
     val manualStart = current?.match?.ui?.input == RuleInput.Text || current?.match?.ui?.input == RuleInput.RuleSet && catalog.preset(current.match, current.value) == null
     var page by remember { mutableStateOf<ConditionPage>(if (manualStart) ConditionPage.Manual else ConditionPage.Kinds) }
     var query by remember { mutableStateOf("") }
@@ -126,7 +130,8 @@ internal fun ConditionSheet(
                     onOpen = ::open,
                     onPick = pick,
                     onRetry = presets::retry,
-                    onDownload = { base -> geo.download(base) }
+                    onDownload = { base -> geo.download(base) },
+                    onFetch = presets::fetch
                 )
             }
         }
@@ -160,7 +165,8 @@ private fun ConditionRowView(
     onOpen: (ConditionPage) -> Unit,
     onPick: (RuleCondition, RuleTarget?) -> Unit,
     onRetry: () -> Unit,
-    onDownload: (GeoBase) -> Unit
+    onDownload: (GeoBase) -> Unit,
+    onFetch: (CatalogRuleSet) -> Unit
 ) {
     when (row) {
         is ConditionRow.Presets -> PresetsKindRow(row.state, onRetry) { onOpen(ConditionPage.Presets) }
@@ -171,7 +177,10 @@ private fun ConditionRowView(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
-        is ConditionRow.Preset -> PresetRow(row) { onPick(RuleCondition(RuleMatch.CATALOG, row.set.id), row.set.target) }
+        is ConditionRow.Preset -> PresetRow(row) {
+            onFetch(row.set)
+            onPick(RuleCondition(RuleMatch.CATALOG, row.set.id), row.set.target)
+        }
         is ConditionRow.CountryCode -> CountryRow(row) { onPick(RuleCondition(RuleMatch.COUNTRY, row.country.code), null) }
         is ConditionRow.Network -> NetworkRow(row) { onPick(RuleCondition(RuleMatch.GEOIP, row.code), null) }
         is ConditionRow.Site -> SiteRow(row) {
@@ -212,14 +221,14 @@ private fun PresetsKindRow(state: PresetsState, onRetry: () -> Unit, onOpen: () 
 
 @Composable
 private fun KindRow(kind: ConditionKind, onClick: () -> Unit) {
-    val (icon, title, hint) = when (kind) {
-        ConditionKind.SITES -> Triple(Icons.Default.Language, Res.string.rule_type_geosite_short, Res.string.rule_geosite_hint)
-        ConditionKind.COUNTRIES -> Triple(Icons.Default.Lan, Res.string.rule_type_geoip_short, Res.string.rule_geoip_hint)
-        ConditionKind.NETWORKS -> Triple(Icons.Default.Hub, Res.string.geo_networks, Res.string.geo_networks_hint)
-        ConditionKind.MANUAL -> Triple(Icons.Default.Edit, Res.string.rule_manual, Res.string.rule_manual_hint)
+    val (icon, hint) = when (kind) {
+        ConditionKind.SITES -> Icons.Default.Language to Res.string.rule_geosite_hint
+        ConditionKind.COUNTRIES -> Icons.Default.Lan to Res.string.rule_geoip_hint
+        ConditionKind.NETWORKS -> Icons.Default.Hub to Res.string.geo_networks_hint
+        ConditionKind.MANUAL -> Icons.Default.Edit to Res.string.rule_manual_hint
     }
     ChoiceRow(
-        title = stringResource(title),
+        title = stringResource(kind.title),
         checked = false,
         onClick = onClick,
         subtitle = stringResource(hint),
@@ -232,7 +241,12 @@ private fun KindRow(kind: ConditionKind, onClick: () -> Unit) {
 
 @Composable
 private fun PresetRow(row: ConditionRow.Preset, onClick: () -> Unit) {
-    val parts = presetParts(row.set)
+    val list = stringResource(Res.string.rule_preset_list)
+    val parts = when (row.fetch) {
+        PresetFetch.NONE -> presetParts(row.set)
+        PresetFetch.ON_PICK -> "$list · ${stringResource(Res.string.rule_preset_on_pick)}"
+        PresetFetch.DOWNLOADING, PresetFetch.READY -> "$list · ${row.download.text()}"
+    }
     ChoiceRow(
         title = row.set.name,
         checked = row.checked,
@@ -244,6 +258,11 @@ private fun PresetRow(row: ConditionRow.Preset, onClick: () -> Unit) {
             LeadingSlot {
                 if (row.found) Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) else RuleTargetIcon(row.set.target)
             }
+        },
+        trailing = when (row.fetch) {
+            PresetFetch.NONE, PresetFetch.READY -> null
+            PresetFetch.DOWNLOADING -> ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) })
+            PresetFetch.ON_PICK -> ({ Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
     )
 }
@@ -314,6 +333,23 @@ private fun MissingBaseRow(base: GeoBase, state: GeoBaseState, onDownload: () ->
         minHeight = ROW_HEIGHT,
         trailing = if (state.downloading) null else ({ TextButton(onClick = onDownload) { Text(stringResource(Res.string.rule_set_download)) } })
     )
+}
+
+internal val ConditionKind.title: StringResource
+    get() = when (this) {
+        ConditionKind.SITES -> Res.string.rule_type_geosite_short
+        ConditionKind.COUNTRIES -> Res.string.rule_type_geoip_short
+        ConditionKind.NETWORKS -> Res.string.geo_networks
+        ConditionKind.MANUAL -> Res.string.rule_manual
+    }
+
+@Composable
+internal fun RuleOrigin.text(): String = when (this) {
+    is RuleOrigin.Preset -> group.title()
+    is RuleOrigin.Kind -> stringResource(kind.title)
+    is RuleOrigin.Typed -> match.label()
+    RuleOrigin.OwnList -> stringResource(Res.string.rule_set_own_link)
+    RuleOrigin.MissingPreset -> stringResource(Res.string.rule_catalog_missing)
 }
 
 @Composable

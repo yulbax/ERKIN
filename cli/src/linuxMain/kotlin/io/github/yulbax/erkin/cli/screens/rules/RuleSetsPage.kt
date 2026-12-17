@@ -22,16 +22,13 @@ import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.cli.tui.textField
 import io.github.yulbax.erkin.cli.tui.PageHeader
-import io.github.yulbax.erkin.cli.tui.pageMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
 
 private val theme get() = Theme.current
 
 private enum class RuleSetsPageKey(val char: Char, val label: Text, val brief: Boolean, val act: RuleSetsSession.(RuleSetsView) -> Unit) {
-    ADD('a', Text.add, true, { startAddLink() }),
-    CATALOG('p', Text.tui_key_catalog, false, { view -> chooseCatalog(view) }),
-    COUNTRY('g', Text.rule_sets_pick_country, false, { chooseCountry() });
+    ADD('a', Text.add, true, { startAddLink() });
 
     fun hint() = KeyHint(char.toString(), Tr(label), brief)
 
@@ -60,13 +57,10 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
     override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.catalog, it.catalogSets, it.catalogStates, it.catalogUsage, it.apps, it.geoStates, it.geo.inventory, it.presets.load, it.serverChoices, it.appSearch.programs) }
 
     override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.new_rule)), RuleSetsPageKey.ADD.hint()) +
-            RuleSetsRowKey.entries.map { it.hint() } +
-            RuleSetsPageKey.entries.filter { it != RuleSetsPageKey.ADD }.map { it.hint() }
+        get() = listOf(KeyHint("Enter", Tr(Text.new_rule)), RuleSetsPageKey.ADD.hint()) + RuleSetsRowKey.entries.map { it.hint() }
 
     override fun TuiFrame.content() {
         val view = session.view()
-        if (view.library.isEmpty()) pageMessage(Tr(Text.tui_rule_sets_empty, RuleSetsPageKey.CATALOG.char, RuleSetsPageKey.ADD.char))
         table(LIST_KEY, COLUMNS, view.library.map { ruleSetRow(view, it) } + geoItems(view), Look.Flex)
         overlays(view)
     }
@@ -79,15 +73,13 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
 
     private fun ruleSetRow(view: RuleSetsView, entry: RuleSetEntry) = TableItem.Row(
         ruleSetKey(entry),
-        listOf(Cell(entry.name), statusCell(entry)),
+        listOf(Cell(entry.name), statusCell(view, entry)),
         onActivate = { session.open(entry) },
         onInput = { input -> rowInput(view, entry, input) }
     )
 
-    private fun geoItems(view: RuleSetsView): List<TableItem> {
-        if (view.geo.isEmpty()) return emptyList()
-        return listOf<TableItem>(TableItem.Header(Tr(Text.geo_bases))) + view.geo.entries.sortedBy { it.key }.map { (base, state) -> geoRow(base, state) }
-    }
+    private fun geoItems(view: RuleSetsView): List<TableItem> =
+        listOf<TableItem>(TableItem.Header(Tr(Text.geo_bases))) + GeoBase.listed(view.geo.keys).map { base -> geoRow(base, view.geo[base] ?: GeoBaseState()) }
 
     private fun geoRow(base: GeoBase, state: GeoBaseState) = TableItem.Row(
         "geo.${base.name}",
@@ -96,8 +88,7 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
             val update = RuleSetsRowKey.of((input as? TuiInput.Typed)?.shortcut) == RuleSetsRowKey.UPDATE
             if (update) session.updateGeo(base, state)
             update
-        },
-        details = { Tr(Text.geo_bases_description) }
+        }
     )
 
     private fun rowInput(view: RuleSetsView, entry: RuleSetEntry, input: TuiInput): Boolean {
@@ -124,9 +115,15 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
         }
     }
 
-    private fun statusCell(entry: RuleSetEntry): Cell = when (entry) {
-        is RuleSetEntry.Link -> Cell(entry.state.text(), Look.Foreground(entry.state.textColor()))
-        is RuleSetEntry.Shared -> Cell(entry.state.text(), Look.Foreground(theme.onSurfaceVariant))
+    private fun statusCell(view: RuleSetsView, entry: RuleSetEntry): Cell = when (entry) {
+        is RuleSetEntry.Link -> Cell(
+            if (entry.state.failed) entry.state.text() else "${Tr(Text.rule_set_own_link)} · ${entry.state.text()}",
+            Look.Foreground(entry.state.textColor())
+        )
+        is RuleSetEntry.Shared -> Cell(
+            "${Tr(Text.rule_preset_from, view.catalog.group(entry.set.group)?.title() ?: entry.set.group)} · ${entry.state.text()}",
+            Look.Foreground(theme.onSurfaceVariant)
+        )
     }
 
     private fun ruleSetKey(entry: RuleSetEntry) = when (entry) {

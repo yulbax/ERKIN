@@ -54,6 +54,7 @@ import io.github.yulbax.erkin.ui.screens.apps.ChannelMenu
 import io.github.yulbax.erkin.ui.screens.apps.ruleChannelChoices
 import io.github.yulbax.erkin.ui.screens.apps.menuServer
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
+import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleLists
@@ -292,15 +293,12 @@ private fun RuleRow(
                 overflow = TextOverflow.Ellipsis
             )
             if (match != null) {
-                val preset = catalog.preset(match, rule.value)
-                val lacking = catalog.lacks(match, rule.value)
+                val origin = RuleOrigin.of(match, rule.value, catalog)
+                val failed = listState?.takeIf { it.failed }
                 Text(
-                    text = listState?.text()
-                        ?: stringResource(Res.string.rule_catalog_missing).takeIf { lacking }
-                        ?: preset?.let { stringResource(Res.string.rule_preset_parts, presetParts(it)) }
-                        ?: match.label(),
+                    text = failed?.text() ?: origin.text(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = listState?.textColor() ?: MaterialTheme.colorScheme.error.takeIf { lacking } ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (failed != null || origin == RuleOrigin.MissingPreset) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

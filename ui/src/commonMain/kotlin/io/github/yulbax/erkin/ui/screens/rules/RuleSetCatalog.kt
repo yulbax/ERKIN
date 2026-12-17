@@ -13,8 +13,8 @@ import org.jetbrains.compose.resources.stringResource
 
 internal val GeoBase.label: StringResource
     get() = when (this) {
-        GeoBase.SITE -> Res.string.geo_base_site
-        GeoBase.IP -> Res.string.geo_base_ip
+        GeoBase.SITE -> Res.string.rule_type_geosite_short
+        GeoBase.IP -> Res.string.rule_type_geoip_short
         GeoBase.ASN -> Res.string.geo_base_asn
     }
 
@@ -30,8 +30,6 @@ internal fun linkName(url: String): String {
     val uri = runCatching { URI(url) }.getOrNull() ?: return url
     return uri.path.orEmpty().substringAfterLast('/').ifEmpty { uri.host ?: url }
 }
-
-internal fun linkHost(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
 
 private const val PENDING_NAMES_SHOWN = 2
 

@@ -4,13 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.yulbax.erkin.cli.screens.Ask
-import io.github.yulbax.erkin.cli.screens.ChoiceOption
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Snackbar
 import io.github.yulbax.erkin.cli.screens.TuiModels
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
-import io.github.yulbax.erkin.cli.tui.Glyph
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.catalog.CatalogSetState
@@ -28,7 +26,6 @@ import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RuleListSource
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
-import io.github.yulbax.erkin.vpn.core.RuleValues
 
 internal class AddLinkForm {
     var link: String = ""
@@ -90,24 +87,6 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
 
     fun isInvalidLink(form: AddLinkForm): Boolean = form.link.isNotBlank() && viewModel.normalizeLink(form.link) == null
 
-    fun chooseCatalog(view: RuleSetsView) {
-        val options = view.catalog.groups.flatMap { group ->
-            view.catalog.offered(group).map { set ->
-                val added = view.catalogSets.any { it.id == set.id }
-                val note = listOfNotNull(group.title(), "${Glyph.TOGGLE_OPEN}${Glyph.TOGGLE_ON}${Glyph.TOGGLE_CLOSE}".takeIf { added }).joinToString(" ")
-                ChoiceOption(set.name, note) { if (!added) downloadCatalogSet(set) }
-            }
-        }
-        navigator.ask(Ask.Choice(Tr(Text.rule_sets_title), options))
-    }
-
-    fun chooseCountry() {
-        navigator.ask(Ask.Input(Tr(Text.rule_country)) { raw ->
-            val code = RuleValues.Country.normalize(raw)
-            if (code == null) navigator.show(Snackbar(Tr(Text.rule_invalid))) else draft = RuleDraft(RuleMatch.COUNTRY, code, RuleTarget.DIRECT, null, null)
-        })
-    }
-
     fun open(entry: RuleSetEntry) {
         when (entry) {
             is RuleSetEntry.Link -> draft = RuleDraft(RuleMatch.RULE_SET, entry.url, RuleTarget.DIRECT, null, null)
@@ -149,13 +128,6 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
     fun save(saved: RuleDraft, raw: String) {
         draft = null
         viewModel.createRule(saved.match, raw, saved.target, saved.serverId, saved.app)
-    }
-
-    private fun downloadCatalogSet(set: CatalogRuleSet) {
-        viewModel.addCatalogSet(set) { failure ->
-            report(failure)
-            if (failure == null) draft = RuleDraft(RuleMatch.CATALOG, set.id, set.target, null, null)
-        }
     }
 
     private fun report(failure: Throwable?) {
