@@ -55,7 +55,6 @@ glibc_at_least() {
 
 library_hint() {
   case "$1" in
-    libcrypt.so.1) echo "libxcrypt-compat on Arch and Fedora, libcrypt1 on Debian, Ubuntu and openSUSE" ;;
     libz.so.1) echo "zlib, or zlib1g on Debian and Ubuntu" ;;
     *) echo "the package that provides $1" ;;
   esac

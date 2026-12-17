@@ -160,6 +160,7 @@ kotlin {
         }
         binaries.executable("erkin") {
             entryPoint = "io.github.yulbax.erkin.cli.main"
+            linkerOpts("--as-needed")
         }
     }
     compilerOptions {
