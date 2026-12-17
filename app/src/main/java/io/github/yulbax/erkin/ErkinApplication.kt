@@ -10,6 +10,7 @@ import io.github.yulbax.erkin.util.ExitReasons
 import io.github.yulbax.erkin.util.Telemetry
 import io.github.yulbax.erkin.util.catchUncaught
 import io.github.yulbax.erkin.vpn.BackgroundRefresher
+import io.github.yulbax.erkin.widget.ConnectionWidgetUpdates
 import io.github.yulbax.erkin.vpn.mihomo.MihomoRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ class ErkinApplication : Application() {
         crashes.catchUncaught()
         crashes.collectCoreCrash(Path(MihomoRuntime.crashFile(this).path))
         get<BackgroundRefresher>().launchIn(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        get<ConnectionWidgetUpdates>().launchIn(CoroutineScope(SupervisorJob() + Dispatchers.Default))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) thread(name = "exit-reasons") { ExitReasons(this, crashes).record() }
     }
 }

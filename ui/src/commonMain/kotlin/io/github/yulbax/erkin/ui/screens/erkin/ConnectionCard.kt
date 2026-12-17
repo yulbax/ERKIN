@@ -42,12 +42,7 @@ import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.theme.LocalConnectedPaints
 import io.github.yulbax.erkin.ui.theme.LocalDarkTheme
 import io.github.yulbax.erkin.ui.theme.Paint
-import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.ui.screens.apps.channelColor
-import io.github.yulbax.erkin.ui.screens.apps.channelTint
-import io.github.yulbax.erkin.ui.screens.apps.warningColor
 import io.github.yulbax.erkin.ui.screens.rules.pendingRulesText
-import androidx.compose.ui.graphics.compositeOver
 import io.github.yulbax.erkin.ui.components.formatRate
 import io.github.yulbax.erkin.vpn.ConnectionStats
 import io.github.yulbax.erkin.vpn.HealthChannel
@@ -65,28 +60,14 @@ internal fun ConnectionCard(
     server: String? = null
 ) {
     val failedRules = (state as? VpnState.LoadingRules)?.failed.orEmpty()
-    val busy = state.isBusy && failedRules.isEmpty()
-    val tone = when {
-        state is VpnState.Error -> CardTone.ERROR
-        state.isBusy || state is VpnState.ChannelDown -> CardTone.BUSY
-        connected -> CardTone.ON
-        else -> CardTone.OFF
-    }
-    val colors = tone.colors()
+    val tone = ConnectionTone.of(state, connected)
+    val colors = tone.colors(MaterialTheme.colorScheme, LocalDarkTheme.current, LocalConnectedPaints.current)
     val card = animatePaint(colors.card, "card")
     val content by animateColorAsState(colors.card.content, tween(500), label = "content")
     val button = animatePaint(colors.button, "button")
     val onButton by animateColorAsState(colors.button.content, tween(500), label = "onButton")
 
-    val title = when (state) {
-        VpnState.Disconnected -> stringResource(Res.string.vpn_disconnected)
-        VpnState.Connecting -> stringResource(Res.string.vpn_connecting)
-        VpnState.Verifying -> stringResource(Res.string.vpn_verifying)
-        is VpnState.LoadingRules -> stringResource(if (failedRules.isEmpty()) Res.string.vpn_loading_rules else Res.string.vpn_rules_failed)
-        is VpnState.Connected -> stringResource(Res.string.vpn_connected)
-        is VpnState.ChannelDown -> stringResource(Res.string.vpn_server_down)
-        is VpnState.Error -> stringResource(Res.string.vpn_not_connected)
-    }
+    val title = stringResource(state.title())
     val subtitle = when (state) {
         VpnState.Disconnected -> server ?: stringResource(Res.string.vpn_tap_to_connect)
         VpnState.Connecting -> stringResource(Res.string.vpn_establishing_tunnel)
@@ -165,8 +146,8 @@ internal fun ConnectionCard(
 
             Spacer(Modifier.width(16.dp))
             PowerToggle(
-                busy = busy,
-                raised = tone == CardTone.OFF,
+                busy = state.spins,
+                raised = tone.raised,
                 enabled = enabled,
                 fill = button,
                 iconColor = onButton,
@@ -216,36 +197,11 @@ internal val CONNECTION_CARD_CORNER = 28.dp
 private val CARD_SHADOW = 6.dp
 private val LOADING_LINE_HEIGHT = 16.dp
 
-private class ToneColors(val card: Paint, val button: Paint)
-
 @Composable
 private fun animatePaint(paint: Paint, label: String): Brush {
     val start by animateColorAsState(paint.start, tween(500), label = "${label}Start")
     val end by animateColorAsState(paint.end, tween(500), label = "${label}End")
     return Brush.linearGradient(listOf(start, end))
-}
-
-private enum class CardTone {
-    OFF,
-    BUSY,
-    ON,
-    ERROR;
-
-    @Composable
-    fun colors(): ToneColors {
-        val scheme = MaterialTheme.colorScheme
-        val accent = when (this) {
-            OFF -> return ToneColors(
-                Paint.solid(if (LocalDarkTheme.current) scheme.surfaceContainerHigh else scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
-                Paint.solid(Color.White, Color(0xFF1C1B1F))
-            )
-            BUSY -> warningColor()
-            ON -> LocalConnectedPaints.current?.let { return ToneColors(it.card, it.power) } ?: channelColor(ConnectionType.VPN)
-            ERROR -> channelColor(ConnectionType.BLOCK)
-        }
-        val onAccent = if (LocalDarkTheme.current) Color(0xFF1C1B1F) else Color.White
-        return ToneColors(Paint.solid(channelTint(accent).compositeOver(scheme.surface), scheme.onSurface), Paint.solid(accent, onAccent))
-    }
 }
 
 private fun Modifier.opaqueToTouch(): Modifier = pointerInput(Unit) {}

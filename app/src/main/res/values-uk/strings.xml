@@ -16,4 +16,5 @@
     <string name="notification_byedpi_down">ByeDPI недоступний</string>
     <string name="notification_byedpi_off">ByeDPI вимкнено</string>
     <string name="notification_speed"> ↓%1$s ↑%2$s</string>
+    <string name="widget_description">Підключення й відключення з головного екрана</string>
 </resources>

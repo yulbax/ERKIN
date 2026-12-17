@@ -566,4 +566,7 @@
     <string name="profile_delete_title">Delete profile?</string>
     <string name="profile_delete_message">“%1$s” will be deleted with its app channels and rules. Servers stay.</string>
     <string name="backup_settings">General settings</string>
+    <string name="widget_off">Off</string>
+    <string name="widget_connecting">Connecting</string>
+    <string name="widget_on">On</string>
 </resources>

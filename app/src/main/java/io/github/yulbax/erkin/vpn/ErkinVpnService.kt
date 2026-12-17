@@ -144,10 +144,11 @@ class ErkinVpnService :
         private const val TAG = "ErkinVpnService"
 
         fun start(context: Context) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, ErkinVpnService::class.java).setAction(ACTION_START)
-            )
+            ContextCompat.startForegroundService(context, startIntent(context))
         }
+
+        fun startIntent(context: Context): Intent = Intent(context, ErkinVpnService::class.java).setAction(ACTION_START)
+
+        fun quitIntent(context: Context): Intent = Intent(context, ErkinVpnService::class.java).setAction(ACTION_QUIT)
     }
 }

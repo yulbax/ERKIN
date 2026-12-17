@@ -551,4 +551,7 @@
     <string name="profile_delete_title">Profil silinsin mi?</string>
     <string name="profile_delete_message">“%1$s” profili uygulama kanalları ve kurallarıyla birlikte silinecek. Sunucular kalır.</string>
     <string name="backup_settings">Genel ayarlar</string>
+    <string name="widget_off">Kapalı</string>
+    <string name="widget_connecting">Bağlanıyor</string>
+    <string name="widget_on">Açık</string>
 </resources>

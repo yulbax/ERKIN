@@ -571,4 +571,7 @@
     <string name="profile_delete_title">Удалить профиль?</string>
     <string name="profile_delete_message">Профиль «%1$s» будет удалён вместе с каналами приложений и правилами. Серверы останутся.</string>
     <string name="backup_settings">Общие настройки</string>
+    <string name="widget_off">Выкл</string>
+    <string name="widget_connecting">Подкл.</string>
+    <string name="widget_on">Вкл</string>
 </resources>

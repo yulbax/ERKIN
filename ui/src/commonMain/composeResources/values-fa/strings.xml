@@ -551,4 +551,7 @@
     <string name="profile_delete_title">پروفایل حذف شود؟</string>
     <string name="profile_delete_message">پروفایل «%1$s» همراه با کانال‌های برنامه‌ها و قوانینش حذف می‌شود. سرورها می‌مانند.</string>
     <string name="backup_settings">تنظیمات عمومی</string>
+    <string name="widget_off">خاموش</string>
+    <string name="widget_connecting">اتصال…</string>
+    <string name="widget_on">روشن</string>
 </resources>

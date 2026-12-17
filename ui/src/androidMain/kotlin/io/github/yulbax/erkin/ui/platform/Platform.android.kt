@@ -192,10 +192,12 @@ private object AppIconCache {
 }
 
 @Composable
-actual fun platformColorScheme(darkTheme: Boolean): ColorScheme? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    val context = LocalContext.current
-    return if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+actual fun platformColorScheme(darkTheme: Boolean): ColorScheme? = dynamicColorScheme(LocalContext.current, darkTheme)
+
+internal fun dynamicColorScheme(context: Context, dark: Boolean): ColorScheme? = when {
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> null
+    dark -> dynamicDarkColorScheme(context)
+    else -> dynamicLightColorScheme(context)
 }
 
 actual object AppLocale {

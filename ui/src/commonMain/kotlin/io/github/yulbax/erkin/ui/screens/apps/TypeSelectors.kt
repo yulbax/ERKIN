@@ -29,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,8 +107,13 @@ internal fun ServerLabel?.icon(type: ConnectionType): IconSource = when {
 @Composable
 internal fun channelColor(type: ConnectionType): Color = type.colors().icon
 
+internal fun ConnectionType.iconColor(scheme: ColorScheme, dark: Boolean): Color =
+    accent?.let { if (dark) it.dark else it.light } ?: scheme.onSurfaceVariant
+
 @Composable
-internal fun warningColor(): Color = if (LocalDarkTheme.current) WARNING.dark else WARNING.light
+internal fun warningColor(): Color = warningColor(LocalDarkTheme.current)
+
+internal fun warningColor(dark: Boolean): Color = if (dark) WARNING.dark else WARNING.light
 
 private class ChannelColors(val container: Color, val icon: Color)
 
@@ -115,13 +121,15 @@ private class ChannelColors(val container: Color, val icon: Color)
 private fun ConnectionType.colors(): ChannelColors {
     val scheme = MaterialTheme.colorScheme
     val dark = LocalDarkTheme.current
-    val color = accent?.let { if (dark) it.dark else it.light }
-        ?: return ChannelColors(scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+    if (accent == null) return ChannelColors(scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+    val color = iconColor(scheme, dark)
     return ChannelColors(channelTint(color), color)
 }
 
 @Composable
-internal fun channelTint(color: Color): Color = color.copy(alpha = if (LocalDarkTheme.current) TINT_ALPHA_DARK else TINT_ALPHA_LIGHT)
+internal fun channelTint(color: Color): Color = channelTint(color, LocalDarkTheme.current)
+
+internal fun channelTint(color: Color, dark: Boolean): Color = color.copy(alpha = if (dark) TINT_ALPHA_DARK else TINT_ALPHA_LIGHT)
 
 @Composable
 internal fun ChannelButton(

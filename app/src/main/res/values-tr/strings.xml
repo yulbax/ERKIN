@@ -16,4 +16,5 @@
     <string name="notification_byedpi_down">ByeDPI kullanılamıyor</string>
     <string name="notification_byedpi_off">ByeDPI kapalı</string>
     <string name="notification_speed"> ↓%1$s ↑%2$s</string>
+    <string name="widget_description">Ana ekrandan bağlanma ve bağlantıyı kesme</string>
 </resources>

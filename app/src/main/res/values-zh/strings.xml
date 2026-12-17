@@ -16,4 +16,5 @@
     <string name="notification_byedpi_down">ByeDPI 中断</string>
     <string name="notification_byedpi_off">ByeDPI 关闭</string>
     <string name="notification_speed"> ↓%1$s ↑%2$s</string>
+    <string name="widget_description">在主屏幕上连接和断开</string>
 </resources>

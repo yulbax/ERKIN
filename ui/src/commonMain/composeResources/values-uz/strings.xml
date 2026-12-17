@@ -551,4 +551,7 @@
     <string name="profile_delete_title">Profil oʻchirilsinmi?</string>
     <string name="profile_delete_message">«%1$s» profili ilova kanallari va qoidalari bilan birga oʻchiriladi. Serverlar qoladi.</string>
     <string name="backup_settings">Umumiy sozlamalar</string>
+    <string name="widget_off">Oʻchiq</string>
+    <string name="widget_connecting">Ulanmoqda</string>
+    <string name="widget_on">Yoqiq</string>
 </resources>
