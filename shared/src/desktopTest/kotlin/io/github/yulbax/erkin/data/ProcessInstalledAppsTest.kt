@@ -112,7 +112,7 @@ class ProcessInstalledAppsTest {
             profile(3, ConnectionType.DIRECT, mapOf("firefox" to Channel(ConnectionType.VPN, serverId = 4)))
         )
 
-        val merge = ProcessInstalledApps.merges(listOf(same), profiles).single()
+        val merge = ProcessInstalledApps.merges(listOf(same), profiles, ProgramIds.Paths).single()
 
         assertEquals("/opt/Firefox/firefox", merge.keep)
         assertEquals(listOf("firefox"), merge.drop)
@@ -148,6 +148,40 @@ class ProcessInstalledAppsTest {
             assertEquals(listOf("/opt/Firefox/firefox"), database.appDao().getAll().map { it.packageName })
             assertEquals(mapOf("/opt/Firefox/firefox" to Channel(ConnectionType.DIRECT)), profiles.active().channels)
             assertEquals(listOf("/opt/Firefox/firefox"), profiles.active().rules.map { it.app })
+        } finally {
+            scope.cancel()
+            database.close()
+        }
+    }
+
+    @Test
+    fun theLauncherOfAFlatpakAppIsTheAppItself() = runBlocking {
+        val launcher = "/home/u/.local/share/flatpak/app/com.google.Chrome/x86_64/stable/1fa5/export/bin/com.google.Chrome"
+        val systemLauncher = "/var/lib/flatpak/app/com.google.Chrome/x86_64/stable/9c2e/export/bin/com.google.Chrome"
+        val programs = object : HostPrograms by NoPrograms {
+            override fun matching(query: String): List<String> = listOf(launcher, systemLauncher, "/usr/bin/chromium")
+        }
+        val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = false)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val profiles = testProfiles(database, PlatformChannels(ConnectionType.VPN))
+            val active = profiles.active().id
+            profiles.setChannels(
+                active,
+                listOf(
+                    App(launcher, "com.google.Chrome", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = launcher),
+                    App("com.google.Chrome", "com.google.Chrome", isSystemApp = false, connectionType = ConnectionType.VPN, path = null)
+                )
+            )
+
+            val apps = ProcessInstalledApps(profiles, OwnApp("ERKIN", null), scope, { emptyList() }, programs)
+            apps.isLoading.first { !it }
+
+            assertEquals(mapOf("com.google.Chrome" to Channel(ConnectionType.DIRECT)), profiles.active().channels)
+            assertEquals(
+                listOf("com.google.Chrome" to null, "/usr/bin/chromium" to "/usr/bin/chromium"),
+                apps.programsMatching("chrom").map { it.packageName to it.path }
+            )
         } finally {
             scope.cancel()
             database.close()

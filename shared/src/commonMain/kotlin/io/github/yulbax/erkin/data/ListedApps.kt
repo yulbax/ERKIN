@@ -9,7 +9,9 @@ interface ProgramIds {
     fun isStableId(id: String): Boolean
 
     object Paths : ProgramIds {
-        override fun stableId(path: String): String = path
+        private val FLATPAK_LAUNCHER = Regex("^/.*/flatpak/app/([^/]+)/[^/]+/[^/]+/[^/]+/export/bin/[^/]+$")
+
+        override fun stableId(path: String): String = FLATPAK_LAUNCHER.find(path)?.groupValues?.get(1) ?: path
 
         override fun isStableId(id: String): Boolean = false
     }

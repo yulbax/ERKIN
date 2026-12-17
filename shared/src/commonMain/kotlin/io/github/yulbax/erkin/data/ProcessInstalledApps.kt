@@ -143,13 +143,20 @@ class ProcessInstalledApps(
 
     private suspend fun mergeDuplicates() {
         val duplicates = duplicates(profiles.knownApps.first(), programs)
-        if (duplicates.isNotEmpty()) profiles.merge(merges(duplicates, profiles.all()))
+        if (duplicates.isNotEmpty()) profiles.merge(merges(duplicates, profiles.all(), programs))
     }
 
     override suspend fun programsMatching(query: String): List<InstalledApp> = withContext(Dispatchers.IO) {
         programs.matching(query)
-            .filterNot(own::isOwn)
-            .map { path -> InstalledApp(path, executableName(path), isSystemApp = false, isLaunchable = true, path = path) }
+            .map { path -> programs.stableId(path) to path }
+            .filterNot { (id, path) -> own.isOwn(id) || own.isOwn(path) }
+            .distinctBy { (id, _) -> id }
+            .map { (id, path) -> found(id, path.takeIf { isExecutablePath(id) }) }
+    }
+
+    private fun found(id: String, path: String?): InstalledApp {
+        val name = catalog.firstOrNull { it.packageName == id }?.name ?: executableName(id)
+        return InstalledApp(id, name, isSystemApp = false, isLaunchable = true, path = path)
     }
 
     private fun currentCatalog(): List<InstalledApp> {
@@ -166,19 +173,18 @@ class ProcessInstalledApps(
         fun executableOf(command: String): String = command.removeSuffix(ListedApps.DELETED_SUFFIX)
 
         fun duplicates(known: List<AppEntity>, ids: ProgramIds): List<List<AppEntity>> =
-            known.filter { it.path != null || isExecutablePath(it.packageName) }
-                .groupBy { ListedApps.keyOf(it.packageName, it.path, ids) }
+            known.groupBy { ListedApps.keyOf(it.packageName, it.path, ids) }
                 .values
-                .filter { it.size > 1 }
+                .filter { same -> same.size > 1 && same.any { it.path != null || isExecutablePath(it.packageName) } }
 
-        fun merges(duplicates: List<List<AppEntity>>, profiles: List<Profile>): List<AppMerge> = duplicates.map { same ->
-            val keep = same.minWith(compareBy({ !isExecutablePath(it.packageName) }, { it.packageName })).packageName
-            val ids = same.map { it.packageName }
+        fun merges(duplicates: List<List<AppEntity>>, profiles: List<Profile>, ids: ProgramIds): List<AppMerge> = duplicates.map { same ->
+            val keep = same.minWith(compareBy({ ids.stableId(it.path ?: it.packageName) != it.packageName }, { it.packageName })).packageName
+            val names = same.map { it.packageName }
             AppMerge(
                 keep = keep,
-                drop = ids - keep,
+                drop = names - keep,
                 channels = profiles.mapNotNull { profile ->
-                    ids.filter { it in profile.channels }
+                    names.filter { it in profile.channels }
                         .minWithOrNull(compareBy({ !profile.channels.getValue(it).isOwn(profile.newApps) }, { it != keep }, { it }))
                         ?.let { profile.id to profile.channels.getValue(it) }
                 }.toMap()
