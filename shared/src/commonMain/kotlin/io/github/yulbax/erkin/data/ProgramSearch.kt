@@ -10,7 +10,6 @@ class ProgramSearch(private val host: HostFiles) {
     fun matching(query: String): List<String> {
         val text = query.trim()
         if (text.isEmpty()) return emptyList()
-        val program = { path: String -> host.realPath(path)?.takeIf(host::isProgram) }
         if (text.startsWith('/') || text.startsWith(HOME)) return listOfNotNull(program(expanded(text, host.home)))
         return host.path.distinct()
             .flatMap { dir -> entries(dir).mapNotNull { name -> fuzzyScore(text, name)?.let { Found("$dir/$name", it) } } }
@@ -20,6 +19,13 @@ class ProgramSearch(private val host: HostFiles) {
             .distinct()
             .take(LIMIT)
             .toList()
+    }
+
+    private fun program(path: String): String? {
+        val snap = SnapApps.appDirOf(path)
+        if (snap != null) return path.takeIf { host.changedAt(snap) != null && host.isProgram(it) }
+        val real = host.realPath(path)?.takeIf(host::isProgram) ?: return null
+        return DesktopEntries.scriptTarget(real, host)?.takeIf { SnapApps.appDirOf(it) != null }?.let(::program) ?: real
     }
 
     private fun entries(dir: String): List<String> {

@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.HostFiles
+import io.github.yulbax.erkin.data.ProgramIds
 import io.github.yulbax.erkin.data.ProgramSearch
 import java.io.File
 import java.nio.file.Files
@@ -93,5 +94,21 @@ class ProgramSearchTest {
 
     private companion object {
         const val CHANGE_STEP_MILLIS = 1_000L
+    }
+
+    @Test
+    fun aSnapCommandIsTheSnapAndNotItsRunner() = withRoot { root, host ->
+        File(root, "/usr/bin/snap").apply { parentFile.mkdirs(); writeText("x"); setExecutable(true) }
+        File(root, "/snap/bin").mkdirs()
+        File(root, "/snap/brave").mkdirs()
+        listOf("brave", "alias").forEach { Files.createSymbolicLink(File(root, "/snap/bin/$it").toPath(), File("/usr/bin/snap").toPath()) }
+        File(root, "/usr/bin/brave").apply { writeText("#!/bin/sh\nexec /snap/bin/brave \"\$@\"\n"); setExecutable(true) }
+        val search = ProgramSearch(host)
+
+        assertEquals(listOf("/snap/bin/brave"), search.matching("/snap/bin/brave"))
+        assertEquals(listOf("/snap/bin/brave"), search.matching("/usr/bin/brave"))
+        assertEquals(emptyList<String>(), search.matching("/snap/bin/alias"))
+        assertEquals("snap.brave", ProgramIds.Paths.stableId("/snap/bin/brave"))
+        assertEquals("snap.brave", ProgramIds.Paths.stableId("/var/lib/snapd/snap/brave/512/opt/brave"))
     }
 }

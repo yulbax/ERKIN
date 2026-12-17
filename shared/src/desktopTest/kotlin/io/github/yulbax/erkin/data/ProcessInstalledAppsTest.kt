@@ -188,6 +188,39 @@ class ProcessInstalledAppsTest {
         }
     }
 
+    @Test
+    fun aSnapAppKeepsItsChannelWhenItIsUpdated() = runBlocking {
+        val before = "/snap/firefox/9036/usr/lib/firefox/firefox"
+        val runner = "/usr/lib/snapd/snapd"
+        val programs = object : HostPrograms by NoPrograms {
+            override fun catalog() = listOf(CatalogEntry.packaged("Firefox", "snap.firefox", null).asInstalledApp())
+            override fun running(hostProcesses: () -> List<HostProcess>) =
+                listOf(RunningProcess("/snap/firefox/9362/usr/lib/firefox/firefox", isProgram = true, packaged = "snap.firefox"))
+        }
+        val database = AppDatabase.build(Room.inMemoryDatabaseBuilder<AppDatabase>(), appsCanBypass = false)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val profiles = testProfiles(database, PlatformChannels(ConnectionType.VPN))
+            profiles.setChannels(
+                profiles.active().id,
+                listOf(
+                    App(before, "firefox", isSystemApp = false, connectionType = ConnectionType.DIRECT, path = before),
+                    App(runner, "Firefox", isSystemApp = false, connectionType = ConnectionType.BLOCK, path = runner),
+                    App("snap.firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = null)
+                )
+            )
+
+            val apps = ProcessInstalledApps(profiles, OwnApp("ERKIN", null), scope, { emptyList() }, programs)
+            val listed = apps.installedApps.first { it.isNotEmpty() }
+
+            assertEquals(listOf("snap.firefox" to "Firefox"), listed.map { it.packageName to it.name })
+            assertEquals(Channel(ConnectionType.DIRECT), profiles.active().channels["snap.firefox"])
+        } finally {
+            scope.cancel()
+            database.close()
+        }
+    }
+
     private object NoPrograms : HostPrograms, ProgramIds by ProgramIds.Paths {
         override fun catalog(): List<InstalledApp> = emptyList()
 

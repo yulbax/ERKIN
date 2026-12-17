@@ -258,6 +258,27 @@ func TestAFlatpakAppIsKnownByItsIdInsideAndAroundItsSandbox(t *testing.T) {
 	}
 }
 
+func TestASnapAppIsKnownByItsNameAcrossRevisions(t *testing.T) {
+	scope := "0::/user.slice/user-1000.slice/user@1000.service/app.slice/snap.firefox.firefox-b6de3145-0c3d-40ff-a165-02b6269b8978.scope\n"
+	cases := []struct {
+		exe, cgroup string
+		confined    bool
+		want        string
+	}{
+		{"/snap/firefox/9036/usr/lib/firefox/firefox", scope, true, "snap.firefox"},
+		{"/snap/firefox/9362/usr/lib/firefox/firefox", "", false, "snap.firefox"},
+		{"/var/lib/snapd/snap/brave/512/opt/brave.com/brave/brave", "", false, "snap.brave"},
+		{"/usr/bin/python3.14", scope, true, "snap.firefox"},
+		{"/usr/bin/curl", scope, false, ""},
+		{"/usr/bin/firefox", "0::/user.slice/user-1000.slice/session-3.scope\n", false, ""},
+	}
+	for _, c := range cases {
+		if got := snapAppOf(c.exe, c.cgroup, c.confined); got != c.want {
+			t.Fatalf("%s: %q, want %q", c.exe, got, c.want)
+		}
+	}
+}
+
 func TestTheHostProcessTableDescribesTheTestItself(t *testing.T) {
 	own := os.Getpid()
 	for _, process := range hostProcesses(nil) {
@@ -285,9 +306,9 @@ func TestTheHostProcessTableNamesTheOwnerOfEachProcess(t *testing.T) {
 		{PID: 20, Parent: 10, Exe: "/usr/bin/ghostty", Name: "ghostty"},
 		{PID: 30, Parent: 20, Exe: "/usr/bin/fish", Name: "fish"},
 		{PID: 40, Parent: 30, Exe: "/usr/bin/python3.14", Name: "python3.14"},
-		{PID: 50, Parent: 10, Exe: "/usr/bin/bwrap", Name: "bwrap", Flatpak: "org.telegram.desktop"},
-		{PID: 51, Parent: 50, Exe: "/app/bin/Telegram", Name: "Telegram", Flatpak: "org.telegram.desktop"},
-		{PID: 60, Parent: 30, Exe: "/usr/bin/bwrap", Name: "bwrap", Flatpak: "org.mozilla.firefox"},
+		{PID: 50, Parent: 10, Exe: "/usr/bin/bwrap", Name: "bwrap", Package: "org.telegram.desktop"},
+		{PID: 51, Parent: 50, Exe: "/app/bin/Telegram", Name: "Telegram", Package: "org.telegram.desktop"},
+		{PID: 60, Parent: 30, Exe: "/usr/bin/bwrap", Name: "bwrap", Package: "org.mozilla.firefox"},
 	}
 	withOwners(processes, noHelpers())
 	want := map[int]string{1: "", 10: "", 20: "", 30: "/usr/bin/ghostty", 40: "/usr/bin/ghostty", 50: "", 51: "", 60: "/usr/bin/ghostty"}

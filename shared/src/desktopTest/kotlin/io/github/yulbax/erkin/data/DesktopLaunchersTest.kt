@@ -21,9 +21,9 @@ class DesktopLaunchersTest {
     fun aFlatpakAppIsOneEntryUnderItsIdWhetherOrNotItRuns() {
         val running = ProcessInstalledApps.discover(
             listOf(
-                RunningProcess("/usr/bin/bwrap", isProgram = true, flatpak = "org.telegram.desktop"),
-                RunningProcess("/app/bin/Telegram", isProgram = true, flatpak = "org.telegram.desktop"),
-                RunningProcess("/usr/bin/xdg-dbus-proxy", isProgram = true, flatpak = "org.telegram.desktop")
+                RunningProcess("/usr/bin/bwrap", isProgram = true, packaged = "org.telegram.desktop"),
+                RunningProcess("/app/bin/Telegram", isProgram = true, packaged = "org.telegram.desktop"),
+                RunningProcess("/usr/bin/xdg-dbus-proxy", isProgram = true, packaged = "org.telegram.desktop")
             ),
             known = emptyList(),
             own = OwnApp("ERKIN", null),
@@ -33,8 +33,8 @@ class DesktopLaunchersTest {
         assertNull(running.single().path)
 
         val catalog = listOf(
-            CatalogEntry.flatpak("Telegram", "org.telegram.desktop", null),
-            CatalogEntry.flatpak("Discord", "com.discordapp.Discord", null)
+            CatalogEntry.packaged("Telegram", "org.telegram.desktop", null),
+            CatalogEntry.packaged("Discord", "com.discordapp.Discord", null)
         )
         val apps = ListedApps.of(running, emptyList(), catalog.map { it.asInstalledApp() }, ConnectionType.VPN, ProgramIds.Paths, OwnApp("ERKIN", null)::isOwn)
         assertEquals(
@@ -61,7 +61,20 @@ class DesktopLaunchersTest {
         assertEquals(false, running.getValue("/usr/bin/fish").isProgram)
         assertEquals("/usr/bin/ghostty", running.getValue("/usr/bin/curl").owner)
         assertEquals(null, running.getValue("/usr/bin/ghostty").owner)
-        assertEquals(listOf("org.telegram.desktop", "org.telegram.desktop"), listOf(running.getValue("/usr/bin/bwrap").flatpak, running.getValue("/app/bin/Telegram").flatpak))
+        assertEquals(listOf("org.telegram.desktop", "org.telegram.desktop"), listOf(running.getValue("/usr/bin/bwrap").packaged, running.getValue("/app/bin/Telegram").packaged))
         assertTrue(running.getValue("/app/bin/Telegram").isProgram)
+    }
+
+    @Test
+    fun aSnapServiceIsNotAProgram() {
+        val running = DesktopLaunchers.running(
+            listOf(
+                HostProcess(1, 0, "/usr/lib/systemd/systemd", "systemd"),
+                HostProcess(20, 1, "/snap/brave/512/opt/brave.com/brave/brave", "brave", unit = "snap.brave.brave-1d69.scope", packaged = "snap.brave"),
+                HostProcess(21, 1, "/snap/snapd-desktop-integration/343/bin/daemon", "daemon", unit = "snap.snapd-desktop-integration.daemon.service", packaged = "snap.snapd-desktop-integration")
+            )
+        )
+
+        assertEquals(listOf(false, true, false), running.map { it.isProgram })
     }
 }

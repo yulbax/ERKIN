@@ -11,7 +11,8 @@ interface ProgramIds {
     object Paths : ProgramIds {
         private val FLATPAK_LAUNCHER = Regex("^/.*/flatpak/app/([^/]+)/[^/]+/[^/]+/[^/]+/export/bin/[^/]+$")
 
-        override fun stableId(path: String): String = FLATPAK_LAUNCHER.find(path)?.groupValues?.get(1) ?: path
+        override fun stableId(path: String): String =
+            FLATPAK_LAUNCHER.find(path)?.groupValues?.get(1) ?: SnapApps.idByPath(path) ?: path
 
         override fun isStableId(id: String): Boolean = false
     }
@@ -41,7 +42,7 @@ object ListedApps {
         val runningKeys = shownRunning.mapTo(HashSet()) { keyOf(it.packageName, it.path) }
         val shownSaved = saved
             .filter { app ->
-                app.packageName !in runningIds && app.packageName !in removed && !app.isOwnApp() &&
+                app.packageName !in runningIds && app.packageName !in removed && !app.isOwnApp() && !SnapApps.isRunner(app.path ?: app.packageName) &&
                     (app.packageName in ownChannel || keyOf(app.packageName, app.path) in catalogByKey)
             }
             .sortedWith(compareBy({ it.packageName !in ownChannel }, { it.packageName != it.path }))

@@ -41,14 +41,14 @@ func withOwners(processes []hostProcess, known owners) {
 			if !ok {
 				break
 			}
-			chain = append(chain, processNode{pid: node.PID, exe: node.Exe, app: node.Flatpak, script: node.Script})
+			chain = append(chain, processNode{pid: node.PID, exe: node.Exe, app: node.Package, script: node.Script})
 			if node.Parent == pid {
 				break
 			}
 			pid = node.Parent
 		}
 		owner := ownerOf(chain, known)
-		if owner.exe != process.Exe && (process.Flatpak == "" || owner.id != process.Flatpak) {
+		if owner.exe != process.Exe && (process.Package == "" || owner.id != process.Package) {
 			if owner.id != filepath.Base(owner.exe) {
 				processes[index].Owner = owner.id
 			} else {
@@ -75,15 +75,15 @@ func hostProcessOf(pid int) (hostProcess, bool) {
 		name = strings.TrimSpace(string(comm))
 	}
 	cgroup, _ := os.ReadFile(dir + "/cgroup")
-	flatpak := flatpakApp(pid)
+	app := packagedApp(pid, exe)
 	return hostProcess{
 		PID:     pid,
 		Parent:  parent,
 		Exe:     exe,
 		Name:    name,
 		Unit:    cgroupUnit(string(cgroup)),
-		Flatpak: flatpak,
-		Script:  scriptRunBy(pid, flatpak),
+		Package: app,
+		Script:  scriptRunBy(pid, app),
 	}, true
 }
 

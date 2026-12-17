@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.desktop
 
 import io.github.yulbax.erkin.data.DesktopEntries
 import io.github.yulbax.erkin.data.HostFiles
+import io.github.yulbax.erkin.data.SnapApps
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -64,6 +65,7 @@ class HostSystem(
         private val HOST_OS_DIRS = listOf("/usr", "/etc", "/bin", "/sbin", "/lib", "/lib32", "/lib64")
         private val DEFAULT_DATA_DIRS = listOf("/usr/local/share", "/usr/share")
         private val DEFAULT_PATH = listOf("/usr/local/sbin", "/usr/local/bin", "/usr/bin", "/usr/sbin", "/bin", "/sbin")
+        private val SNAP_PATH = listOf("/snap/bin", "/var/lib/snapd/snap/bin")
         private const val SYSTEM_FLATPAK_EXPORTS = "/var/lib/flatpak/exports/share"
 
         fun current(): HostSystem {
@@ -73,8 +75,8 @@ class HostSystem(
                 return HostSystem(
                     home = home,
                     dataHome = dataHome,
-                    dataDirs = listOf("$dataHome/flatpak/exports/share", SYSTEM_FLATPAK_EXPORTS) + DEFAULT_DATA_DIRS,
-                    path = DEFAULT_PATH,
+                    dataDirs = listOf("$dataHome/flatpak/exports/share", SYSTEM_FLATPAK_EXPORTS) + DEFAULT_DATA_DIRS + SnapApps.DATA_DIR,
+                    path = DEFAULT_PATH + SNAP_PATH,
                     visible = { path -> if (HOST_OS_DIRS.any { path == it || path.startsWith("$it/") }) SANDBOX_HOST_ROOT + path else path },
                     hidden = { path -> path.startsWith("$home/") && !File(path).exists() }
                 )
@@ -82,7 +84,7 @@ class HostSystem(
             return HostSystem(
                 home = home,
                 dataHome = System.getenv("XDG_DATA_HOME")?.ifBlank { null } ?: dataHome,
-                dataDirs = System.getenv("XDG_DATA_DIRS")?.ifBlank { null }?.split(':') ?: DEFAULT_DATA_DIRS,
+                dataDirs = System.getenv("XDG_DATA_DIRS")?.ifBlank { null }?.split(':').orEmpty().ifEmpty { DEFAULT_DATA_DIRS } + SnapApps.DATA_DIR,
                 path = System.getenv("PATH").orEmpty().split(File.pathSeparatorChar),
                 visible = { it }
             )

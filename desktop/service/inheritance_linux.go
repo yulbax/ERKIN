@@ -205,7 +205,7 @@ func ancestry(pid int) []processNode {
 	var chain []processNode
 	for pid > 0 && len(chain) < maxAncestry {
 		exe, _ := os.Readlink("/proc/" + strconv.Itoa(pid) + "/exe")
-		app := flatpakApp(pid)
+		app := packagedApp(pid, exe)
 		chain = append(chain, processNode{pid: pid, exe: exe, app: app, script: scriptRunBy(pid, app)})
 		stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 		if err != nil {

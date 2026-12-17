@@ -14,6 +14,9 @@ finish-args:
   - --own-name=org.kde.StatusNotifierItem-2-1
   - --filesystem=host-os:ro
   - --filesystem=/opt:ro
+  - --filesystem=/snap:ro
+  - --filesystem=/var/lib/snapd/snap:ro
+  - --filesystem=/var/lib/snapd/desktop:ro
   - --filesystem=/var/lib/flatpak/exports/share:ro
   - --filesystem=xdg-data/flatpak/exports/share:ro
   - --filesystem=/var/lib/flatpak/app:ro

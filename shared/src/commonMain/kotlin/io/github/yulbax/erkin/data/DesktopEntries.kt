@@ -5,7 +5,7 @@ data class DesktopEntry(
     val command: String,
     val icon: String?,
     val hidden: Boolean,
-    val flatpak: String? = null
+    val packaged: String? = null
 )
 
 data class CatalogEntry(val name: String, val id: String, val path: String?, val icon: String?) {
@@ -14,7 +14,7 @@ data class CatalogEntry(val name: String, val id: String, val path: String?, val
     companion object {
         fun executable(name: String, path: String, icon: String?) = CatalogEntry(name, path, path, icon)
 
-        fun flatpak(name: String, app: String, icon: String?) = CatalogEntry(name, app, null, icon)
+        fun packaged(name: String, app: String, icon: String?) = CatalogEntry(name, app, null, icon)
     }
 }
 
@@ -58,8 +58,10 @@ object DesktopEntries {
             .mapNotNull { (_, path) -> host.read(path, ENTRY_READ_LIMIT)?.let { parse(it, language) } }
             .filterNot { it.hidden }
             .mapNotNull { entry ->
-                entry.flatpak?.let { CatalogEntry.flatpak(entry.name, it, entry.icon) }
-                    ?: executableOf(entry.command, host)?.let { CatalogEntry.executable(entry.name, it, entry.icon) }
+                entry.packaged?.let { CatalogEntry.packaged(entry.name, it, entry.icon) }
+                    ?: executableOf(entry.command, host)?.let { path ->
+                        SnapApps.idByPath(path)?.let { CatalogEntry.packaged(entry.name, it, entry.icon) } ?: CatalogEntry.executable(entry.name, path, entry.icon)
+                    }
             }
 
     fun parse(text: String, language: String = ""): DesktopEntry? {
@@ -75,7 +77,8 @@ object DesktopEntries {
         val name = fields["Name[$language]"] ?: fields["Name"] ?: return null
         val command = fields["Exec"] ?: return null
         val hidden = fields["NoDisplay"].toBoolean() || fields["Hidden"].toBoolean() || fields["Terminal"].toBoolean()
-        return DesktopEntry(name, command, fields["Icon"]?.ifBlank { null }, hidden, fields["X-Flatpak"]?.ifBlank { null })
+        val packaged = fields["X-Flatpak"]?.ifBlank { null } ?: fields["X-SnapInstanceName"]?.ifBlank { null }?.let(SnapApps::idOf)
+        return DesktopEntry(name, command, fields["Icon"]?.ifBlank { null }, hidden, packaged)
     }
 
     fun programOf(command: String): String? =
@@ -100,6 +103,7 @@ object DesktopEntries {
         val located = if (program.startsWith("/")) program else host.path.map { "$it/$program" }.firstOrNull(host::isProgram)
         val real = located?.let(host::realPath)?.takeIf(host::isFile)
             ?: return located?.takeIf { it.startsWith("/") && host.isHidden(it) }
+        if (SnapApps.isRunner(real)) return null
         return scriptTarget(real, host) ?: real
     }
 

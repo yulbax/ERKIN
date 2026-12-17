@@ -50,7 +50,7 @@ data class HostProcess(
     val exe: String?,
     val name: String,
     val unit: String? = null,
-    val flatpak: String? = null,
+    val packaged: String? = null,
     val owner: String? = null
 )
 
@@ -178,7 +178,7 @@ class ServiceClient(
                 exe = text("exe"),
                 name = text("name").orEmpty(),
                 unit = text("unit"),
-                flatpak = text("flatpak"),
+                packaged = text("package"),
                 owner = text("owner")
             )
         }

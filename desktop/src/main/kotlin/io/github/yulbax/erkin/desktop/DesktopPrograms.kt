@@ -12,7 +12,7 @@ data class CatalogProgram(val name: String, val id: String, val path: String?, v
         fun executable(name: String, executable: File, icon: File? = null, id: String = executable.path) =
             CatalogProgram(name, id, executable.path, icon)
 
-        fun flatpak(name: String, app: String, icon: File? = null) = CatalogProgram(name, app, null, icon)
+        fun packaged(name: String, app: String, icon: File? = null) = CatalogProgram(name, app, null, icon)
     }
 }
 

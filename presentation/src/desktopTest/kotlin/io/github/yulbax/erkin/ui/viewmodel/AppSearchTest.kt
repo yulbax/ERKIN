@@ -41,4 +41,20 @@ class AppSearchTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun aListedSnapIsStillFoundByTheTypedPathOfItsCommand() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default)
+        try {
+            val snap = InstalledApp("snap.brave", "Brave", isSystemApp = false, isLaunchable = true, path = null)
+            val source = object : InstalledAppsSource by FoundPrograms(emptyList()) {
+                override suspend fun programsMatching(query: String): List<InstalledApp> = listOf(snap).filter { query.isNotEmpty() }
+            }
+            val search = AppSearch(source, flowOf(listOf(snap.packageName)), scope)
+            search.search("/snap/bin/brave")
+            assertEquals(listOf(snap), withTimeout(5.seconds) { search.programs.first { it.isNotEmpty() } })
+        } finally {
+            scope.cancel()
+        }
+    }
 }

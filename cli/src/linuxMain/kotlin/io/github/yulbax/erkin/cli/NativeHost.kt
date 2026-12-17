@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.cli
 
 import io.github.yulbax.erkin.data.HostFiles
+import io.github.yulbax.erkin.data.SnapApps
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
@@ -41,8 +42,8 @@ object NativeHost : HostFiles {
 
     override val dataHome: String = env("XDG_DATA_HOME")?.takeIf { invoker == null } ?: "$home/.local/share"
 
-    override val dataDirs: List<String> = env("XDG_DATA_DIRS")?.takeIf { invoker == null }?.split(':')
-        ?: (listOf("$dataHome/flatpak/exports/share", SYSTEM_FLATPAK_EXPORTS) + DEFAULT_DATA_DIRS)
+    override val dataDirs: List<String> = (env("XDG_DATA_DIRS")?.takeIf { invoker == null }?.split(':')
+        ?: (listOf("$dataHome/flatpak/exports/share", SYSTEM_FLATPAK_EXPORTS) + DEFAULT_DATA_DIRS)) + SnapApps.DATA_DIR
 
     override val path: List<String> = env("PATH").orEmpty().split(':').filter { it.isNotEmpty() }
 

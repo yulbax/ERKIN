@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
+import io.github.yulbax.erkin.data.isExecutablePath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +32,10 @@ class AppSearch internal constructor(installed: InstalledAppsSource, listed: Flo
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun InstalledAppsSource.unlistedPrograms(query: Flow<String>, listed: Flow<List<String>>): Flow<List<InstalledApp>> =
-    query.mapLatest(::programsMatching).combine(listed) { found, ids ->
+    query.mapLatest { it to programsMatching(it) }.combine(listed) { (text, found), ids ->
         val shown = ids.toHashSet()
-        found.filterNot { it.packageName in shown }
+        val typedPath = isExecutablePath(text)
+        found.filterNot { it.packageName in shown && (isExecutablePath(it.packageName) || !typedPath) }
     }
 
 private val STOP_TIMEOUT = 5_000.milliseconds

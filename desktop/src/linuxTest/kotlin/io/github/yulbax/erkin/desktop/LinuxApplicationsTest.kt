@@ -37,7 +37,13 @@ class LinuxApplicationsTest {
             "[Desktop Entry]\nType=Application\nName=Telegram\nExec=/usr/bin/flatpak run --branch=stable --command=Telegram org.telegram.desktop -- %u\n" +
                 "Icon=org.telegram.desktop\nX-Flatpak=org.telegram.desktop"
         )
-        assertEquals("org.telegram.desktop", entry?.flatpak)
+        assertEquals("org.telegram.desktop", entry?.packaged)
+    }
+
+    @Test
+    fun aSnapLauncherNamesItsSnap() {
+        val entry = DesktopEntries.parse("[Desktop Entry]\nX-SnapInstanceName=brave\nType=Application\nX-SnapAppName=brave\nName=Brave\nExec=/snap/bin/brave %U\n")
+        assertEquals("snap.brave", entry?.packaged)
     }
 
     @Test

@@ -32,11 +32,11 @@ data class RunningProcess(
     val executable: String,
     val isProgram: Boolean,
     val owner: String? = null,
-    val flatpak: String? = null
+    val packaged: String? = null
 )
 
-class OwnApp(private val executable: String?, private val flatpak: String?) {
-    fun isOwn(id: String): Boolean = id == flatpak || executableName(id) == executable
+class OwnApp(private val executable: String?, private val packaged: String?) {
+    fun isOwn(id: String): Boolean = id == packaged || executableName(id) == executable
 }
 
 interface HostPrograms : ProgramIds {
@@ -50,6 +50,7 @@ interface HostPrograms : ProgramIds {
 object DesktopLaunchers {
     private const val SYSTEMD = "systemd"
     private const val APP_UNIT_PREFIX = "app-"
+    private const val SERVICE_SUFFIX = ".service"
     private val LAUNCHERS = setOf(
         "Hyprland", "hyprland", "sway", "river", "niri", "labwc", "wayfire",
         "kwin_wayland", "kwin_x11", "plasmashell", "krunner", "ksmserver",
@@ -70,12 +71,14 @@ object DesktopLaunchers {
             val exe = process.exe ?: return@mapNotNull null
             RunningProcess(
                 executable = ProcessInstalledApps.executableOf(exe),
-                isProgram = process.flatpak != null || startedByDesktop(byPid[process.parent]?.name, process.unit),
+                isProgram = isPackagedProgram(process) || startedByDesktop(byPid[process.parent]?.name, process.unit),
                 owner = process.owner?.removeSuffix(ListedApps.DELETED_SUFFIX),
-                flatpak = process.flatpak
+                packaged = process.packaged
             )
         }
     }
+
+    private fun isPackagedProgram(process: HostProcess): Boolean = process.packaged != null && process.unit?.endsWith(SERVICE_SUFFIX) != true
 }
 
 class ProcessInstalledApps(
@@ -155,7 +158,7 @@ class ProcessInstalledApps(
     }
 
     private fun found(id: String, path: String?): InstalledApp {
-        val name = catalog.firstOrNull { it.packageName == id }?.name ?: executableName(id)
+        val name = catalog.firstOrNull { it.packageName == id }?.name ?: SnapApps.nameOf(executableName(id))
         return InstalledApp(id, name, isSystemApp = false, isLaunchable = true, path = path)
     }
 
@@ -195,15 +198,15 @@ class ProcessInstalledApps(
             val knownByPath = known.associateBy { (it.path ?: it.packageName).lowercase() }
             val knownById = known.associateBy { it.packageName.lowercase() }
             return processes
-                .filter { executableName(it.executable).isNotBlank() && !own.isOwn(it.flatpak ?: it.executable) }
-                .groupBy { it.flatpak ?: it.executable.lowercase() }
+                .filter { executableName(it.executable).isNotBlank() && !own.isOwn(it.packaged ?: it.executable) }
+                .groupBy { it.packaged ?: it.executable.lowercase() }
                 .values
                 .map { copies ->
-                    copies.first().flatpak?.let { app ->
-                        return@map InstalledApp(app, app, isSystemApp = false, isLaunchable = true, path = null)
+                    val isProcess = copies.none { it.isProgram }
+                    copies.first().packaged?.let { app ->
+                        return@map InstalledApp(app, SnapApps.nameOf(app), isSystemApp = isProcess, isLaunchable = !isProcess, path = null)
                     }
                     val path = copies.first().executable
-                    val isProcess = copies.none { it.isProgram }
                     val owner = copies.map { it.owner }.distinct().singleOrNull()
                     InstalledApp(
                         packageName = knownByPath[path.lowercase()]?.packageName
