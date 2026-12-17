@@ -2,7 +2,7 @@ name: Release
 
 # On a push to main: read erkin.versionName from gradle.properties and, ONLY if the
 # matching tag doesn't exist yet (i.e. you bumped the version), build the FOSS release
-# APKs, the native Windows MSI and the Linux Flatpak and cut a GitHub Release with the tag. Quality checks still run when the
+# APKs, the native Windows MSI, the Linux Flatpak and the Linux terminal version and cut a GitHub Release with the tag. Quality checks still run when the
 # version is unchanged. Mirrors the GitLab pipeline (.gitlab-ci.yml).
 # A push to a feature/* or fix/* branch runs the checks and desktop builds only, never a release.
 # Run it by hand to rebuild chosen platforms of the current release from main and replace their assets;
@@ -26,6 +26,10 @@ on:
         description: Rebuild the Linux Flatpak
         type: boolean
         default: false
+      cli:
+        description: Rebuild the Linux terminal version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +47,7 @@ env:
   BUILD_TOOLS: "36.1.0"
   CMAKE_VERSION: "3.22.1"
   GOTOOLCHAIN: "local"
+  ZIG_VERSION: "0.17.1"
 
 jobs:
   # ── Decide whether to release: only when v<versionName> has no tag yet. ──────────
@@ -56,7 +61,7 @@ jobs:
       - uses: actions/checkout@v5
       - id: v
         env:
-          RESPIN_PLATFORMS: ${{ inputs.android }}${{ inputs.windows }}${{ inputs.linux }}
+          RESPIN_PLATFORMS: ${{ inputs.android }}${{ inputs.windows }}${{ inputs.linux }}${{ inputs.cli }}
         run: |
           VERSION="$(sed -n 's/^erkin\.versionName=//p' gradle.properties | head -n1)"
           [ -n "$VERSION" ] || { echo "erkin.versionName not found in gradle.properties"; exit 1; }
@@ -357,9 +362,89 @@ jobs:
           path: desktop/build/flatpak-site
           retention-days: 7
 
+  cli:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - id: pins
+        run: echo "opentui=$(sed -n 's/^erkin\.opentuiVersion=//p' gradle.properties | head -n1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Android platform for KMP configuration
+        run: sdkmanager --channel=3 "platforms;android-${ANDROID_COMPILE_SDK}"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+      - id: core-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            cli/libs/linux-x64/liberkin-core.a
+            cli/libs/linux-x64/liberkin-core.h
+            cli/libs/linux-x64/libciadpi-blob.a
+            cli/libs/linux-x64/mihomo-LICENSE.txt
+          key: cli-core-${{ env.CORE_CACHE_REV }}-${{ env.GO_VERSION }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle.properties', 'core/mihomo/**', 'desktop/service/**', 'scripts/build-cli-core.sh', 'scripts/mihomo-patched.sh') }}
+      - id: opentui-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            cli/libs/linux-x64/libopentui.a
+            cli/libs/linux-x64/opentui.h
+            cli/libs/linux-x64/OpenTUI-LICENSE.txt
+            cli/libs/linux-x64/opentui.version
+          key: opentui-${{ steps.pins.outputs.opentui }}-${{ env.ZIG_VERSION }}-${{ hashFiles('scripts/build-opentui.sh') }}
+      - name: Kotlin/Native toolchain
+        run: ./gradlew -Perkin.desktopOnly :shared:compileKotlinLinuxX64 --no-daemon
+      - if: steps.core-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Build the CLI core
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-cli-core.sh
+      - if: steps.opentui-cache.outputs.cache-hit != 'true'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Build OpenTUI
+        if: steps.opentui-cache.outputs.cache-hit != 'true'
+        run: JOBS="$(nproc)" bash scripts/build-opentui.sh
+      - name: Native tests and the release binary
+        run: ./gradlew -Perkin.desktopOnly :shared:linuxX64Test :cli:linkErkinReleaseExecutableLinuxX64 --no-daemon
+      - name: Package
+        run: |
+          VERSION="${{ needs.check.outputs.version }}"
+          BIN=cli/build/bin/linuxX64/erkinReleaseExecutable/erkin.kexe
+          set +e
+          "$BIN" --help > "$RUNNER_TEMP/usage.txt"
+          CODE=$?
+          set -e
+          [ "$CODE" -eq 2 ] && grep -q '^usage: erkin' "$RUNNER_TEMP/usage.txt" \
+            || { echo "The binary did not start: exit $CODE"; cat "$RUNNER_TEMP/usage.txt"; exit 1; }
+          STAGE="$RUNNER_TEMP/erkin-${VERSION}"
+          mkdir -p "$STAGE" cli/build/dist
+          install -m755 "$BIN" "$STAGE/erkin"
+          install -m644 LICENSE cli/libs/linux-x64/mihomo-LICENSE.txt cli/libs/linux-x64/OpenTUI-LICENSE.txt "$STAGE/"
+          tar -C "$RUNNER_TEMP" -czf "cli/build/dist/ERKIN-${VERSION}-linux-x86_64-terminal.tar.gz" "erkin-${VERSION}"
+          tar -tzvf cli/build/dist/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terminal
+          path: cli/build/dist/*.tar.gz
+          retention-days: 7
+
   # ── Create the tag + GitHub Release with the APKs, the MSI, the portable zip and the Flatpak attached. ─
   release:
-    needs: [check, quality, android, windows, linux]
+    needs: [check, quality, android, windows, linux, cli]
     if: needs.check.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -384,6 +469,10 @@ jobs:
         with:
           name: flatpak
           path: linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: terminal
+          path: terminal
       - name: Generate changelog
         run: |
           VERSION="${{ needs.check.outputs.version }}"
@@ -413,18 +502,19 @@ jobs:
             msi/*.msi
             portable/*.zip
             linux/*
+            terminal/*.tar.gz
       - name: Label the assets with the build commit
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: scripts/label-release-assets.sh "v${{ needs.check.outputs.version }}" "$GITHUB_SHA" apks/*.apk msi/*.msi portable/*.zip linux/*
+        run: scripts/label-release-assets.sh "v${{ needs.check.outputs.version }}" "$GITHUB_SHA" apks/*.apk msi/*.msi portable/*.zip linux/* terminal/*.tar.gz
 
   # ── Replace the chosen platforms' assets of the current release with a rebuild from this commit. ──
   respin:
-    needs: [check, quality, android, windows, linux]
+    needs: [check, quality, android, windows, linux, cli]
     if: >-
       !cancelled() && needs.check.outputs.respin == 'true' && needs.quality.result == 'success'
-      && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.windows.result == 'success' && needs.linux.result == 'success' && needs.cli.result == 'success'
       && (needs.android.result == 'success' || !inputs.android)
     runs-on: ubuntu-latest
     permissions:
@@ -454,6 +544,11 @@ jobs:
         if: inputs.linux
         with:
           name: flatpak
+          path: assets
+      - uses: actions/download-artifact@v4
+        if: inputs.cli
+        with:
+          name: terminal
           path: assets
       - name: Replace and label the assets
         run: |

@@ -14,7 +14,7 @@ DPI-bypass engine, or straight out untouched. All of them can run at the same ti
 
 ## Download
 
-Get the latest APKs, the Windows installer and the Linux Flatpak from
+Get the latest APKs, the Windows installer and the Linux builds from
 [Releases](https://github.com/yulbax/ERKIN/releases/latest).
 
 - **Android** — `ERKIN-<version>-android-arm64-v8a.apk` fits almost every phone; `universal`
@@ -23,13 +23,19 @@ Get the latest APKs, the Windows installer and the Linux Flatpak from
   MSI over the old one; your servers and settings are kept.
   `ERKIN-<version>-windows-x86_64-portable.zip` is the portable build: it runs from any folder
   without installation and shares its data with the installed ERKIN.
-- **Linux** — `ERKIN-<version>-linux-x86_64.flatpak`, or the ERKIN Flatpak repository:
+- **Linux** — the installer asks whether to install the Flatpak desktop app or the terminal
+  version and checks that the system can run it; run it again to update:
 
   ```bash
-  flatpak install --user https://yulbax.github.io/ERKIN/erkin.flatpakref
+  curl -fsSL https://raw.githubusercontent.com/yulbax/ERKIN/main/install.sh | sh
   ```
 
-  Both need NetworkManager.
+  Add `-s -- flatpak` or `-s -- terminal` after `sh` to skip the question.
+  - **Flatpak** — also `ERKIN-<version>-linux-x86_64.flatpak`, or the ERKIN Flatpak repository:
+    `flatpak install --user https://yulbax.github.io/ERKIN/erkin.flatpakref`. Needs NetworkManager.
+  - **Terminal** — `ERKIN-<version>-linux-x86_64-terminal.tar.gz`: one `erkin` binary for desktops
+    and servers, installed into `~/.local/bin`, which the installer adds to `PATH` for bash, zsh
+    and fish. `erkin` opens the interface, `erkin run` connects without it. Needs glibc 2.17 or newer, and NetworkManager or root (`sudo erkin`).
 
 The Android app and the installed Windows app check GitHub for new versions and update
 themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
