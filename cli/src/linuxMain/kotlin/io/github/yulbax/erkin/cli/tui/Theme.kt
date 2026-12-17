@@ -1,8 +1,11 @@
 package io.github.yulbax.erkin.cli.tui
 
 import io.github.yulbax.erkin.data.ConnectionType
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+import platform.posix.getenv
 
-class Theme(
+data class Theme(
     val surface: UInt,
     val surfaceContainer: UInt,
     val surfaceContainerHigh: UInt,
@@ -32,6 +35,7 @@ class Theme(
         private const val VPN = 0x2BAE5Au
         private const val BYEDPI = 0x1FA3CFu
         private const val BLOCK = 0xF2554Du
+        private const val LINUX_CONSOLE = "linux"
 
         val Dark = Theme(
             surface = 0x141218u,
@@ -53,7 +57,18 @@ class Theme(
             statusBlocks = listOf(0x0E0D12u, 0x1E1C24u, 0x2F2B3Au)
         )
 
-        val current: Theme = Dark
+        private val Console = Dark.copy(
+            surface = 0x000000u,
+            surfaceContainer = 0x000000u,
+            surfaceContainerHigh = 0x000000u,
+            surfaceContainerHighest = 0x000000u,
+            secondaryContainer = 0x0000AAu,
+            onSecondaryContainer = 0xFFFFFFu,
+            statusBlocks = Dark.statusBlocks.map { 0x000000u }
+        )
+
+        @OptIn(ExperimentalForeignApi::class)
+        val current: Theme = if (getenv("TERM")?.toKString() == LINUX_CONSOLE) Console else Dark
 
         fun blend(color: UInt, base: UInt, alpha: Double): UInt {
             fun channel(value: UInt, shift: Int) = ((value shr shift) and 0xFFu).toDouble()

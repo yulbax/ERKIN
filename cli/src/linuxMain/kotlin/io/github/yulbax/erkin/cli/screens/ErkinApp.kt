@@ -168,7 +168,7 @@ class ErkinApp(private val models: TuiModels, private val onQuit: () -> Unit) : 
         val current = page()
         shown.value = current
         val throughput = models.throughput()
-        val speedLayout = if (tabsWidth() + RATE_BLOCK_WIDTH <= size.columns) SpeedLayout.COLUMN else SpeedLayout.LINE
+        val speedLayout = if (roomyTabsWidth() + RATE_BLOCK_WIDTH <= size.columns) SpeedLayout.COLUMN else SpeedLayout.LINE
         statusLine(models, throughput, speedLayout)
         tabBar(throughput?.takeIf { speedLayout == SpeedLayout.COLUMN })
         separator(Look.Foreground(theme.outlineVariant))
@@ -184,23 +184,18 @@ class ErkinApp(private val models: TuiModels, private val onQuit: () -> Unit) : 
         }
     }
 
-    private fun tabLabels(): Map<Tab, String> = Tab.entries.associateWith { " ${it.digit} ${Tr(it.title)} " }
-
-    private fun tabsWidth(): Int = tabLabels().values.sumOf { it.length + 1 }
-
     private fun TuiFrame.tabBar(downlink: Throughput?) {
-        val labels = tabLabels()
-        val compact = tabsWidth() > size.columns
+        val strip = tabStrip(tab)
+        val selected = arrayOf(Look.Background(theme.secondaryContainer), Look.Foreground(theme.onSecondaryContainer), Look.Bold)
         row(Look.Background(theme.surfaceContainer)) {
             Tab.entries.forEach { entry ->
-                val looks = if (entry == tab) {
-                    arrayOf(Look.Background(theme.secondaryContainer), Look.Foreground(theme.onSecondaryContainer), Look.Bold)
-                } else {
-                    arrayOf(Look.Foreground(theme.onSurfaceVariant))
+                val label = strip.labels.getValue(entry)
+                when {
+                    entry == tab -> text(" $label ", *selected, Look.Click { switchTo(entry) })
+                    strip.roomy -> text(" $label ", Look.Foreground(theme.onSurfaceVariant), Look.Click { switchTo(entry) })
+                    else -> text(if (entry.ordinal == tab.ordinal + 1) label else " $label", Look.Foreground(theme.onSurfaceVariant), Look.Click { switchTo(entry) })
                 }
-                val label = if (compact && entry != tab) " ${entry.digit} " else labels.getValue(entry)
-                text(label, *looks, Look.Click { switchTo(entry) })
-                text(" ")
+                if (strip.roomy) text(" ")
             }
             filler()
             downlink?.let { downlinkBlock(it) }
