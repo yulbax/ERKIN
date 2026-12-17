@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import androidx.annotation.LayoutRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -150,10 +151,11 @@ private fun Wide(look: WidgetLook, toggle: Action) {
 @Composable
 private fun Square(look: WidgetLook, toggle: Action) {
     Shell(look) {
-        Column(GlanceModifier.fillMaxSize().padding(18.dp)) {
+        Column(GlanceModifier.fillMaxSize().padding(SQUARE_PADDING)) {
             Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                Channels(look, sideBySide = LocalSize.current.width >= CHANNELS_IN_ROW)
                 Spacer(GlanceModifier.defaultWeight())
-                Power(look, toggle, 60.dp)
+                Power(look, toggle, SQUARE_BUTTON)
             }
             Title(look, R.layout.widget_title, 32.dp)
             Line(look.detail, look, 14.sp, faded = true)
@@ -190,6 +192,36 @@ private fun Shell(look: WidgetLook, content: @Composable () -> Unit) {
     ) {
         content()
     }
+}
+
+@Composable
+private fun Channels(look: WidgetLook, sideBySide: Boolean) {
+    val vpn = @Composable { Channel(look, R.drawable.ic_widget_vpn, look.vpnName) { vpn } }
+    val byedpi = @Composable { Channel(look, R.drawable.ic_widget_byedpi, look.byedpiName) { byedpi } }
+    if (sideBySide) {
+        Row(GlanceModifier.padding(top = 4.dp)) {
+            vpn()
+            Spacer(GlanceModifier.width(CHANNEL_GAP))
+            byedpi()
+        }
+    } else {
+        Column(GlanceModifier.padding(top = 4.dp)) {
+            vpn()
+            Spacer(GlanceModifier.height(CHANNEL_GAP))
+            byedpi()
+        }
+    }
+}
+
+private val CHANNEL_ICON = 22.dp
+private val CHANNEL_GAP = 10.dp
+private val SQUARE_PADDING = 18.dp
+private val SQUARE_BUTTON = 60.dp
+private val CHANNELS_IN_ROW = SQUARE_PADDING * 2 + CHANNEL_ICON * 2 + CHANNEL_GAP * 2 + SQUARE_BUTTON
+
+@Composable
+private fun Channel(look: WidgetLook, @DrawableRes icon: Int, name: String, tint: WidgetColors.() -> Color) {
+    Image(ImageProvider(icon), contentDescription = name, colorFilter = ColorFilter.tint(look.paint(tint)), modifier = GlanceModifier.size(CHANNEL_ICON))
 }
 
 @Composable

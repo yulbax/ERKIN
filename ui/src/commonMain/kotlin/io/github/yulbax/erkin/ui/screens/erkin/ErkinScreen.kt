@@ -633,6 +633,7 @@ private fun ChannelsRow(c: ErkinScreenContent, cardBelow: Boolean = false) {
         val cardModifier = Modifier.weight(1f).fillMaxHeight()
         ChannelStatusCard(
             type = ConnectionType.VPN,
+            tone = ChannelTone.vpn(c.stats, c.servers.noServers),
             active = c.stats.vpnActive,
             up = c.stats.vpnUp,
             hasApps = c.ui.hasVpnApps,
@@ -648,6 +649,7 @@ private fun ChannelsRow(c: ErkinScreenContent, cardBelow: Boolean = false) {
         )
         ChannelStatusCard(
             type = ConnectionType.BYEDPI,
+            tone = ChannelTone.byedpi(c.stats),
             active = c.stats.byedpiActive,
             up = c.stats.byedpiUp,
             hasApps = c.ui.hasByedpiApps,

@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.widget
 
+import io.github.yulbax.erkin.ui.screens.erkin.ChannelTone
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -123,9 +124,10 @@ class ConnectionWidgetRenderTest {
 
         val CASES = listOf(
             WidgetInputs(VpnState.Disconnected, server = "alpha"),
-            WidgetInputs(VpnState.Connecting, server = "alpha"),
-            WidgetInputs(VpnState.Connected(42), latencyMs = 42, server = "alpha"),
-            WidgetInputs(VpnState.ChannelDown(HealthChannel.VPN), server = "alpha"),
+            WidgetInputs(VpnState.Connecting, server = "alpha", vpn = ChannelTone.WAITING, byedpi = ChannelTone.WAITING),
+            WidgetInputs(VpnState.Connected(42), latencyMs = 42, server = "alpha", vpn = ChannelTone.UP, byedpi = ChannelTone.UP),
+            WidgetInputs(VpnState.Connected(42), latencyMs = 42, server = "alpha", vpn = ChannelTone.UP, byedpi = ChannelTone.BLOCKED),
+            WidgetInputs(VpnState.ChannelDown(HealthChannel.VPN), server = "alpha", vpn = ChannelTone.WAITING, byedpi = ChannelTone.UP),
             WidgetInputs(VpnState.Error(VpnFailure.NoServerSelected)),
             WidgetInputs(VpnState.Disconnected, server = "🇳🇱 Обход [Leaderboard] Нидерланды")
         )

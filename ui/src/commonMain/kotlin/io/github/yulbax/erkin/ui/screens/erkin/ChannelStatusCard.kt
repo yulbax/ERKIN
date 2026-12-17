@@ -39,12 +39,11 @@ import androidx.compose.runtime.LaunchedEffect
 import io.github.yulbax.erkin.vpn.ExitCountry
 import io.github.yulbax.erkin.vpn.core.GroupHealth
 import androidx.compose.foundation.layout.RowScope
-import io.github.yulbax.erkin.ui.screens.apps.warningColor
-import io.github.yulbax.erkin.ui.screens.apps.channelColor
 
 @Composable
 internal fun ChannelStatusCard(
     type: ConnectionType,
+    tone: ChannelTone,
     active: Boolean,
     up: Boolean,
     hasApps: Boolean,
@@ -62,13 +61,6 @@ internal fun ChannelStatusCard(
     groupHealth: GroupHealth? = null,
     onClick: (() -> Unit)? = null
 ) {
-    val byedpiBlocked = type == ConnectionType.BYEDPI && active && !up && !checking && total > 0 && reachable == 0
-    val tone = when {
-        noServers || !active -> ChannelTone.OFF
-        byedpiBlocked -> ChannelTone.BLOCKED
-        up -> ChannelTone.UP
-        else -> ChannelTone.WAITING
-    }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var waitedForCountry by remember(up) { mutableStateOf(false) }
     LaunchedEffect(up) {
@@ -93,7 +85,7 @@ internal fun ChannelStatusCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            CompositionLocalProvider(LocalContentColor provides tone.color()) {
+            CompositionLocalProvider(LocalContentColor provides tone.color(MaterialTheme.colorScheme, LocalDarkTheme.current, MaterialTheme.colorScheme.outline)) {
                 ConnectionTypeIcon(type, Modifier.size(18.dp))
             }
             Text(type.label(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -105,7 +97,7 @@ internal fun ChannelStatusCard(
                 when {
                     noServers -> Status(stringResource(Res.string.channel_status_no_servers), muted)
                     !active -> Status(stringResource(if (hasApps) Res.string.channel_status_off else Res.string.channel_status_no_apps), muted)
-                    byedpiBlocked -> Status("$reachable/$total", muted)
+                    tone == ChannelTone.BLOCKED -> Status("$reachable/$total", muted)
                     !up -> WaveDots(color = muted)
                     wholeGroup -> groupHealth?.let { Status("${it.alive}/${it.total}", muted) } ?: WaveDots(color = muted)
                     type == ConnectionType.VPN && country == ExitCountry.Pending && !waitedForCountry -> WaveDots(color = muted)
@@ -137,18 +129,3 @@ private fun RowScope.Status(text: String, color: Color) {
 
 private val MIN_VISIBLE_HEIGHT = 40.dp
 private val COUNTRY_WAIT = 1_500.milliseconds
-
-private enum class ChannelTone {
-    OFF,
-    WAITING,
-    UP,
-    BLOCKED;
-
-    @Composable
-    fun color(): Color = when (this) {
-        OFF -> MaterialTheme.colorScheme.outline
-        WAITING -> warningColor()
-        UP -> channelColor(ConnectionType.VPN)
-        BLOCKED -> channelColor(ConnectionType.BLOCK)
-    }
-}

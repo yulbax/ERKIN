@@ -10,6 +10,7 @@ import io.github.yulbax.erkin.ui.screens.apps.iconColor
 import io.github.yulbax.erkin.ui.screens.apps.warningColor
 import io.github.yulbax.erkin.ui.theme.ConnectedPaints
 import io.github.yulbax.erkin.ui.theme.Paint
+import io.github.yulbax.erkin.vpn.ConnectionStats
 import io.github.yulbax.erkin.vpn.VpnState
 import org.jetbrains.compose.resources.StringResource
 
@@ -43,6 +44,35 @@ internal enum class ConnectionTone {
             state.isBusy || state is VpnState.ChannelDown -> BUSY
             connected -> ON
             else -> OFF
+        }
+    }
+}
+
+enum class ChannelTone {
+    OFF,
+    WAITING,
+    UP,
+    BLOCKED;
+
+    fun color(scheme: ColorScheme, dark: Boolean, off: Color): Color = when (this) {
+        OFF -> off
+        WAITING -> warningColor(dark)
+        UP -> ConnectionType.VPN.iconColor(scheme, dark)
+        BLOCKED -> ConnectionType.BLOCK.iconColor(scheme, dark)
+    }
+
+    companion object {
+        fun vpn(stats: ConnectionStats, noServers: Boolean): ChannelTone = when {
+            noServers || !stats.vpnActive -> OFF
+            stats.vpnUp -> UP
+            else -> WAITING
+        }
+
+        fun byedpi(stats: ConnectionStats): ChannelTone = when {
+            !stats.byedpiActive -> OFF
+            !stats.byedpiUp && !stats.byedpiChecking && stats.byedpiTotal > 0 && stats.byedpiReachable == 0 -> BLOCKED
+            stats.byedpiUp -> UP
+            else -> WAITING
         }
     }
 }
