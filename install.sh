@@ -4,6 +4,7 @@ set -eu
 repo="${ERKIN_REPO:-yulbax/ERKIN}"
 bin_dir="${ERKIN_BIN_DIR:-$HOME/.local/bin}"
 doc_dir="${XDG_DATA_HOME:-$HOME/.local/share}/doc/erkin"
+flatpak_app="io.github.yulbax.erkin"
 flatpakref="https://${repo%%/*}.github.io/${repo#*/}/erkin.flatpakref"
 min_glibc="2.17"
 
@@ -167,8 +168,12 @@ install_terminal() {
 install_flatpak() {
   command -v flatpak >/dev/null 2>&1 || fail "flatpak is not installed; install it from your distribution first"
   network_manager_running || warn "NetworkManager is not running; the ERKIN Flatpak needs it to connect"
-  flatpak install --user --or-update -y "$flatpakref"
-  printf 'Installed the ERKIN Flatpak; start it from the app menu or with: flatpak run io.github.yulbax.erkin\n'
+  if flatpak info "$flatpak_app" >/dev/null 2>&1; then
+    flatpak update -y "$flatpak_app"
+  else
+    flatpak install --user -y "$flatpakref"
+  fi
+  printf 'The ERKIN Flatpak is installed and up to date; start it from the app menu or with: flatpak run %s\n' "$flatpak_app"
 }
 
 [ "$(uname -s)" = Linux ] || fail "this installer is for Linux"
