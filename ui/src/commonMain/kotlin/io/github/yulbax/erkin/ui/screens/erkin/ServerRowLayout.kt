@@ -50,6 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.components.IconSource
+import io.github.yulbax.erkin.ui.components.SELECTION_MARK_START
+import io.github.yulbax.erkin.ui.components.SELECTION_MARK_WIDTH
+import io.github.yulbax.erkin.ui.components.SelectionMark
 import io.github.yulbax.erkin.ui.components.SourceIcon
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.components.color
@@ -129,62 +132,59 @@ internal fun ServerRowLayout(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics { selected = isSelected }
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)
-                .heightIn(min = ROW_CONTENT_MIN_HEIGHT),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            when (mode) {
-                RowMode.Normal -> Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                )
-                is RowMode.Selecting -> TriStateCheckbox(state = mode.state, onClick = null)
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    titleIcon?.let { LeadingIcon(it, size = 16.dp, gap = 6.dp) }
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).then(marquee)
-                    )
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = SELECTION_MARK_START, end = 4.dp, top = 10.dp, bottom = 10.dp)
+                    .heightIn(min = ROW_CONTENT_MIN_HEIGHT),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when (mode) {
+                    RowMode.Normal -> Spacer(Modifier.width(SELECTION_MARK_WIDTH))
+                    is RowMode.Selecting -> TriStateCheckbox(state = mode.state, onClick = null)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    subtitleIcon?.let { LeadingIcon(it, size = 14.dp, gap = 4.dp) }
-                    if (subtitle.isNotEmpty()) {
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        titleIcon?.let { LeadingIcon(it, size = 16.dp, gap = 6.dp) }
                         Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            title,
+                            style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).then(marquee)
                         )
                     }
-                    if (details != null) {
-                        Text(
-                            if (subtitle.isEmpty()) details else " · $details",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        subtitleIcon?.let { LeadingIcon(it, size = 14.dp, gap = 4.dp) }
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false).then(marquee)
+                            )
+                        }
+                        if (details != null) {
+                            Text(
+                                if (subtitle.isEmpty()) details else " · $details",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        ResultSuffix(result = result, testing = testing)
                     }
-                    ResultSuffix(result = result, testing = testing)
+                }
+                when (mode) {
+                    RowMode.Normal -> menu()
+                    is RowMode.Selecting -> mode.handle()
                 }
             }
-            when (mode) {
-                RowMode.Normal -> menu()
-                is RowMode.Selecting -> mode.handle()
-            }
+            if (isSelected && mode == RowMode.Normal) SelectionMark()
         }
     }
 }

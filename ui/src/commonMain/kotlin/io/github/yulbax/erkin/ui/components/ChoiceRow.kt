@@ -1,10 +1,7 @@
 package io.github.yulbax.erkin.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
@@ -75,23 +72,11 @@ fun ChoiceRow(
                     trailing()
                 }
             }
-            if (checked) {
-                Box(Modifier.matchParentSize().padding(start = MARK_INSET, top = MARK_INSET, bottom = MARK_INSET)) {
-                    Box(
-                        Modifier
-                            .width(MARK_WIDTH)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(MARK_WIDTH / 2))
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                }
-            }
+            if (checked) SelectionMark()
         }
     }
 }
 
 private const val SELECTED_TINT = 0.10f
 private const val DISABLED_ALPHA = 0.38f
-private val MARK_WIDTH = 4.dp
-private val MARK_INSET = 6.dp
 private val MARK_ROOM = 8.dp
