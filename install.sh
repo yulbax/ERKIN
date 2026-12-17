@@ -102,7 +102,20 @@ add_to_path() {
     fi
     printf 'Added %s to PATH in %s\n' "$bin_dir" "$config"
   fi
-  printf 'Open a new terminal to run erkin by name, or run this in the current one:\n  %s\n' "$now"
+  if [ "$asked" = yes ] && [ -t 1 ] && command -v "$SHELL" >/dev/null 2>&1; then
+    open_shell=yes
+  else
+    printf 'Open a new terminal to run erkin by name, or run this in the current one:\n  %s\n' "$now"
+  fi
+}
+
+start_shell() {
+  [ "$open_shell" = yes ] || return 0
+  rm -rf "$work"
+  trap - EXIT INT TERM
+  export PATH="$bin_dir:$PATH"
+  printf 'Opening a new shell, type erkin to start.\n'
+  exec "$SHELL" < /dev/tty
 }
 
 install_terminal() {
@@ -159,8 +172,14 @@ install_flatpak() {
 }
 
 [ "$(uname -s)" = Linux ] || fail "this installer is for Linux"
+asked=no
+open_shell=no
+[ -n "${1:-${ERKIN_INSTALL:-}}" ] || asked=yes
 choice="$(choose "${1:-}")"
 case "$choice" in
-  terminal) install_terminal ;;
+  terminal)
+    install_terminal
+    start_shell
+    ;;
   flatpak) install_flatpak ;;
 esac
