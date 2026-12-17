@@ -6,7 +6,7 @@ bin_dir="${ERKIN_BIN_DIR:-$HOME/.local/bin}"
 doc_dir="${XDG_DATA_HOME:-$HOME/.local/share}/doc/erkin"
 flatpak_app="io.github.yulbax.erkin"
 flatpakref="https://${repo%%/*}.github.io/${repo#*/}/erkin.flatpakref"
-min_glibc="2.17"
+lib_dir="$HOME/.local/lib/erkin"
 
 fail() {
   printf 'erkin install: %s\n' "$*" >&2
@@ -45,34 +45,29 @@ network_manager_running() {
   fi
 }
 
-glibc_at_least() {
-  have_major="${1%%.*}"
-  have_minor="${1#*.}"
-  have_minor="${have_minor%%.*}"
-  want_major="${2%%.*}"
-  want_minor="${2#*.}"
-  [ "$have_major" -gt "$want_major" ] || { [ "$have_major" -eq "$want_major" ] && [ "$have_minor" -ge "$want_minor" ]; }
+starts() {
+  code=0
+  "$@" --help >/dev/null 2>&1 || code=$?
+  [ "$code" -eq 2 ]
 }
 
-library_hint() {
-  case "$1" in
-    libz.so.1) echo "zlib, or zlib1g on Debian and Ubuntu" ;;
-    *) echo "the package that provides $1" ;;
-  esac
-}
-
-check_libraries() {
-  binary="$1"
-  if command -v ldd >/dev/null 2>&1; then
-    missing="$(ldd "$binary" 2>/dev/null | sed -n 's/^[[:space:]]*\([^[:space:]]*\) => not found$/\1/p')"
-  else
-    missing="$("$binary" --help 2>&1 >/dev/null | sed -n 's/.*error while loading shared libraries: \([^:]*\):.*/\1/p')"
+install_program() {
+  program="$1"
+  if starts "$program/erkin"; then
+    install -m 755 "$program/erkin" "$bin_dir/erkin"
+    [ ! -e "$lib_dir/erkin.bin" ] || rm -rf "$lib_dir"
+    return
   fi
-  [ -z "$missing" ] && return
-  for library in $missing; do
-    warn "missing $library: install $(library_hint "$library")"
+  starts "$program/glibc/erkin" --library-path "$program/glibc" "$program/erkin" \
+    || fail "this system cannot run the terminal version: $("$program/erkin" --help 2>&1 | head -n 1)"
+  printf 'This system has no suitable glibc, so ERKIN uses its own from %s\n' "$lib_dir"
+  mkdir -p "$lib_dir"
+  for file in "$program/glibc/"*; do
+    install -m 755 "$file" "$lib_dir/"
   done
-  fail "install the missing libraries and run this script again"
+  install -m 755 "$program/erkin" "$lib_dir/erkin.bin"
+  printf '#!/bin/sh\nexec "%s/erkin" --library-path "%s" "%s/erkin.bin" "$@"\n' "$lib_dir" "$lib_dir" "$lib_dir" > "$work/launcher"
+  install -m 755 "$work/launcher" "$bin_dir/erkin"
 }
 
 shell_config() {
@@ -121,12 +116,6 @@ start_shell() {
 
 install_terminal() {
   [ "$(uname -m)" = x86_64 ] || fail "only x86_64 builds are published, this machine is $(uname -m)"
-  glibc="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
-  case "$glibc" in
-    "glibc "*) glibc="${glibc#glibc }" ;;
-    *) fail "the terminal version needs glibc, this system uses another C library; install the Flatpak instead" ;;
-  esac
-  glibc_at_least "$glibc" "$min_glibc" || fail "the terminal version needs glibc $min_glibc or newer, this system has $glibc"
   for tool in curl tar install; do
     command -v "$tool" >/dev/null 2>&1 || fail "$tool is required"
   done
@@ -143,7 +132,9 @@ install_terminal() {
   esac
 
   asset="ERKIN-$version-linux-x86_64-terminal.tar.gz"
-  work="$(mktemp -d)"
+  cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}"
+  mkdir -p "$cache_dir"
+  work="$(mktemp -d "$cache_dir/erkin-install.XXXXXX")"
   trap 'rm -rf "$work"' EXIT
   trap 'exit 1' INT TERM
 
@@ -151,18 +142,18 @@ install_terminal() {
   curl -fL --progress-bar -o "$work/$asset" "https://github.com/$repo/releases/download/v$version/$asset" \
     || fail "ERKIN $version has no terminal build to download"
   tar -xzf "$work/$asset" -C "$work"
-  check_libraries "$work/erkin-$version/erkin"
 
   mkdir -p "$bin_dir" "$doc_dir"
   bin_dir="$(cd "$bin_dir" && pwd)"
-  install -m 755 "$work/erkin-$version/erkin" "$bin_dir/erkin"
+  install_program "$work/erkin-$version"
   for license in "$work/erkin-$version/"*LICENSE*; do
     install -m 644 "$license" "$doc_dir/"
   done
 
   printf 'Installed %s\n' "$bin_dir/erkin"
   add_to_path
-  network_manager_running || warn "NetworkManager is not running, so start erkin as root: sudo erkin"
+  [ -c /dev/net/tun ] || warn "the tun kernel module is not loaded, erkin needs it to connect; load it as root: modprobe tun"
+  [ "$(id -u)" = 0 ] || network_manager_running || warn "NetworkManager is not running, so start erkin as root: sudo $bin_dir/erkin"
 }
 
 install_flatpak() {

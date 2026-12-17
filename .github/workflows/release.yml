@@ -426,21 +426,12 @@ jobs:
       - name: Native tests and the release binary
         run: ./gradlew -Perkin.desktopOnly :shared:linuxX64Test :cli:linkErkinReleaseExecutableLinuxX64 --no-daemon
       - name: Package
+        run: bash scripts/package-cli.sh
+      - name: The bundled glibc works on musl
         run: |
-          VERSION="${{ needs.check.outputs.version }}"
-          BIN=cli/build/bin/linuxX64/erkinReleaseExecutable/erkin.kexe
-          set +e
-          "$BIN" --help > "$RUNNER_TEMP/usage.txt"
-          CODE=$?
-          set -e
-          [ "$CODE" -eq 2 ] && grep -q '^usage: erkin' "$RUNNER_TEMP/usage.txt" \
-            || { echo "The binary did not start: exit $CODE"; cat "$RUNNER_TEMP/usage.txt"; exit 1; }
-          STAGE="$RUNNER_TEMP/erkin-${VERSION}"
-          mkdir -p "$STAGE" cli/build/dist
-          install -m755 "$BIN" "$STAGE/erkin"
-          install -m644 LICENSE cli/libs/linux-x64/mihomo-LICENSE.txt cli/libs/linux-x64/OpenTUI-LICENSE.txt "$STAGE/"
-          tar -C "$RUNNER_TEMP" -czf "cli/build/dist/ERKIN-${VERSION}-linux-x86_64-terminal.tar.gz" "erkin-${VERSION}"
-          tar -tzvf cli/build/dist/*.tar.gz
+          tar -xzf cli/build/dist/*.tar.gz -C "$RUNNER_TEMP"
+          docker run --rm -v "$RUNNER_TEMP/erkin-${{ needs.check.outputs.version }}:/opt/erkin:ro" alpine:3 sh -c '
+            /opt/erkin/glibc/erkin --library-path /opt/erkin/glibc /opt/erkin/erkin --help | grep -q "^usage: erkin"'
       - uses: actions/upload-artifact@v4
         with:
           name: terminal

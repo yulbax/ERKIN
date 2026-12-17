@@ -38,7 +38,8 @@ APK, установщик для Windows и сборки для Linux — в
   - **Терминальная версия** — `ERKIN-<версия>-linux-x86_64-terminal.tar.gz`: один файл `erkin`
     для компьютеров и серверов. Ставится в `~/.local/bin`, установщик добавляет эту папку в
     `PATH` для bash, zsh и fish. `erkin` открывает интерфейс, `erkin run` подключается без него.
-    Нужны glibc 2.17 или новее и NetworkManager либо root (`sudo erkin`).
+    Нужен NetworkManager либо root (`sudo erkin`). Если в системе нет glibc 2.17 или новее, как в
+    Alpine, установщик ставит её из архива.
 
 Приложение для Android и установленное приложение для Windows проверяют новые версии на GitHub
 и обновляются сами. Flatpak обновляется средствами Flatpak из репозитория ERKIN.
