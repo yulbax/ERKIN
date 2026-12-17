@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,12 +16,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,16 +61,11 @@ import org.koin.compose.koinInject
 @Composable
 fun Logs() {
     val diagnostics = koinInject<DiagnosticsSource>()
-    val sharer = rememberSharer()
-    val scope = rememberCoroutineScope()
-    val shareLabel = stringResource(Res.string.export_logs)
-
     val entries by diagnostics.feed.entries.collectAsStateWithLifecycle()
     val view = remember { LogView() }
     val visible = remember(entries, view.query, view.minLevel) { view.visible(entries) }
     val colors = if (LocalDarkTheme.current) LogColors.Dark else LogColors.Light
     var opened by remember { mutableStateOf(emptySet<Long>()) }
-    var confirmClear by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
@@ -101,36 +91,6 @@ fun Logs() {
                 .height(48.dp),
             trailing = { LevelFilter(view.minLevel, view::showFrom) }
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FilledTonalButton(
-                onClick = {
-                    scope.launch {
-                        sharer.shareFile(
-                            prefix = "erkin-log",
-                            extension = "txt",
-                            mimeType = "text/plain",
-                            content = diagnostics.collect(),
-                            title = shareLabel
-                        )
-                    }
-                }
-            ) {
-                Icon(Icons.Filled.Share, contentDescription = null)
-                Text(stringResource(Res.string.share), modifier = Modifier.padding(start = 8.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            OutlinedIconButton(
-                onClick = { confirmClear = true },
-                colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = ButtonDefaults.outlinedButtonBorder()
-            ) {
-                Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(Res.string.logs_clear))
-            }
-        }
-
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -157,6 +117,34 @@ fun Logs() {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun LogsActions() {
+    val diagnostics = koinInject<DiagnosticsSource>()
+    val sharer = rememberSharer()
+    val scope = rememberCoroutineScope()
+    val shareLabel = stringResource(Res.string.export_logs)
+    var confirmClear by remember { mutableStateOf(false) }
+
+    IconButton(
+        onClick = {
+            scope.launch {
+                sharer.shareFile(
+                    prefix = "erkin-log",
+                    extension = "txt",
+                    mimeType = "text/plain",
+                    content = diagnostics.collect(),
+                    title = shareLabel
+                )
+            }
+        }
+    ) {
+        Icon(Icons.Filled.Share, contentDescription = stringResource(Res.string.share))
+    }
+    IconButton(onClick = { confirmClear = true }) {
+        Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(Res.string.logs_clear))
     }
 
     if (confirmClear) {

@@ -239,6 +239,7 @@ fun MainScreen(
                                     )
                                 }
                             }
+                            if (currentScreen == Screen.Logs) LogsActions()
                             topBarActions()
                         }
                     )
