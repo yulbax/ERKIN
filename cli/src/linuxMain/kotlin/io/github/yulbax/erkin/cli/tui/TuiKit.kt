@@ -54,7 +54,7 @@ enum class TuiKey {
 
 sealed interface TuiInput {
     data class Typed(val text: String) : TuiInput {
-        val shortcut: Char? get() = text.singleOrNull()?.let { KeyboardLayout.latin(it) }
+        val shortcut: Char? get() = text.singleOrNull()?.let { KeyboardLayout.latin(it).lowercaseChar() }
     }
 
     data class Key(val key: TuiKey) : TuiInput
@@ -122,6 +122,8 @@ class TuiFrame internal constructor(private val focus: FocusState, val size: Ter
         private set
     var describesRows = false
         private set
+    var focusedKeys: Keys? = null
+        private set
     internal var layer = 0
     private val building = ArrayDeque<UiNode>()
     internal lateinit var root: UiNode
@@ -137,8 +139,15 @@ class TuiFrame internal constructor(private val focus: FocusState, val size: Ter
     fun requestFocus(key: String) = focus.request(key)
 
     fun rowDetails(key: String, details: () -> String?) {
-        describesRows = true
         if (isFocused(key)) focusedDetails = details()
+    }
+
+    fun describeRows() {
+        describesRows = true
+    }
+
+    fun rowKeys(key: String, keys: () -> Keys) {
+        if (layer == 0 && isFocused(key)) focusedKeys = keys()
     }
 
     fun textInput(handler: (TuiInput) -> Boolean) {
@@ -226,6 +235,15 @@ class TuiFrame internal constructor(private val focus: FocusState, val size: Ter
         box(BoxFlow.ROW, looks, content)
     }
 
+    fun rowAbove(content: TuiFrame.() -> Unit, fill: TuiFrame.() -> Unit) {
+        val node = UiNode(UiKind.BOX, BoxFlow.ROW)
+        attach(node)
+        content()
+        building.addLast(node)
+        fill()
+        building.removeLast()
+    }
+
     internal fun layers(vararg looks: Look, content: TuiFrame.() -> Unit) {
         box(BoxFlow.LAYERS, looks, content)
     }
@@ -255,7 +273,10 @@ class TuiFrame internal constructor(private val focus: FocusState, val size: Ter
         when (look) {
             Look.Flag.BOLD -> node.attributes = node.attributes or TextAttribute.BOLD.bit
             Look.Flag.DIM -> node.attributes = node.attributes or TextAttribute.DIM.bit
-            Look.Flag.INVERTED -> node.attributes = node.attributes or TextAttribute.INVERSE.bit
+            Look.Flag.INVERTED -> {
+                node.foreground = Theme.current.surface
+                node.background = Theme.current.onSurface
+            }
             Look.Flag.FLEX -> node.flex = true
             Look.Flag.GROW_WIDTH -> node.growWidth = true
             Look.Flag.CENTER -> node.centered = true
@@ -470,8 +491,10 @@ class TuiRunner(private val screen: TuiScreen) {
         if (focused?.onInput?.invoke(input) == true) return true
         if (input is TuiInput.Key) {
             when (input.key) {
-                TuiKey.TAB, TuiKey.DOWN -> return move(built, 1)
-                TuiKey.BACKTAB, TuiKey.UP -> return move(built, -1)
+                TuiKey.DOWN -> return move(built, 1)
+                TuiKey.UP -> return move(built, -1)
+                TuiKey.TAB -> if (top > 0) return move(built, 1)
+                TuiKey.BACKTAB -> if (top > 0) return move(built, -1)
                 TuiKey.PAGE_DOWN -> return move(built, PAGE)
                 TuiKey.PAGE_UP -> return move(built, -PAGE)
                 TuiKey.ENTER -> focused?.let {

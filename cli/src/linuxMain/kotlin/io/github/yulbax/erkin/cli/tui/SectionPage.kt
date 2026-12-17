@@ -4,24 +4,21 @@ class PageHeader(val lead: String? = null, val notes: List<HeaderNote> = emptyLi
     val isEmpty: Boolean get() = lead == null && notes.isEmpty()
 }
 
-class HeaderNote(val text: String, val tone: NoteTone = NoteTone.ACCENT)
+class HeaderNote(val text: String, val tone: NoteTone = NoteTone.ACCENT, val typing: Boolean = false)
 
 enum class NoteTone { ACCENT, WARNING, MUTED }
 
-fun TuiFrame.sectionPage(header: PageHeader, onBack: (() -> Unit)?, content: TuiFrame.() -> Unit) {
-    if (onBack != null || !header.isEmpty) {
-        row {
-            text(HEADER_INDENT)
-            onBack?.let { back -> text("${Glyph.BACK} ", Look.Foreground(theme.onSurfaceVariant), Look.Click(back)) }
-            header.lead?.let { text(it, Look.Bold) }
-            header.notes.forEachIndexed { index, note ->
-                val gap = if (index == 0 && header.lead == null) "" else NOTE_GAP
-                text("$gap${note.text}", Look.Foreground(note.tone.color()))
-            }
-            filler()
-        }
+fun TuiFrame.sectionPage(header: PageHeader, onBack: (() -> Unit)?, content: TuiFrame.() -> Unit) = rowAbove({ column(Look.Flex) { content() } }) {
+    text(HEADER_INDENT)
+    onBack?.let { back -> text("${Glyph.BACK} ", Look.Foreground(theme.onSurfaceVariant), Look.Click(back)) }
+    header.lead?.let { text(it, Look.Bold) }
+    header.notes.forEachIndexed { index, note ->
+        val gap = if (index == 0 && header.lead == null) "" else NOTE_GAP
+        text("$gap${note.text}", Look.Foreground(note.tone.color()))
+        if (note.typing) text(" ", Look.Inverted)
     }
-    column(Look.Flex) { content() }
+    filler()
+    focusedList?.let { text("$NOTE_GAP${it.label} ", Look.Foreground(theme.onSurfaceVariant)) }
 }
 
 fun TuiFrame.inset(vararg looks: Look, content: TuiFrame.() -> Unit) = row(*looks) {

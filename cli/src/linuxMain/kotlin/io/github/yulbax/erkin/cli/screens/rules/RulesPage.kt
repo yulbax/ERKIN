@@ -1,12 +1,15 @@
 package io.github.yulbax.erkin.cli.screens.rules
 
+import io.github.yulbax.erkin.cli.screens.moveColumn
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.Span
 import io.github.yulbax.erkin.cli.tui.ColumnWidth
 import io.github.yulbax.erkin.cli.tui.Column
 import io.github.yulbax.erkin.cli.tui.Cell
-import io.github.yulbax.erkin.cli.screens.KeyHint
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
@@ -20,7 +23,6 @@ import io.github.yulbax.erkin.cli.tui.Glyph
 import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.PageHeader
 import io.github.yulbax.erkin.cli.tui.pageMessage
 import io.github.yulbax.erkin.data.ConnectionType
@@ -31,30 +33,6 @@ import kotlinx.coroutines.flow.merge
 
 private val theme get() = Theme.current
 
-private enum class RulesPageKey(val char: Char, val label: Text, val brief: Boolean, val act: RulesSession.() -> Unit) {
-    ADD('a', Text.add, true, RulesSession::add),
-    RULE_SETS('R', Text.rule_sets_title, true, RulesSession::openRuleSets);
-
-    fun hint() = KeyHint(char.toString(), Tr(label), brief)
-
-    companion object {
-        fun of(char: Char?): RulesPageKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-private enum class RulesRowKey(val char: Char, val label: Text, val brief: Boolean, val act: RulesSession.(RulesView, RoutingRuleEntity) -> Unit) {
-    EDIT('e', Text.edit, true, { _, rule -> edit(rule) }),
-    DELETE('d', Text.delete, true, { view, rule -> delete(view, rule) }),
-    UP('K', Text.tui_key_move, true, { _, rule -> move(rule, -1) }),
-    DOWN('J', Text.tui_key_move, false, { _, rule -> move(rule, 1) }),
-    TARGET('t', Text.rule_target, false, { _, rule -> chooseTarget(rule) }),
-    SERVER('s', Text.apps_server_title, false, { view, rule -> chooseServer(view, rule) });
-
-    companion object {
-        fun of(char: Char?): RulesRowKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
 class RulesPage(private val models: TuiModels, private val navigator: Navigator) : Page {
     private val session = RulesSession(models, navigator)
 
@@ -63,22 +41,13 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
 
     override val changes: Flow<Any?> = models.rules.let { merge(it.rules, it.listStates, it.catalogSets, it.catalog, it.presets.load, it.geo.inventory, it.geo.states, it.apps, it.serverChoices, it.appSearch.programs) }
 
-    override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.edit), brief = false), RulesPageKey.ADD.hint()) +
-            RulesRowKey.entries.filter { it != RulesRowKey.DOWN }.map { KeyHint(if (it == RulesRowKey.UP) "K/J" else it.char.toString(), Tr(it.label), it.brief) } +
-            RulesPageKey.RULE_SETS.hint()
+    override val keys: Keys get() = keysOf(session.view(), null)
 
     override fun TuiFrame.content() {
         val view = session.view()
         if (view.rules.isEmpty()) pageMessage(Tr(Text.rules_empty))
         table(LIST_KEY, COLUMNS, view.rules.map { ruleRow(view, it) }, Look.Flex)
         overlays(view)
-    }
-
-    override fun onKey(input: TuiInput): Boolean {
-        val key = RulesPageKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session)
-        return true
     }
 
     private fun ruleRow(view: RulesView, rule: RoutingRuleEntity): TableItem {
@@ -92,16 +61,19 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
         return TableItem.Row(
             ruleKey(rule),
             listOf(Cell(view.displayName(rule)), Cell(scope), Cell(route)),
-            onActivate = { session.edit(rule) },
-            onInput = { input -> rowInput(view, rule, input) }
+            keys = { keysOf(view, rule) }
         )
     }
 
-    private fun rowInput(view: RulesView, rule: RoutingRuleEntity, input: TuiInput): Boolean {
-        val key = RulesRowKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session, view, rule)
-        return true
-    }
+    private fun keysOf(view: RulesView, rule: RoutingRuleEntity?) = Keys(
+        Button(Key.ENTER, Text.tui_key_change, rule != null) { rule?.let(session::edit) } over
+            Button(Key.S, Text.tui_key_route, rule != null) { rule?.let { session.chooseTarget(view, it) } },
+        Button(Key.A, Text.tui_key_add) { session.add() } over
+            Button(Key.D, Text.tui_key_delete, rule != null) { rule?.let { session.delete(view, it) } },
+        moveColumn({ by -> rule != null && session.canMove(rule, by) }) { by -> rule?.let { session.move(it, by) } },
+        Button(Key.W, Text.tui_key_sets) { session.openRuleSets() } over navigator.tabs,
+        navigator.power
+    )
 
     private fun TuiFrame.overlays(view: RulesView) {
         session.draft?.let { draft ->

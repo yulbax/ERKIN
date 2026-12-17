@@ -3,6 +3,8 @@ package io.github.yulbax.erkin.cli.screens.rules
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.yulbax.erkin.cli.screens.moved
+import io.github.yulbax.erkin.cli.screens.serverName
 import io.github.yulbax.erkin.cli.screens.Ask
 import io.github.yulbax.erkin.cli.screens.ChoiceOption
 import io.github.yulbax.erkin.cli.screens.Navigator
@@ -92,23 +94,29 @@ internal class RulesSession(val models: TuiModels, val navigator: Navigator) {
         navigator.ask(Ask.Confirm(Tr(Text.delete_rule_message, view.displayName(rule))) { viewModel.delete(listOf(rule)) })
     }
 
+    fun canMove(rule: RoutingRuleEntity, by: Int): Boolean = order().moved(rule.id, by) != null
+
     fun move(rule: RoutingRuleEntity, by: Int) {
-        val ids = viewModel.rules.value.map { it.id }.toMutableList()
-        val index = ids.indexOf(rule.id)
-        val target = index + by
-        if (index < 0 || target !in ids.indices) return
-        ids.add(target, ids.removeAt(index))
-        viewModel.reorder(ids)
+        order().moved(rule.id, by)?.let(viewModel::reorder)
     }
 
-    fun chooseTarget(rule: RoutingRuleEntity) {
+    private fun order(): List<Long> = viewModel.rules.value.map { it.id }
+
+    fun chooseTarget(view: RulesView, rule: RoutingRuleEntity) {
         val current = RuleTarget.fromWire(rule.target)
-        val options = TARGET_ORDER.map { target -> ChoiceOption(Tr(target.channel.label)) { viewModel.setTarget(rule, target) } }
-        navigator.ask(Ask.Choice(Tr(Text.rule_target), options, TARGET_ORDER.indexOf(current).takeIf { it >= 0 }))
+        val options = buildList {
+            TARGET_ORDER.forEach { target ->
+                add(target to ChoiceOption(Tr(target.channel.label)) { viewModel.setTarget(rule, target) })
+                if (target == RuleTarget.VPN && current == target && view.choices.canChoose) {
+                    val server = view.choices.label(target.channel, rule.serverId)?.let { serverName(it.name) }
+                    add(null to ChoiceOption(Tr(Text.apps_server_title), server) { chooseServer(view, rule) })
+                }
+            }
+        }
+        navigator.ask(Ask.Choice(Tr(Text.rule_target), options.map { it.second }, options.indexOfFirst { it.first != null && it.first == current }.takeIf { it >= 0 }))
     }
 
-    fun chooseServer(view: RulesView, rule: RoutingRuleEntity) {
-        if (RuleTarget.fromWire(rule.target) != RuleTarget.VPN || !view.choices.canChoose) return
+    private fun chooseServer(view: RulesView, rule: RoutingRuleEntity) {
         serverPick = RuleServerPick(rule, ServerPick.opening(view.choices, view.choices.current(ConnectionType.VPN, rule.serverId)))
     }
 

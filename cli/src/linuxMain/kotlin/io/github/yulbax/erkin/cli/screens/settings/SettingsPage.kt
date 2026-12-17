@@ -1,10 +1,11 @@
 package io.github.yulbax.erkin.cli.screens.settings
 
-import io.github.yulbax.erkin.cli.screens.KeyHint
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
-import io.github.yulbax.erkin.cli.screens.keyLabel
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Align
@@ -16,8 +17,6 @@ import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
-import io.github.yulbax.erkin.cli.tui.TuiKey
 import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.cli.tui.toggleSpans
 import kotlinx.coroutines.flow.Flow
@@ -25,13 +24,10 @@ import kotlinx.coroutines.flow.merge
 
 private val theme get() = Theme.current
 
-class SettingsPage(models: TuiModels, navigator: Navigator) : Page {
+class SettingsPage(models: TuiModels, private val navigator: Navigator) : Page {
     private val session = SettingsSession(models, navigator)
 
     override val changes: Flow<Any?> = merge(models.settings.uiState, models.settings.hwid)
-
-    override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.edit)), KeyHint("←→", Tr(Text.tui_key_change)), KeyHint(keyLabel(' '), Tr(Text.tui_key_toggle), brief = false))
 
     override fun TuiFrame.content() {
         val sections = settingSections(session, session.view())
@@ -50,18 +46,16 @@ class SettingsPage(models: TuiModels, navigator: Navigator) : Page {
             is SettingValue.Toggle -> Cell(toggleSpans(shown.on))
             SettingValue.Action -> Cell(Glyph.CHEVRON, muted)
         }
-        return TableItem.Row(row.key, listOf(Cell(row.title), value), onActivate = row.activate, onInput = { input -> rowInput(row, input) })
+        return TableItem.Row(row.key, listOf(Cell(row.title), value), keys = { keysOf(row) })
     }
 
-    private fun rowInput(row: SettingRow, input: TuiInput): Boolean = when (val value = row.value) {
-        is SettingValue.Toggle -> ((input as? TuiInput.Typed)?.shortcut == ' ').also { if (it) row.activate() }
-        is SettingValue.Cycle -> when ((input as? TuiInput.Key)?.key) {
-            TuiKey.LEFT -> true.also { value.step(-1) }
-            TuiKey.RIGHT -> true.also { value.step(1) }
-            else -> false
-        }
-        else -> false
-    }
+    private fun keysOf(row: SettingRow) = Keys(
+        Button(Key.ENTER, Text.tui_key_change) { row.activate() } over
+            Button(Key.SPACE, Text.tui_key_switch, row.value is SettingValue.Toggle) { row.activate() },
+        Button(Key.LEFT_RIGHT, Text.tui_key_turn, row.value is SettingValue.Cycle) { step -> (row.value as? SettingValue.Cycle)?.step?.invoke(step) } over
+            navigator.tabs,
+        navigator.power
+    )
 
     private companion object {
         const val LIST_KEY = "settings"

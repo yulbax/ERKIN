@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.cli.screens.apps
 
-import io.github.yulbax.erkin.cli.screens.keyLabel
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.serverName
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
@@ -10,7 +12,6 @@ import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.Span
 import io.github.yulbax.erkin.cli.tui.TableItem
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.toggleSpans
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.AppFilter
@@ -19,28 +20,22 @@ import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 
 private val theme get() = Theme.current
 
-internal enum class ChannelKey(val char: Char, val type: ConnectionType, val brief: Boolean) {
-    VPN('v', ConnectionType.VPN, true),
-    BYEDPI('b', ConnectionType.BYEDPI, true),
-    DIRECT('d', ConnectionType.DIRECT, true),
-    BLOCK('x', ConnectionType.BLOCK, true),
-    BYPASS('p', ConnectionType.BYPASS, false);
+internal val CHANNELS = listOf(ConnectionType.VPN, ConnectionType.BYEDPI, ConnectionType.DIRECT, ConnectionType.BLOCK, ConnectionType.BYPASS)
 
-    companion object {
-        fun of(char: Char?): ChannelKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-internal enum class RowKey(val char: Char, val label: Text, val brief: Boolean, val act: AppsSession.(AppInfo) -> Unit) {
-    MARK(' ', Text.tui_key_mark, true, AppsSession::toggleMark),
-    SERVER('s', Text.apps_server_title, false, AppsSession::chooseServer),
-    CONNECTIONS('i', Text.tui_key_connections, false, AppsSession::showConnections);
-
-    val keys: String get() = keyLabel(char)
-
-    companion object {
-        fun of(char: Char?): RowKey? = entries.firstOrNull { it.char == char }
-    }
+internal fun appKeys(session: AppsSession, app: AppInfo?): Keys {
+    fun route(key: Key, type: ConnectionType) = Button(key, type.label, app != null) { app?.let { session.setChannel(type, it) } }
+    return Keys(
+        Button(Key.ENTER, Text.tui_key_select, app != null) { app?.let(session::choose) } over
+            Button(Key.SPACE, Text.tui_key_mark, app != null) { app?.let(session::toggleMark) },
+        session.navigator.search over session.navigator.tabs,
+        route(Key.V, ConnectionType.VPN) over route(Key.B, ConnectionType.BYEDPI),
+        route(Key.D, ConnectionType.DIRECT) over route(Key.X, ConnectionType.BLOCK),
+        route(Key.G, ConnectionType.BYPASS) over Button(Key.S, Text.tui_key_server, app != null) { app?.let(session::chooseServer) },
+        Button(Key.E, Text.tui_key_all) { session.toggleAll() } over Button(Key.W, Text.tui_key_filter) { session.filter() },
+        Button(Key.A, Text.tui_key_add) { session.addProgram() } over
+            Button(Key.T, Text.tui_key_help) { session.showRouting() },
+        session.navigator.power
+    )
 }
 
 internal class AppsView(
@@ -77,25 +72,9 @@ internal fun appRow(session: AppsSession, view: AppsView, app: AppInfo): TableIt
             Cell(channel),
             app.inheritedFrom?.let { Cell(Tr(Text.apps_inherited_from, it), muted) } ?: Cell.EMPTY
         ),
-        onActivate = { session.choose(app) },
-        onInput = { input -> rowInput(session, app, input) },
-        details = { app.path ?: app.packageName }
+        details = { app.path ?: app.packageName },
+        keys = { appKeys(session, app) }
     )
 }
 
 internal fun appKey(app: AppInfo) = "app.${app.packageName}"
-
-private fun rowInput(session: AppsSession, app: AppInfo, input: TuiInput): Boolean {
-    val char = (input as? TuiInput.Typed)?.shortcut
-    ChannelKey.of(char)?.let {
-        session.setChannel(it.type, app)
-        return true
-    }
-    RowKey.of(char)?.let {
-        it.act(session, app)
-        return true
-    }
-    return false
-}
-
-

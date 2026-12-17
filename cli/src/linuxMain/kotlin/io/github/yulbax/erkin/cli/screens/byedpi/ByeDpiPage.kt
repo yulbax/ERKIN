@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.cli.screens.byedpi
 
-import io.github.yulbax.erkin.cli.screens.KeyHint
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
@@ -16,7 +18,6 @@ import io.github.yulbax.erkin.cli.tui.Span
 import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.cli.tui.HeaderNote
 import io.github.yulbax.erkin.cli.tui.NoteTone
@@ -27,33 +28,6 @@ import io.github.yulbax.erkin.vpn.core.ByeDpiReachability
 import kotlinx.coroutines.flow.Flow
 
 private val theme get() = Theme.current
-
-private enum class StrategyPageKey(val char: Char, val label: (ByeDpiView) -> Text, val brief: Boolean, val act: ByeDpiSession.(ByeDpiView) -> Unit) {
-    TEST('t', { if (it.running) Text.byedpi_stop else Text.byedpi_test_all }, true, ByeDpiSession::toggleTest),
-    SEARCH('f', { Text.tui_key_search }, true, ByeDpiSession::openSearch),
-    ADD('a', { Text.add }, true, { add() }),
-    SITE_LISTS('L', { Text.byedpi_site_lists }, true, { openSiteLists() });
-
-    fun hint(view: ByeDpiView) = KeyHint(char.toString(), Tr(label(view)), brief)
-
-    companion object {
-        fun of(char: Char?): StrategyPageKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-private enum class StrategyRowKey(val char: Char, val label: Text, val brief: Boolean, val act: ByeDpiSession.(ByeDpiView, StrategyCard) -> Unit) {
-    TEST_ONE('T', Text.byedpi_test, true, { view, card -> testOne(view, card) }),
-    EDIT('e', Text.edit, false, { _, card -> edit(card) }),
-    PIN('p', Text.byedpi_pin, false, { _, card -> togglePin(card) }),
-    DETAILS('i', Text.byedpi_details, false, { _, card -> openDetails(card) }),
-    DELETE('d', Text.delete, false, { _, card -> delete(card) });
-
-    fun hint() = KeyHint(char.toString(), Tr(label), brief)
-
-    companion object {
-        fun of(char: Char?): StrategyRowKey? = entries.firstOrNull { it.char == char }
-    }
-}
 
 class ByeDpiPage(private val models: TuiModels, private val navigator: Navigator) : Page {
     private val session = ByeDpiSession(models, navigator)
@@ -68,13 +42,7 @@ class ByeDpiPage(private val models: TuiModels, private val navigator: Navigator
 
     override val changes: Flow<Any?> = models.byeDpi.uiState
 
-    override val hints: List<KeyHint>
-        get() {
-            val view = session.view()
-            return listOf(KeyHint("Enter", Tr(Text.byedpi_apply)), StrategyPageKey.TEST.hint(view), StrategyRowKey.TEST_ONE.hint()) +
-                StrategyPageKey.entries.filter { it != StrategyPageKey.TEST }.map { it.hint(view) } +
-                StrategyRowKey.entries.filter { it != StrategyRowKey.TEST_ONE }.map { it.hint() }
-        }
+    override val keys: Keys get() = keysOf(session.view(), null)
 
     override fun TuiFrame.content() {
         val view = session.view()
@@ -82,12 +50,6 @@ class ByeDpiPage(private val models: TuiModels, private val navigator: Navigator
         if (cards.isEmpty()) pageMessage(Tr(Text.byedpi_empty))
         table(LIST_KEY, COLUMNS, cards.map { strategyRow(view, it) }, Look.Flex)
         byeDpiOverlays(session, view)
-    }
-
-    override fun onKey(input: TuiInput): Boolean {
-        val key = StrategyPageKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session, session.view())
-        return true
     }
 
     private fun strategyRow(view: ByeDpiView, card: StrategyCard): TableItem.Row {
@@ -102,16 +64,23 @@ class ByeDpiPage(private val models: TuiModels, private val navigator: Navigator
                 if (card.pinned) Cell(PINNED, Look.Foreground(theme.warning)) else Cell.EMPTY,
                 if (testing) Cell(WAITING, muted) else scoreCellOf(card.current?.score ?: EMPTY_SCORE)
             ),
-            onActivate = { session.apply(card) },
-            onInput = { input -> rowInput(view, card, input) }
+            keys = { keysOf(view, card) }
         )
     }
 
-    private fun rowInput(view: ByeDpiView, card: StrategyCard, input: TuiInput): Boolean {
-        val key = StrategyRowKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session, view, card)
-        return true
-    }
+    private fun keysOf(view: ByeDpiView, card: StrategyCard?) = Keys(
+        Button(Key.ENTER, Text.tui_key_select, card != null) { card?.let(session::apply) } over
+            Button(Key.S, Text.tui_key_find) { session.openSearch(view) },
+        Button(Key.A, Text.tui_key_add) { session.add() } over
+            Button(Key.D, Text.tui_key_delete, card != null) { card?.let(session::delete) },
+        Button(Key.E, Text.tui_key_edit, card != null) { card?.let(session::edit) } over
+            Button(Key.W, Text.tui_key_sites) { session.openSiteLists() },
+        Button(Key.T, if (view.running) Text.tui_key_stop else Text.tui_key_test_all) { session.toggleTest(view) } over
+            Button(Key.R, Text.tui_key_check, card != null) { card?.let { session.testOne(view, it) } },
+        Button(Key.G, Text.tui_key_pin, card != null) { card?.let(session::togglePin) } over
+            Button(Key.X, Text.tui_key_info, card != null) { card?.let(session::openDetails) },
+        navigator.power
+    )
 
     private fun strategyKey(card: StrategyCard) = "byedpi.${card.id}"
 

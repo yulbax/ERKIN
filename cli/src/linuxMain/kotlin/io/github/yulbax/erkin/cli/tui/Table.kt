@@ -31,7 +31,8 @@ sealed interface TableItem {
         val cells: List<Cell>,
         val onActivate: () -> Unit = {},
         val onInput: ((TuiInput) -> Boolean)? = null,
-        val details: (() -> String?)? = null
+        val details: (() -> String?)? = null,
+        val keys: (() -> Keys)? = null
     ) : TableItem
 
     class Header(val title: String) : TableItem {
@@ -42,14 +43,16 @@ sealed interface TableItem {
 fun TuiFrame.table(key: String, columns: List<Column>, items: List<TableItem>, vararg looks: Look, width: Int = size.columns - ROW_PADDING) {
     val placed = items.filterIsInstance<TableItem.Row>().associateWith { place(it.cells, columns.size) }
     val widths = columnWidths(columns, placed.values, width)
-    val describes = placed.any { (row, cells) -> row.details != null || cut(cells, columns, widths).isNotEmpty() }
+    if (placed.keys.any { it.details != null }) describeRows()
     list(key, items.size, *looks, itemKey = { items[it].key }) { index ->
         when (val item = items[index]) {
             is TableItem.Header -> sectionHeader(item.title)
             is TableItem.Row -> {
                 val cells = placed.getValue(item)
-                val details = if (describes) { { item.details?.invoke() ?: cut(cells, columns, widths).takeIf { it.isNotEmpty() }?.joinToString(CUT_SEPARATOR) } } else null
-                cursorRow(item.key, item.onActivate, item.onInput, details) { draw(columns, widths, cells) }
+                val details = { item.details?.invoke() ?: cut(cells, columns, widths).takeIf { it.isNotEmpty() }?.joinToString(CUT_SEPARATOR) }
+                val keys = item.keys
+                if (keys == null) cursorRow(item.key, item.onActivate, item.onInput, details) { draw(columns, widths, cells) }
+                else keyRow(item.key, keys, details) { draw(columns, widths, cells) }
             }
         }
     }

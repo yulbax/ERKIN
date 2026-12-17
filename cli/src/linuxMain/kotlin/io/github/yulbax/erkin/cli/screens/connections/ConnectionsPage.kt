@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.cli.screens.connections
 
-import io.github.yulbax.erkin.cli.screens.KeyHint
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
@@ -41,7 +43,7 @@ class ConnectionsPage(private val models: TuiModels, private val navigator: Navi
 
     override val changes: Flow<Any?> = models.connections.let { merge(it.running, it.apps, it.serverChoices) }
 
-    override val hints: List<KeyHint> get() = listOf(KeyHint("Enter", Tr(Text.tui_key_select)))
+    override val keys: Keys get() = keysOf(null)
 
     override fun TuiFrame.content() {
         val connections = models.connections
@@ -69,9 +71,15 @@ class ConnectionsPage(private val models: TuiModels, private val navigator: Navi
                 if (activity.attempts > 0) Cell(Tr(Text.connections_blocked_badge, activity.attempts), Look.Foreground(ConnectionType.BLOCK.color())) else Cell.EMPTY,
                 route?.let { Cell("${Glyph.DOT} ${it.full}", Look.Foreground(it.channel.color())) } ?: Cell.EMPTY
             ),
-            onActivate = { navigator.open(ConnectionAppPage.ofId(models, navigator, app.id)) }
+            keys = { keysOf(app) }
         )
     }
+
+    private fun keysOf(app: ConnectionApp?) = Keys(
+        Button(Key.ENTER, Text.tui_key_select, app != null) { app?.let { navigator.open(ConnectionAppPage.ofId(models, navigator, it.id)) } } over
+            navigator.tabs,
+        navigator.power
+    )
 
     private fun appKey(app: ConnectionApp) = "connections.app.${app.id}"
 

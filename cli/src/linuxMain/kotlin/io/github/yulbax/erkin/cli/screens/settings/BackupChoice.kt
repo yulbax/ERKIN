@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.cli.screens.settings
 
+import io.github.yulbax.erkin.cli.tui.Key
 import io.github.yulbax.erkin.cli.tui.Align
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,7 +13,6 @@ import io.github.yulbax.erkin.cli.tui.ColumnWidth
 import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.dialogListRows
 import io.github.yulbax.erkin.cli.tui.dialogRowWidth
@@ -47,7 +47,7 @@ internal fun TuiFrame.backupChoice(choice: BackupChoice, close: () -> Unit) {
                 "$SCOPE.${section.name}",
                 listOf(Cell(Tr(section.title)), Cell(toggleSpans(section in choice.checked))),
                 onActivate = toggle,
-                onInput = { input -> ((input as? TuiInput.Typed)?.shortcut == ' ').also { if (it) toggle() } }
+                onInput = { input -> (Key.SPACE.stepOf(input) != null).also { if (it) toggle() } }
             )
         }
         table(LIST_KEY, COLUMNS, items, Look.maxHeight(dialogListRows(otherRows = 0, withButtons = true)), width = dialogRowWidth())

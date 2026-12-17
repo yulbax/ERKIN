@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.cli.screens.rules
 
-import io.github.yulbax.erkin.cli.screens.KeyHint
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.NAME_COLUMN_MAX
 import io.github.yulbax.erkin.cli.screens.Page
@@ -17,7 +19,6 @@ import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.cli.tui.textField
@@ -27,28 +28,6 @@ import kotlinx.coroutines.flow.merge
 
 private val theme get() = Theme.current
 
-private enum class RuleSetsPageKey(val char: Char, val label: Text, val brief: Boolean, val act: RuleSetsSession.(RuleSetsView) -> Unit) {
-    ADD('a', Text.add, true, { startAddLink() });
-
-    fun hint() = KeyHint(char.toString(), Tr(label), brief)
-
-    companion object {
-        fun of(char: Char?): RuleSetsPageKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-private enum class RuleSetsRowKey(val char: Char, val label: Text, val brief: Boolean, val act: RuleSetsSession.(RuleSetsView, RuleSetEntry) -> Unit) {
-    EDIT('e', Text.rename, false, { _, entry -> rename(entry) }),
-    DELETE('d', Text.delete, true, { view, entry -> delete(view, entry) }),
-    UPDATE('r', Text.rule_list_update, true, { _, entry -> update(entry) });
-
-    fun hint() = KeyHint(char.toString(), Tr(label), brief)
-
-    companion object {
-        fun of(char: Char?): RuleSetsRowKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
 class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
     private val session = RuleSetsSession(models, navigator)
 
@@ -56,8 +35,7 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
 
     override val changes: Flow<Any?> = models.ruleSets.let { merge(it.states, it.usage, it.catalog, it.catalogSets, it.catalogStates, it.catalogUsage, it.apps, it.geoStates, it.geo.inventory, it.presets.load, it.serverChoices, it.appSearch.programs) }
 
-    override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.new_rule)), RuleSetsPageKey.ADD.hint()) + RuleSetsRowKey.entries.map { it.hint() }
+    override val keys: Keys get() = keysOf()
 
     override fun TuiFrame.content() {
         val view = session.view()
@@ -65,17 +43,10 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
         overlays(view)
     }
 
-    override fun onKey(input: TuiInput): Boolean {
-        val key = RuleSetsPageKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session, session.view())
-        return true
-    }
-
     private fun ruleSetRow(view: RuleSetsView, entry: RuleSetEntry) = TableItem.Row(
         ruleSetKey(entry),
         listOf(Cell(entry.name), statusCell(view, entry)),
-        onActivate = { session.open(entry) },
-        onInput = { input -> rowInput(view, entry, input) }
+        keys = { keysOf({ session.open(entry) }, { session.update(entry) }, { session.rename(entry) }, { session.delete(view, entry) }) }
     )
 
     private fun geoItems(view: RuleSetsView): List<TableItem> =
@@ -84,18 +55,17 @@ class RuleSetsPage(models: TuiModels, private val navigator: Navigator) : Page {
     private fun geoRow(base: GeoBase, state: GeoBaseState) = TableItem.Row(
         "geo.${base.name}",
         listOf(Cell(Tr(base.label)), Cell(state.text(), Look.Foreground(state.textColor()))),
-        onInput = { input ->
-            val update = RuleSetsRowKey.of((input as? TuiInput.Typed)?.shortcut) == RuleSetsRowKey.UPDATE
-            if (update) session.updateGeo(base, state)
-            update
-        }
+        keys = { keysOf(onRefresh = { session.updateGeo(base, state) }) }
     )
 
-    private fun rowInput(view: RuleSetsView, entry: RuleSetEntry, input: TuiInput): Boolean {
-        val key = RuleSetsRowKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session, view, entry)
-        return true
-    }
+    private fun keysOf(onSelect: (() -> Unit)? = null, onRefresh: (() -> Unit)? = null, onRename: (() -> Unit)? = null, onDelete: (() -> Unit)? = null) = Keys(
+        Button(Key.ENTER, Text.tui_key_select, onSelect != null) { onSelect?.invoke() } over
+            Button(Key.E, Text.tui_key_change, onRename != null) { onRename?.invoke() },
+        Button(Key.A, Text.tui_key_add) { session.startAddLink() } over
+            Button(Key.D, Text.tui_key_delete, onDelete != null) { onDelete?.invoke() },
+        Button(Key.R, Text.tui_key_refresh, onRefresh != null) { onRefresh?.invoke() } over navigator.back,
+        navigator.power
+    )
 
     private fun TuiFrame.overlays(view: RuleSetsView) {
         session.addLink?.let { addLinkDialog(it) }

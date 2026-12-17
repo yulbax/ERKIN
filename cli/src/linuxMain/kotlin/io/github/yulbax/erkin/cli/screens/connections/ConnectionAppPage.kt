@@ -3,9 +3,11 @@ package io.github.yulbax.erkin.cli.screens.connections
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.Ask
 import io.github.yulbax.erkin.cli.screens.ChoiceOption
-import io.github.yulbax.erkin.cli.screens.KeyHint
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.Snackbar
@@ -32,8 +34,6 @@ import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
-import io.github.yulbax.erkin.cli.tui.TuiKey
 import io.github.yulbax.erkin.cli.tui.button
 import io.github.yulbax.erkin.cli.tui.HeaderNote
 import io.github.yulbax.erkin.cli.tui.NoteTone
@@ -94,12 +94,7 @@ class ConnectionAppPage private constructor(
         models.rules.listStates, models.rules.catalogSets, models.rules.catalog, models.rules.presets.load, models.rules.geo.inventory, models.rules.geo.states, models.rules.apps, models.rules.serverChoices, models.rules.appSearch.programs
     )
 
-    override val hints: List<KeyHint>
-        get() = if (tab == AppTab.RULES) {
-            listOf(KeyHint(DELETE_KEY.toString(), Tr(Text.delete)))
-        } else {
-            listOf(KeyHint("Enter", Tr(Text.connections_more_cd)), KeyHint("←→", Tr(Text.tui_key_expand)))
-        }
+    override val keys: Keys get() = keysOf()
 
     override fun TuiFrame.content() {
         val app = models.connections.apps.value.firstOrNull(matches)
@@ -188,17 +183,21 @@ class ConnectionAppPage private constructor(
                 line.sharedRule?.let { ruleChip(it, channel) } ?: Cell.EMPTY,
                 amountCell(hostAmount(host.blocked, host.attempts, host.down))
             ),
-            onActivate = { menu(app, host, host.host, HostActions.of(host, rules = app.ruleReach.offersRules)) },
-            onInput = { input -> expansion(line, input) }
+            keys = {
+                keysOf(
+                    onSelect = { menu(app, host, host.host, HostActions.of(host, rules = app.ruleReach.offersRules)) },
+                    onUnfold = if (line.many) { open -> unfold(line, open) } else null
+                )
+            }
         )
     }
 
-    private fun expansion(line: HostLine, input: TuiInput): Boolean {
-        val pressed = (input as? TuiInput.Key)?.key
-        if (!line.many || (pressed != TuiKey.RIGHT && pressed != TuiKey.LEFT)) return false
-        if (pressed == TuiKey.RIGHT) expanded.add(line.key) else expanded.remove(line.key)
-        return true
-    }
+    private fun keysOf(onSelect: (() -> Unit)? = null, onUnfold: ((open: Boolean) -> Unit)? = null, onDelete: (() -> Unit)? = null) = Keys(
+        Button(Key.ENTER, Text.tui_key_select, onSelect != null) { onSelect?.invoke() } over navigator.back,
+        Button(Key.LEFT_RIGHT, Text.tui_key_expand, onUnfold != null) { step -> onUnfold?.invoke(step > 0) } over
+            Button(Key.D, Text.tui_key_delete, onDelete != null) { onDelete?.invoke() },
+        navigator.power
+    )
 
     private fun addressRow(app: ConnectionApp, line: HostLine, address: AddressActivity, ruleName: String?): TableItem.Row = TableItem.Row(
         addressKey(line, address),
@@ -208,15 +207,21 @@ class ConnectionAppPage private constructor(
             ruleName?.takeIf { line.sharedRule == null }?.let { ruleChip(it, line.host.route.channel) } ?: Cell.EMPTY,
             amountCell(hostAmount(line.host.blocked, address.connections, address.down))
         ),
-        onActivate = { menu(app, line.host, address.name, HostActions.of(address, rules = app.ruleReach.offersRules)) },
-        onInput = { input -> collapse(line, input) }
+        keys = {
+            keysOf(
+                onSelect = { menu(app, line.host, address.name, HostActions.of(address, rules = app.ruleReach.offersRules)) },
+                onUnfold = { open -> if (!open) collapse(line) }
+            )
+        }
     )
 
-    private fun collapse(line: HostLine, input: TuiInput): Boolean {
-        if ((input as? TuiInput.Key)?.key != TuiKey.LEFT) return false
+    private fun unfold(line: HostLine, open: Boolean) {
+        if (open) expanded.add(line.key) else expanded.remove(line.key)
+    }
+
+    private fun collapse(line: HostLine) {
         expanded.remove(line.key)
         focusPending = hostKey(line)
-        return true
     }
 
     private fun ruleChip(name: String, channel: ConnectionType) =
@@ -250,15 +255,12 @@ class ConnectionAppPage private constructor(
                 Cell(listOf(Span("${Glyph.DOT} ", Look.Foreground(channel?.color() ?: theme.onSurfaceVariant)), Span(rule.value))),
                 channel?.let { Cell(Tr(it.label), Look.Foreground(theme.onSurfaceVariant)) } ?: Cell.EMPTY
             ),
-            onInput = { input -> deletion(rule, input) }
+            keys = { keysOf(onDelete = { delete(rule) }) }
         )
     }
 
-    private fun deletion(rule: RoutingRuleEntity, input: TuiInput): Boolean {
-        if ((input as? TuiInput.Typed)?.shortcut != DELETE_KEY) return false
+    private fun delete(rule: RoutingRuleEntity) =
         navigator.ask(Ask.Confirm(Tr(Text.delete_rule_message, rule.value)) { models.connections.deleteRule(rule) })
-        return true
-    }
 
     private fun hostKey(line: HostLine) = "host.${line.key}"
 
@@ -273,7 +275,6 @@ class ConnectionAppPage private constructor(
         private const val RULES_TAB_KEY = "tab.rules"
         private const val AMOUNT_WIDTH = 14
         private const val ADDRESS_INDENT = "  "
-        private const val DELETE_KEY = 'd'
         private const val ROUTE_EDGE = "▌"
         private val HOST_COLUMNS = listOf(
             Column(ColumnWidth.Rest),
@@ -284,7 +285,5 @@ class ConnectionAppPage private constructor(
         private val RULE_COLUMNS = listOf(Column(ColumnWidth.Rest), Column(align = Align.END))
 
         fun ofId(models: TuiModels, navigator: Navigator, id: String) = ConnectionAppPage(models, navigator) { it.id == id }
-
-        fun ofRuleApp(models: TuiModels, navigator: Navigator, ruleApp: String) = ConnectionAppPage(models, navigator) { it.ruleApp == ruleApp }
     }
 }

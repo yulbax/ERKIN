@@ -132,11 +132,16 @@ fun selectionSpans(selected: Boolean): List<Span> = listOf(Span(if (selected) "$
 
 private fun String.labelColumn(): String = if (length >= FIELD_LABEL_WIDTH) take(FIELD_LABEL_WIDTH - 2) + "… " else padEnd(FIELD_LABEL_WIDTH)
 
-fun TuiFrame.inputLine(key: String, value: String, onValueChange: (String) -> Unit, masked: Boolean = false, onSubmit: () -> Unit) {
+fun TuiFrame.inputLine(key: String, value: String, onValueChange: (String) -> Unit, window: Int, masked: Boolean = false, onSubmit: () -> Unit) {
     row(Look.GrowWidth, Look.Focusable(key, onInput = lineEditor(key, value, onValueChange), onActivate = onSubmit)) {
-        editedText(key, value, "", masked)
+        editedText(key, value, "", masked, window)
         filler()
     }
+}
+
+fun TuiFrame.keyRow(key: String, keys: () -> Keys, details: (() -> String?)? = null, content: TuiFrame.() -> Unit) {
+    rowKeys(key, keys)
+    cursorRow(key, { keys().pressEnter() }, { input -> keys().press(input) }, details, content)
 }
 
 fun TuiFrame.cursorRow(

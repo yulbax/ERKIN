@@ -1,5 +1,13 @@
 package io.github.yulbax.erkin.cli.screens.chains
 
+import io.github.yulbax.erkin.cli.screens.moveColumn
+import io.github.yulbax.erkin.cli.tui.keyRow
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
+import io.github.yulbax.erkin.cli.screens.Navigator
+import io.github.yulbax.erkin.cli.screens.Snackbar
+import io.github.yulbax.erkin.cli.screens.TuiModels
 import io.github.yulbax.erkin.cli.screens.apps.ServerPick
 import io.github.yulbax.erkin.cli.screens.apps.serverPickerDialog
 import io.github.yulbax.erkin.cli.screens.serverName
@@ -8,14 +16,12 @@ import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.cli.tui.Glyph
 import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.Theme
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.cursorRow
 import io.github.yulbax.erkin.cli.tui.TuiFrame
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.textField
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.data.server.ServerKind
 import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.viewmodel.ChainDraft
@@ -31,20 +37,18 @@ internal class ChainEditor(val existing: ServerEntity?, choices: ServerChoices) 
     var picking: HopPick? = null
 }
 
-internal fun TuiFrame.chainDialog(
-    editor: ChainEditor,
-    choices: ServerChoices,
-    onDismiss: () -> Unit,
-    onSave: (String, ProxyChain) -> Unit,
-    onDelete: (() -> Unit)?
-) {
-    val links = choices.linksOnly()
+internal fun TuiFrame.chainDialog(editor: ChainEditor, models: TuiModels, navigator: Navigator, onDismiss: () -> Unit, onDelete: (ServerEntity) -> Unit) {
+    val links = models.chains.serverChoices.value.linksOnly()
     val servers = links.servers
     val draft = editor.draft
     val chain = draft.chain
     val valid = chain != null && chain.isValid && chain.serverIds.all { id -> servers.any { it.id == id } }
     val unused = servers.firstOrNull { !draft.uses(it.id) }
-    val save = { if (chain != null && valid) onSave(editor.name, chain) }
+    val save = {
+        if (chain != null && valid) {
+            models.chains.save(editor.existing, editor.name, chain) { saved -> if (saved) onDismiss() else navigator.show(Snackbar(Tr(Text.chain_invalid))) }
+        }
+    }
     val title = if (editor.existing == null) Text.new_chain else Text.edit_chain
     dialog("chain", Tr(title), onDismiss, Tr(Text.save) to save, Tr(Text.cancel) to onDismiss) {
         textField("chain.name", editor.name, { editor.name = it.replace("\n", "") }, placeholder = Tr(Text.chain_name_hint), label = Tr(Text.name_label), onSubmit = save)
@@ -55,8 +59,8 @@ internal fun TuiFrame.chainDialog(
                 text("${Glyph.ADD} ${Tr(Text.chain_add_hop)}", Look.Foreground(Theme.current.primary))
             }
         }
-        onDelete?.let {
-            cursorRow("chain.delete", onActivate = it) { text(Tr(Text.delete), Look.Foreground(Theme.current.error)) }
+        editor.existing?.let { existing ->
+            cursorRow("chain.delete", onActivate = { onDelete(existing) }) { text(Tr(Text.delete), Look.Foreground(Theme.current.error)) }
         }
     }
     picker(editor, links)
@@ -65,26 +69,18 @@ internal fun TuiFrame.chainDialog(
 private fun TuiFrame.hopRow(editor: ChainEditor, links: ServerChoices, index: Int, node: ChainEntry) {
     val draft = editor.draft
     val first = if (draft.isPinned(0)) 1 else 0
+    val canMove = { by: Int -> draft.isMovable(index) && index + by in first..draft.lastIndex }
     val move = { by: Int ->
-        val target = index + by
-        if (draft.isMovable(index) && target in first..draft.lastIndex) {
-            editor.draft = draft.move(index, target)
-            requestFocus("$HOP_KEY.$target")
-        }
+        editor.draft = draft.move(index, index + by)
+        requestFocus("$HOP_KEY.${index + by}")
     }
-    cursorRow(
-        "$HOP_KEY.$index",
-        onActivate = { editor.picking = HopPick(index, ServerPick.opening(links, currentOf(node), if (draft.acceptsByeDpi(index)) PickerLead.BYEDPI else PickerLead.NONE)) },
-        onInput = { input ->
-            when ((input as? TuiInput.Typed)?.shortcut) {
-                'K' -> move(-1)
-                'J' -> move(1)
-                'x' -> if (draft.isRemovable(index)) editor.draft = draft.remove(index)
-                else -> return@cursorRow false
-            }
-            true
-        }
-    ) {
+    val pick = { editor.picking = HopPick(index, ServerPick.opening(links, currentOf(node), if (draft.acceptsByeDpi(index)) PickerLead.BYEDPI else PickerLead.NONE)) }
+    val keys = Keys(
+        Button(Key.ENTER, Text.tui_key_server) { pick() } over
+            Button(Key.D, Text.tui_key_delete, draft.isRemovable(index)) { editor.draft = draft.remove(index) },
+        moveColumn(canMove, move)
+    )
+    keyRow("$HOP_KEY.$index", { keys }) {
         text(nodeLabel(links, node))
         filler()
         text(hopLabel(index, draft.lastIndex), Look.Foreground(Theme.current.onSurfaceVariant))

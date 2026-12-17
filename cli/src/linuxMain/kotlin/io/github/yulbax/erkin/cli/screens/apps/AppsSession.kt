@@ -10,7 +10,6 @@ import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.SnackAction
 import io.github.yulbax.erkin.cli.screens.Snackbar
 import io.github.yulbax.erkin.cli.screens.TuiModels
-import io.github.yulbax.erkin.cli.screens.connections.ConnectionAppPage
 import io.github.yulbax.erkin.cli.screens.serverName
 import io.github.yulbax.erkin.cli.text.Plural
 import io.github.yulbax.erkin.cli.text.Text
@@ -30,7 +29,7 @@ internal sealed interface ServerTarget {
 
 internal class ServerDialog(val target: ServerTarget, val pick: ServerPick)
 
-internal class AppsSession(val models: TuiModels, private val navigator: Navigator) {
+internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
     private val viewModel get() = models.apps
     private val choices get() = viewModel.serverChoices.value
     var serverDialog: ServerDialog? by mutableStateOf(null)
@@ -53,7 +52,9 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
         if (marked.isEmpty()) viewModel.stopSelecting()
     }
 
-    fun selectAll() = viewModel.selectAllVisible()
+    fun toggleAll() {
+        if (marked.isNotEmpty() && marked.containsAll(view().visible.map { it.packageName })) viewModel.stopSelecting() else viewModel.selectAllVisible()
+    }
 
     fun setChannel(type: ConnectionType, app: AppInfo) {
         val selecting = viewModel.mode.value as? AppsMode.Selecting
@@ -68,7 +69,7 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
     fun choose(app: AppInfo) {
         val bulk = marked.isNotEmpty()
         val options = buildList {
-            ChannelKey.entries.map { it.type }.filter { choices.vpnEnabled || !it.needsServer }.forEach { type ->
+            CHANNELS.filter { choices.vpnEnabled || !it.needsServer }.forEach { type ->
                 add(type to ChoiceOption(Tr(type.label)) { setChannel(type, app) })
                 if (type == ConnectionType.VPN && canPickServer(app)) {
                     val note = choices.menuServer(app.connectionType, app.serverId)?.name.takeUnless { bulk }
@@ -82,7 +83,7 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
     }
 
     fun chooseServer(app: AppInfo) {
-        if (!canPickServer(app)) return
+        if (!canPickServer(app)) return choose(app)
         val target = if (marked.isEmpty()) ServerTarget.One(app) else ServerTarget.Selection
         val current = (target as? ServerTarget.One)?.let { choices.current(it.app) }
         serverDialog = ServerDialog(target, ServerPick.opening(choices, current))
@@ -104,7 +105,7 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
         val counts = view.apps.groupingBy { it.connectionType }.eachCount()
         val entries = buildList<Pair<AppFilter?, ChoiceOption>> {
             add(null to ChoiceOption(Tr(Text.apps_filter_all), view.apps.size.toString()) { viewModel.selectFilter(null) })
-            ChannelKey.entries.map { it.type }.forEach { type ->
+            CHANNELS.forEach { type ->
                 val filter = AppFilter.Channel(type)
                 add(filter to ChoiceOption(Tr(type.label), (counts[type] ?: 0).toString()) { viewModel.selectFilter(filter) })
             }
@@ -116,8 +117,6 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
         }
         navigator.ask(Ask.Choice(Tr(Text.tui_filter_title), entries.map { it.second }, entries.indexOfFirst { it.first == view.filter }))
     }
-
-    fun showConnections(app: AppInfo) = navigator.open(ConnectionAppPage.ofRuleApp(models, navigator, app.packageName))
 
     fun showRouting() {
         routingHint = true
@@ -146,10 +145,6 @@ internal class AppsSession(val models: TuiModels, private val navigator: Navigat
     private fun offerUndo(type: ConnectionType, before: ChannelsBefore?) {
         if (before == null) return
         val message = Tr.plural(Plural.set_apps_snackbar, before.size, before.size, Tr(type.label))
-        navigator.show(Snackbar(message, SnackAction(UNDO_KEY, Tr(Text.undo)) { viewModel.restoreConnectionTypes(before) }))
-    }
-
-    private companion object {
-        const val UNDO_KEY = 'u'
+        navigator.show(Snackbar(message, SnackAction(Tr(Text.undo)) { viewModel.restoreConnectionTypes(before) }))
     }
 }

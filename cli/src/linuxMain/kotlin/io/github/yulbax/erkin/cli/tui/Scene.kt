@@ -21,7 +21,6 @@ import kotlinx.cinterop.value
 import opentui.OT_ALIGN_CENTER
 import opentui.OT_ATTR_BOLD
 import opentui.OT_ATTR_DIM
-import opentui.OT_ATTR_INVERSE
 import opentui.OT_ALIGN_STRETCH
 import opentui.OT_BORDER_ROUNDED
 import opentui.OT_BORDER_SINGLE
@@ -92,8 +91,7 @@ import opentui.ot_scene_text_options
 
 internal enum class TextAttribute(val bit: UInt) {
     BOLD(OT_ATTR_BOLD),
-    DIM(OT_ATTR_DIM),
-    INVERSE(OT_ATTR_INVERSE)
+    DIM(OT_ATTR_DIM)
 }
 
 internal enum class UiKind { BOX, SCROLL, TEXT, PARAGRAPH, SEPARATOR }

@@ -1,20 +1,20 @@
 package io.github.yulbax.erkin.cli.screens.logs
 
+import io.github.yulbax.erkin.cli.tui.keyRow
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.PageSearch
-import io.github.yulbax.erkin.cli.screens.KeyHint
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
-import io.github.yulbax.erkin.cli.tui.Glyph
 import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.HeaderNote
 import io.github.yulbax.erkin.cli.tui.NoteTone
 import io.github.yulbax.erkin.cli.tui.PageHeader
-import io.github.yulbax.erkin.cli.tui.cursorRow
 import io.github.yulbax.erkin.cli.tui.pageMessage
 import io.github.yulbax.erkin.cli.tui.pageRowWidth
 import io.github.yulbax.erkin.cli.tui.wrap
@@ -23,27 +23,14 @@ import io.github.yulbax.erkin.ui.viewmodel.LogLine
 import io.github.yulbax.erkin.util.LogLevel
 import kotlinx.coroutines.flow.Flow
 
-private enum class LogsKey(val char: Char, val label: Text, val brief: Boolean, val act: LogsSession.() -> Unit) {
-    LEVEL('l', Text.tui_key_level, true, LogsSession::chooseLevel),
-    SAVE('w', Text.save, true, LogsSession::save),
-    CLEAR('C', Text.logs_clear, true, LogsSession::clear);
-
-    fun hint() = KeyHint(char.toString(), Tr(label), brief)
-
-    companion object {
-        fun of(char: Char?): LogsKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-class LogsPage(models: TuiModels, navigator: Navigator) : Page {
+class LogsPage(models: TuiModels, private val navigator: Navigator) : Page {
     private val session = LogsSession(models, navigator)
 
     override val header: PageHeader
         get() = PageHeader(
             session.visible().size.takeIf { it > 0 }?.let { Tr(Text.tui_count_log_entries, it) },
             listOfNotNull(
-                HeaderNote("≥ ${Tr(session.minLevel.label)}", NoteTone.WARNING).takeIf { session.minLevel != LogLevel.INFO },
-                HeaderNote("${Glyph.SEARCH} ${session.query}").takeIf { session.query.isNotEmpty() }
+                HeaderNote("≥ ${Tr(session.minLevel.label)}", NoteTone.WARNING).takeIf { session.minLevel != LogLevel.INFO }
             )
         )
 
@@ -51,9 +38,7 @@ class LogsPage(models: TuiModels, navigator: Navigator) : Page {
 
     override val search: PageSearch get() = session.search
 
-    override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.tui_key_expand))) + LogsKey.entries.map { it.hint() } +
-            KeyHint("PgUp/PgDn", Tr(Text.tui_key_scroll), brief = false)
+    override val keys: Keys get() = keysOf(null)
 
     override fun TuiFrame.content() {
         val lines = session.visible()
@@ -70,15 +55,18 @@ class LogsPage(models: TuiModels, navigator: Navigator) : Page {
         val rowsOf = { index: Int -> wrapped.getOrPut(index) { wrap(session.text(lines[index]), width) } }
         list(LIST_KEY, lines.size, arrayOf(Look.Flex), itemKey = { rowKey(lines[it]) }, itemLines = { rowsOf(it).size }) { index, shown ->
             val line = lines[index]
-            cursorRow(rowKey(line), onActivate = { session.toggle(line) }) { entry(line, rowsOf(index).take(shown)) }
+            keyRow(rowKey(line), { keysOf(line) }) { entry(line, rowsOf(index).take(shown)) }
         }
     }
 
-    override fun onKey(input: TuiInput): Boolean {
-        val key = LogsKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session)
-        return true
-    }
+    private fun keysOf(line: LogLine?) = Keys(
+        Button(Key.ENTER, Text.tui_key_details, line != null) { line?.let(session::toggle) } over
+            Button(Key.S, Text.tui_key_save) { session.save() },
+        navigator.search over navigator.tabs,
+        Button(Key.W, Text.tui_key_level) { session.chooseLevel() } over
+            Button(Key.D, Text.tui_key_clear) { session.clear() },
+        navigator.power
+    )
 
     private fun TuiFrame.entry(line: LogLine, rows: List<String>) {
         val message = Look.Foreground(COLORS.message(line.level).toUInt())

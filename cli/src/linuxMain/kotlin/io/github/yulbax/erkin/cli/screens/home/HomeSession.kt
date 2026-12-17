@@ -1,11 +1,15 @@
 package io.github.yulbax.erkin.cli.screens.home
 
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.PageSearch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.yulbax.erkin.cli.screens.Ask
 import io.github.yulbax.erkin.cli.screens.ChoiceOption
+import io.github.yulbax.erkin.cli.screens.Marks
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.SnackAction
 import io.github.yulbax.erkin.cli.screens.Snackbar
@@ -47,7 +51,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         scope.launch {
             servers.unreachable.collect { ids ->
                 val message = Tr.plural(Plural.unreachable_servers, ids.size, ids.size)
-                navigator.show(Snackbar(message, SnackAction(DELETE_UNREACHABLE, Tr(Text.delete)) { confirmDelete(state.servers.filter { it.id in ids }) }))
+                navigator.show(Snackbar(message, SnackAction(Tr(Text.delete)) { confirmDelete(state.servers.filter { it.id in ids }) }))
             }
         }
     }
@@ -57,7 +61,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         return HomeRows.of(state, query, expanded)
     }
 
-    fun activate(row: HomeRow) {
+    private fun activate(row: HomeRow) {
         when (row) {
             is HomeRow.Server -> if (!row.server.hidden) servers.select(row.server)
             is HomeRow.Group -> servers.selectGroup(row.node.id)
@@ -69,19 +73,49 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         expanded = if (open) expanded + groupId else expanded - groupId
     }
 
-    fun toggleMark(row: HomeRow) = marks.toggle(row.ids)
+    fun keysOf(row: HomeRow?, focus: (String) -> Unit = {}): Keys {
+        val single = row?.takeIf { it !is HomeRow.Whole }
+        val subscription = row?.let(::subscriptionOf)
+        val moving = row?.let(::moving)
+        val hiding = row?.let(::hiding)
+        val ungrouping = row?.let(::ungrouping)
+        val shared = row?.let(::shareText)
+        return Keys(
+            Button(Key.ENTER, Text.tui_key_select, row != null) { row?.let(::activate) } over
+                Button(Key.SPACE, Text.tui_key_mark, !row?.ids.isNullOrEmpty()) { row?.let { marks.toggle(it.ids) } },
+            navigator.search over navigator.tabs,
+            Button(Key.A, Text.tui_key_add) { add() } over
+                Button(Key.D, Text.tui_key_delete, single != null || marks.active) { row?.let(::delete) },
+            Button(Key.E, Text.tui_key_edit, single != null) { single?.let(::edit) } over
+                Button(Key.R, Text.tui_key_refresh, subscription != null) { subscription?.let(servers::refreshSubscription) },
+            Button(Key.T, if (state.test.running) Text.tui_key_stop else Text.tui_key_test) { toggleTest() } over
+                Button(Key.W, Text.tui_key_hide, hiding != null) { hiding?.invoke() },
+            Button(Key.G, Text.tui_key_group, moving != null) { moving?.invoke() } over
+                Button(Key.X, Text.tui_key_ungroup, ungrouping != null) { ungrouping?.invoke() },
+            Button(Key.LEFT_RIGHT, Text.tui_key_expand, row is HomeRow.Group || row?.parent != null) { step -> row?.let { unfold(it, step > 0, focus) } } over
+                Button(Key.S, Text.tui_key_share, shared != null) { shared?.let { dialog = HomeDialog.Share(it) } },
+            navigator.power
+        )
+    }
 
-    fun toggleTest() {
+    private fun unfold(row: HomeRow, open: Boolean, focus: (String) -> Unit) {
+        val parent = row.parent
+        when {
+            row is HomeRow.Group -> setExpanded(row.node.id, open)
+            parent != null && !open -> {
+                setExpanded(parent, false)
+                focus(HomeRow.groupKey(parent))
+            }
+        }
+    }
+
+    private fun toggleTest() {
         if (state.test.running) servers.stopTest() else servers.test(rows().flatMap { it.ids }.distinct())
     }
 
-    fun add() = navigator.ask(Ask.Input(Tr(Text.tui_add_prompt)) { text -> if (text.isNotBlank()) addFromText(text) })
+    private fun add() = navigator.ask(Ask.Input(Tr(Text.tui_add_prompt)) { text -> if (text.isNotBlank()) addFromText(text) })
 
-    fun newChain() {
-        dialog = HomeDialog.Chain(ChainEditor(null, state.choices))
-    }
-
-    fun edit(row: HomeRow) {
+    private fun edit(row: HomeRow) {
         when (row) {
             is HomeRow.Server -> dialog = when (row.server.kind) {
                 is ServerKind.Link -> HomeDialog.Edit(ServerEdit(row.server))
@@ -92,7 +126,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         }
     }
 
-    fun delete(row: HomeRow) {
+    private fun delete(row: HomeRow) {
         val targets = marked() ?: when (row) {
             is HomeRow.Server -> return deleteOrHide(row)
             is HomeRow.Group -> state.servers.filter { it.groupId == row.node.id }
@@ -101,17 +135,10 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         confirmDelete(targets)
     }
 
-    fun share(row: HomeRow) {
-        val text = when (row) {
-            is HomeRow.Server -> row.server.link.takeIf { row.server.kind is ServerKind.Link }
-            is HomeRow.Group -> shareText(row.node.id)
-            is HomeRow.Whole -> null
-        }
-        text?.let { dialog = HomeDialog.Share(it) }
-    }
-
-    fun refresh(row: HomeRow) {
-        subscriptionOf(row)?.let(servers::refreshSubscription)
+    private fun shareText(row: HomeRow): String? = when (row) {
+        is HomeRow.Server -> row.server.link.takeIf { row.server.kind is ServerKind.Link }
+        is HomeRow.Group -> groupText(row.node.id)
+        is HomeRow.Whole -> null
     }
 
     private fun subscriptionOf(row: HomeRow): Long? {
@@ -123,42 +150,48 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         return groupId?.takeIf { state.groups[it]?.kind is GroupKind.Subscription }
     }
 
-    fun move(row: HomeRow) {
+    private fun moving(row: HomeRow): (() -> Unit)? {
         val ids = marked()?.map { it.id } ?: row.ids
         val picked = state.servers.filter { it.id in ids }
-        when {
-            picked.isEmpty() -> Unit
-            picked.all { it.canJoinGroup(it.groupId?.let(state.groups::get)) } -> askMove(ids)
-            picked.all { state.groups[it.groupId]?.kind is GroupKind.Subscription } -> {
+        return when {
+            picked.isEmpty() -> null
+            picked.all { it.canJoinGroup(it.groupId?.let(state.groups::get)) } -> { { askMove(ids) } }
+            picked.all { state.groups[it.groupId]?.kind is GroupKind.Subscription } -> { {
                 servers.copyToNewGroup(ids)
                 marks.clear()
-            }
+            } }
+            else -> null
         }
     }
 
-    fun toggleHidden(row: HomeRow) {
-        val picked = (marked() ?: (row as? HomeRow.Server)?.let { listOf(it.server) } ?: return)
+    private fun hiding(row: HomeRow): (() -> Unit)? {
+        val picked = (marked() ?: (row as? HomeRow.Server)?.let { listOf(it.server) } ?: return null)
             .filter { it.hidden || state.groups[it.groupId]?.hidesServers == true }
-        if (picked.isEmpty()) return
+        if (picked.isEmpty()) return null
         val hide = picked.any { !it.hidden }
         val targets = picked.filter { it.hidden != hide }.map { it.id }
         val keepsOneVisible = picked.mapNotNullTo(HashSet()) { it.groupId }.all { group ->
             state.servers.any { it.groupId == group && !it.hidden && it.id !in targets }
         }
-        if (hide && !keepsOneVisible) return
-        servers.setHidden(targets, hide)
-        marks.clear()
+        if (hide && !keepsOneVisible) return null
+        return {
+            servers.setHidden(targets, hide)
+            marks.clear()
+        }
     }
 
-    fun ungroup(row: HomeRow) {
-        val marked = marked()
-        when {
-            marked != null -> servers.removeFromGroup(marked.filter { state.groups[it.groupId]?.kind == GroupKind.Local }.map { it.id })
-            row is HomeRow.Group && row.node.kind == GroupKind.Local -> servers.dissolveGroup(row.node.id)
-            row is HomeRow.Server && state.groups[row.server.groupId]?.kind == GroupKind.Local -> servers.removeFromGroup(listOf(row.server.id))
-            else -> return
+    private fun ungrouping(row: HomeRow): (() -> Unit)? {
+        fun isLocal(groupId: Long?) = state.groups[groupId]?.kind == GroupKind.Local
+        val members = (marked() ?: listOfNotNull((row as? HomeRow.Server)?.server)).filter { isLocal(it.groupId) }.map { it.id }
+        val run: () -> Unit = when {
+            members.isNotEmpty() -> { { servers.removeFromGroup(members) } }
+            !marks.active && row is HomeRow.Group && row.node.kind == GroupKind.Local -> { { servers.dissolveGroup(row.node.id) } }
+            else -> return null
         }
-        marks.clear()
+        return {
+            run()
+            marks.clear()
+        }
     }
 
     fun confirmDelete(targets: List<ServerEntity>) {
@@ -178,7 +211,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
     private fun deleteOrHide(row: HomeRow.Server) {
         val group = state.groups[row.server.groupId]
         val siblings = state.servers.count { it.groupId != null && it.groupId == row.server.groupId }
-        if (row.server.hidden || (group?.hidesServers == true && siblings > 1)) toggleHidden(row) else confirmDelete(listOf(row.server))
+        if (row.server.hidden || (group?.hidesServers == true && siblings > 1)) hiding(row)?.invoke() ?: Unit else confirmDelete(listOf(row.server))
     }
 
     private fun editGroup(group: ServerNode.Group) {
@@ -199,7 +232,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
 
     private fun marked(): List<ServerEntity>? = marks.ids.takeIf { it.isNotEmpty() }?.let { ids -> state.servers.filter { it.id in ids } }
 
-    private fun shareText(groupId: Long): String? = when (val kind = state.groups[groupId]?.kind) {
+    private fun groupText(groupId: Long): String? = when (val kind = state.groups[groupId]?.kind) {
         is GroupKind.Subscription -> kind.url
         GroupKind.Local -> state.servers.filter { it.groupId == groupId }.joinToString("\n") { it.link }
         null -> null
@@ -216,32 +249,4 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         }
     }
 
-    private companion object {
-        const val DELETE_UNREACHABLE = 'D'
-    }
-}
-
-internal class Marks {
-    var ids: Set<Long> = emptySet()
-        private set
-
-    val active: Boolean get() = ids.isNotEmpty()
-
-    fun allOf(of: List<Long>): Boolean = of.isNotEmpty() && ids.containsAll(of)
-
-    fun toggle(of: List<Long>) {
-        ids = if (allOf(of)) ids - of.toSet() else ids + of
-    }
-
-    fun clear() {
-        ids = emptySet()
-    }
-
-    fun forget(of: Collection<Long>) {
-        ids = ids - of.toSet()
-    }
-
-    fun retain(existing: Set<Long>) {
-        if (!existing.containsAll(ids)) ids = ids.intersect(existing)
-    }
 }

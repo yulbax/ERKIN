@@ -1,6 +1,8 @@
 package io.github.yulbax.erkin.cli.screens.profiles
 
-import io.github.yulbax.erkin.cli.screens.KeyHint
+import io.github.yulbax.erkin.cli.tui.Keys
+import io.github.yulbax.erkin.cli.tui.Key
+import io.github.yulbax.erkin.cli.tui.Button
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
@@ -20,7 +22,6 @@ import io.github.yulbax.erkin.cli.tui.PageHeader
 import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
 import io.github.yulbax.erkin.cli.tui.inset
 import io.github.yulbax.erkin.cli.tui.insetWidth
 import io.github.yulbax.erkin.cli.tui.sectionHeader
@@ -33,28 +34,7 @@ import kotlinx.coroutines.flow.Flow
 
 private val theme get() = Theme.current
 
-private enum class ProfilesPageKey(val char: Char, val label: Text, val act: ProfilesSession.() -> Unit) {
-    NEW('a', Text.profile_new, ProfilesSession::create);
-
-    fun hint() = KeyHint(char.toString(), Tr(label))
-
-    companion object {
-        fun of(char: Char?): ProfilesPageKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-private enum class ProfileRowKey(val char: Char, val label: Text, val act: ProfilesSession.(Profile) -> Unit) {
-    RENAME('r', Text.rename, ProfilesSession::rename),
-    DELETE('d', Text.delete, ProfilesSession::delete);
-
-    fun hint() = KeyHint(char.toString(), Tr(label))
-
-    companion object {
-        fun of(char: Char?): ProfileRowKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-internal class ProfilesPage(private val models: TuiModels, navigator: Navigator) : Page {
+internal class ProfilesPage(private val models: TuiModels, private val navigator: Navigator) : Page {
     private val session = ProfilesSession(models, navigator)
 
     override val header: PageHeader
@@ -62,8 +42,7 @@ internal class ProfilesPage(private val models: TuiModels, navigator: Navigator)
 
     override val changes: Flow<Any?> = models.profiles.uiState
 
-    override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.tui_key_select))) + ProfilesPageKey.entries.map { it.hint() } + ProfileRowKey.entries.map { it.hint() }
+    override val keys: Keys get() = keysOf(null)
 
     override fun TuiFrame.content() {
         val view = session.view()
@@ -73,21 +52,18 @@ internal class ProfilesPage(private val models: TuiModels, navigator: Navigator)
         view.active?.let { contents(it, view.nameOf(it), view.main) }
     }
 
-    override fun onKey(input: TuiInput): Boolean {
-        val key = ProfilesPageKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session)
-        return true
-    }
-
     private fun profileRow(profile: Profile, name: String) = TableItem.Row(
         "profile.${profile.id.value}",
         listOf(Cell(selectionSpans(profile.active)), Cell(name), Cell(summaryOf(profile), Look.Foreground(theme.onSurfaceVariant))),
-        onActivate = { session.activate(profile) },
-        onInput = { input ->
-            val key = ProfileRowKey.of((input as? TuiInput.Typed)?.shortcut)
-            key?.act(session, profile)
-            key != null
-        }
+        keys = { keysOf(profile) }
+    )
+
+    private fun keysOf(profile: Profile?) = Keys(
+        Button(Key.ENTER, Text.tui_key_select, profile != null) { profile?.let(session::activate) } over
+            Button(Key.E, Text.tui_key_change, profile != null) { profile?.let(session::rename) },
+        Button(Key.A, Text.tui_key_add) { session.create() } over
+            Button(Key.D, Text.tui_key_delete, profile != null) { profile?.let(session::delete) },
+        navigator.power
     )
 
     private fun TuiFrame.contents(profile: Profile, name: String, main: MainServer) {

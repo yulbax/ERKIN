@@ -38,6 +38,8 @@ private enum class StatusTone {
 }
 
 internal class ConnectionStatus(private val models: TuiModels) {
+    val isOn: Boolean get() = models.connection.state.value.let { it != VpnState.Disconnected && it !is VpnState.Error }
+
     fun toggle(): String? {
         val connection = models.connection
         val state = connection.state.value

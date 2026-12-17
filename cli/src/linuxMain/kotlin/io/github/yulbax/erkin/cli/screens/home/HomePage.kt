@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.cli.screens.home
 
+import io.github.yulbax.erkin.cli.tui.Keys
 import io.github.yulbax.erkin.cli.tui.toggleSpans
 import io.github.yulbax.erkin.cli.tui.branchSpans
 import io.github.yulbax.erkin.cli.tui.table
@@ -15,7 +16,6 @@ import io.github.yulbax.erkin.data.server.endpoint
 import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.cli.screens.PageSearch
-import io.github.yulbax.erkin.cli.screens.KeyHint
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.Page
 import io.github.yulbax.erkin.cli.screens.TuiModels
@@ -23,7 +23,6 @@ import io.github.yulbax.erkin.cli.screens.chainLabel
 import io.github.yulbax.erkin.cli.screens.color
 import io.github.yulbax.erkin.cli.screens.formatBytes
 import io.github.yulbax.erkin.cli.screens.formatDate
-import io.github.yulbax.erkin.cli.screens.keyLabel
 import io.github.yulbax.erkin.cli.screens.label
 import io.github.yulbax.erkin.cli.screens.serverName
 import io.github.yulbax.erkin.cli.screens.serversCount
@@ -35,8 +34,6 @@ import io.github.yulbax.erkin.cli.tui.Glyph
 import io.github.yulbax.erkin.cli.tui.Look
 import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
-import io.github.yulbax.erkin.cli.tui.TuiInput
-import io.github.yulbax.erkin.cli.tui.TuiKey
 import io.github.yulbax.erkin.cli.tui.HeaderNote
 import io.github.yulbax.erkin.cli.tui.NoteTone
 import io.github.yulbax.erkin.cli.tui.PageHeader
@@ -53,33 +50,6 @@ import kotlin.time.Clock
 
 private val theme get() = Theme.current
 
-private enum class PageKey(val char: Char, val label: Text, val brief: Boolean, val act: HomeSession.() -> Unit) {
-    TEST('t', Text.tui_key_test, true, HomeSession::toggleTest),
-    ADD('a', Text.add, true, HomeSession::add),
-    CHAIN('n', Text.tui_key_new_chain, false, HomeSession::newChain);
-
-    companion object {
-        fun of(char: Char?): PageKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
-private enum class RowKey(val char: Char, val label: Text, val brief: Boolean, val act: HomeSession.(HomeRow) -> Unit) {
-    EDIT('e', Text.edit, true, HomeSession::edit),
-    DELETE('d', Text.delete, true, HomeSession::delete),
-    MARK(' ', Text.tui_key_mark, true, HomeSession::toggleMark),
-    SHARE('s', Text.share, false, HomeSession::share),
-    REFRESH('r', Text.refresh_subscription, false, HomeSession::refresh),
-    MOVE('m', Text.move_to_group, false, HomeSession::move),
-    HIDE('h', Text.tui_key_hide, false, HomeSession::toggleHidden),
-    UNGROUP('u', Text.tui_key_ungroup, false, HomeSession::ungroup);
-
-    val keys: String get() = keyLabel(char)
-
-    companion object {
-        fun of(char: Char?): RowKey? = entries.firstOrNull { it.char == char }
-    }
-}
-
 class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
     private val session = HomeSession(models, navigator)
 
@@ -89,7 +59,6 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
             return PageHeader(
                 state.servers.count { !it.hidden }.takeIf { it > 0 }?.let { Tr(Text.tui_count_servers, it) },
                 listOfNotNull(
-                    session.query?.let { HeaderNote("/ $it") },
                     HeaderNote("${Glyph.PING} ${(state.test.done * PERCENT).toInt()}%", NoteTone.WARNING).takeIf { state.test.running },
                     HeaderNote(Tr(Text.servers_selected, session.marks.ids.size)).takeIf { session.marks.active }
                 )
@@ -100,11 +69,7 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
 
     override val search: PageSearch get() = session.search
 
-    override val hints: List<KeyHint>
-        get() = listOf(KeyHint("Enter", Tr(Text.tui_key_select))) +
-            PageKey.entries.map { KeyHint(it.char.toString(), Tr(it.label), it.brief) } +
-            RowKey.entries.map { KeyHint(it.keys, Tr(it.label), it.brief) } +
-            KeyHint("←→", Tr(Text.tui_key_expand))
+    override val keys: Keys get() = session.keysOf(null)
 
     override fun TuiFrame.content() {
         val state = models.servers.uiState.value
@@ -117,12 +82,6 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
         }
         table(LIST_KEY, COLUMNS, items, Look.Flex)
         homeOverlays(session)
-    }
-
-    override fun onKey(input: TuiInput): Boolean {
-        val key = PageKey.of((input as? TuiInput.Typed)?.shortcut) ?: return false
-        key.act(session)
-        return true
     }
 
     override fun onBack(): Boolean = when {
@@ -180,9 +139,8 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
         return TableItem.Row(
             row.key,
             cells,
-            onActivate = { session.activate(row) },
-            onInput = { input -> rowInput(row, input) },
-            details = { details(row, state) }
+            details = { details(row, state) },
+            keys = { session.keysOf(row, ::requestFocus) }
         )
     }
 
@@ -226,30 +184,6 @@ class HomePage(private val models: TuiModels, navigator: Navigator) : Page {
     }
 
     private fun muted() = Look.Foreground(theme.onSurfaceVariant)
-
-    private fun TuiFrame.rowInput(row: HomeRow, input: TuiInput): Boolean = when (input) {
-        is TuiInput.Key -> when {
-            input.key == TuiKey.RIGHT && row is HomeRow.Group -> {
-                session.setExpanded(row.node.id, true)
-                true
-            }
-            input.key == TuiKey.LEFT && row is HomeRow.Group -> {
-                session.setExpanded(row.node.id, false)
-                true
-            }
-            input.key == TuiKey.LEFT && row.parent != null -> {
-                val parent = row.parent ?: 0
-                session.setExpanded(parent, false)
-                requestFocus(HomeRow.groupKey(parent))
-                true
-            }
-            else -> false
-        }
-        is TuiInput.Typed -> RowKey.of(input.shortcut)?.let { key ->
-            key.act(session, row)
-            true
-        } ?: false
-    }
 
     private companion object {
         const val LIST_KEY = "home"

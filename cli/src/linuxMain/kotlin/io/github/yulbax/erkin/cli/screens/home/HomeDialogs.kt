@@ -1,6 +1,5 @@
 package io.github.yulbax.erkin.cli.screens.home
 
-import io.github.yulbax.erkin.cli.screens.Snackbar
 import io.github.yulbax.erkin.cli.screens.message
 import io.github.yulbax.erkin.cli.screens.chains.ChainEditor
 import io.github.yulbax.erkin.cli.screens.chains.chainDialog
@@ -13,10 +12,6 @@ import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.cli.tui.textField
 import io.github.yulbax.erkin.data.server.ExistingSubscription
-import io.github.yulbax.erkin.data.server.GroupKind
-import io.github.yulbax.erkin.data.server.ServerEntity
-import io.github.yulbax.erkin.data.server.ServerGroupEntity
-import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
 import io.github.yulbax.erkin.ui.viewmodel.LoginRequest
 import io.github.yulbax.erkin.ui.viewmodel.ServerEdit
@@ -77,18 +72,7 @@ private fun TuiFrame.sessionDialog(session: HomeSession, current: HomeDialog) {
             }
         }
         is HomeDialog.Chain -> {
-            val existing = current.editor.existing
-            chainDialog(
-                editor = current.editor,
-                choices = session.models.servers.uiState.value.choices,
-                onDismiss = close,
-                onSave = { name, spec ->
-                    session.models.chains.save(existing, name, spec) { saved ->
-                        if (saved) close() else session.navigator.show(Snackbar(Tr(Text.chain_invalid)))
-                    }
-                },
-                onDelete = existing?.let { chain -> { session.confirmDelete(listOf(chain)) } }
-            )
+            chainDialog(current.editor, session.models, session.navigator, close) { chain -> session.confirmDelete(listOf(chain)) }
         }
         is HomeDialog.Share -> dialog("share", Tr(Text.share), close, Tr(Text.ok) to close) { note(current.text) }
     }

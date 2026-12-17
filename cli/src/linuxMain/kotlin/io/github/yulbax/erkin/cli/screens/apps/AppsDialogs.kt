@@ -7,7 +7,6 @@ import io.github.yulbax.erkin.cli.tui.Theme
 import io.github.yulbax.erkin.cli.tui.TuiFrame
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
-import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
 
 private val theme get() = Theme.current
@@ -30,7 +29,7 @@ private fun TuiFrame.serverOverlay(session: AppsSession, view: AppsView, open: S
 private fun TuiFrame.routingOverlay(session: AppsSession) {
     val close = session::hideRouting
     dialog("routing", Tr(Text.apps_hint_title), close, confirm = Tr(Text.got_it) to close) {
-        ChannelKey.entries.map { it.type }.forEach { type ->
+        CHANNELS.forEach { type ->
             text(Tr(type.label), Look.Bold, Look.Foreground(type.color()))
             note(Tr(type.hint), Look.Foreground(theme.onSurfaceVariant))
         }
