@@ -6,6 +6,8 @@
 
 **A per-app split VPN for Android, Windows and Linux.**
 
+[Русский](README.ru.md)
+
 </div>
 
 ERKIN tunnels each app independently. Instead of an all-or-nothing VPN switch,
@@ -54,10 +56,17 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
   - **ByeDPI** — routed through a built-in engine that defeats DPI-based censorship
     locally, without any remote server.
   - **Block** — no network at all while ERKIN is connected.
-- **Routing rules.** Send domains, keywords, IP ranges, countries and rule lists to Direct,
-  ByeDPI, VPN or Block, for every app or for a single one, each VPN rule through the main
-  server or a server or chain of its own. Rules apply from top to bottom. Ready rule sets
-  cover ads, telemetry, country IP ranges and services such as YouTube, Telegram and Discord.
+- **Routing rules.** Send domains, keywords, IP ranges, GeoSite categories, countries, GeoIP
+  networks and rule lists to Direct, ByeDPI, VPN or Block, for every app or for a single one,
+  each VPN rule through the main server or a server or chain of its own. Rules apply from top
+  to bottom.
+- **Rule presets.** Ready sets for services, AI, games, ads, telemetry, Russian sites and
+  utilities. Sets, ByeDPI site lists and strategies come from the
+  [ERKIN rules](https://github.com/yulbax/ERKIN-rules) catalog, checked once a day.
+- **Traffic waits for the rules.** While rule lists and geo databases are still downloading on
+  connect, only ERKIN's own downloads pass; everything else is held until the rules are in place.
+- **Profiles.** A profile holds the app channels, rules, ByeDPI strategy, DNS and network
+  settings, and the main server. Servers and subscriptions are shared by all profiles.
 - **Chains.** Route through several servers in a row, optionally starting with ByeDPI, and
   measure the whole chain.
 - **Connections.** See where every app goes while connected — traffic per channel, the
@@ -121,11 +130,16 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
 - **Quick Settings tile and notification.** On Android, turn ERKIN on or off from the
   notification shade without opening the app. Pause in the notification disconnects and
   leaves it with a Connect button; Stop turns ERKIN off and removes it.
+- **Widget.** On Android, a home-screen widget connects and disconnects and shows the
+  connection; widgets two cells high also show the state of VPN and ByeDPI.
 - **Auto-connect.** Optionally connect when ERKIN starts and, on Android, after a reboot.
-- **Backups.** Export servers, apps, rules and settings to a file and import them on another
+- **Backups.** Export servers, profiles and settings to a file and import them on another
   device.
 - **Desktop window.** Closing the window while connected asks first, and minimizing hides
   ERKIN to the system tray.
+- **Palettes.** System colors, Catppuccin, Tokyo Night, Nord, Gruvbox, Rosé Pine, Dracula and
+  Neon sunset, each light and dark.
+- **Log.** Levels, filter and search; crashes and unexpected exits are recorded.
 - **Languages.** English, Russian, Ukrainian, Uzbek, Turkish, Persian and Chinese, switchable
   inside the app, with built-in help in every language.
 
@@ -144,7 +158,7 @@ ERKIN combines two engines behind a single tunnel interface:
   On Linux the Flatpak starts it outside its sandbox as the user, and it gets the tunnel from
   NetworkManager. The
   desktop app talks to it over a local connection; if the app goes away, the tunnel is torn
-  down.
+  down. The terminal version links the core into its single binary.
 - **[ByeDPI](https://github.com/hufrea/byedpi)** runs as a local proxy that
   desynchronizes packets to slip past Deep Packet Inspection.
 
@@ -204,10 +218,24 @@ bash scripts/build-flatpak.sh
 flatpak run io.github.yulbax.erkin
 ```
 
+The terminal version is a Kotlin/Native binary with the core, ciadpi and
+[OpenTUI](https://github.com/anomalyco/opentui) linked in. It needs Go and Zig 0.17.1; the first
+command downloads the Kotlin/Native toolchain the scripts use:
+
+```bash
+./gradlew -Perkin.desktopOnly :shared:compileKotlinLinuxX64
+bash scripts/build-cli-core.sh
+bash scripts/build-opentui.sh
+./gradlew -Perkin.desktopOnly :cli:linkErkinReleaseExecutableLinuxX64
+```
+
+The binary is `cli/build/bin/linuxX64/erkinReleaseExecutable/erkin.kexe`.
+
 ## Built with
 
 - [mihomo](https://github.com/MetaCubeX/mihomo) — the VPN core
 - [ByeDPI](https://github.com/hufrea/byedpi) — the DPI-bypass engine
+- [OpenTUI](https://github.com/anomalyco/opentui) — the terminal interface
 - Kotlin Multiplatform, Compose Multiplatform, Room, Koin, JNA, GraalVM Native Image,
   [ComposeNativeTray](https://github.com/kdroidfilter/ComposeNativeTray)
 
