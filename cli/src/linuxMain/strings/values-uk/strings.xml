@@ -28,7 +28,7 @@
     <string name="tui_level_warning">Попередження</string>
     <string name="tui_level_error">Помилки</string>
     <string name="tui_key_change">Правка</string>
-    <string name="tui_copy_failed">Не вдалося скопіювати: потрібен wl-copy, xclip або xsel</string>
+    <string name="tui_copy_failed">Не вдалося скопіювати: потрібен wl-copy, xclip, xsel або термінал з OSC 52</string>
     <string name="tui_filter_hint">введіть для фільтра</string>
     <string name="tui_count_servers">Серверів: %1$d</string>
     <string name="tui_count_apps">Застосунків: %1$d</string>

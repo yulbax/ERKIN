@@ -27,7 +27,6 @@ internal sealed interface HomeDialog {
 
     class Chain(val editor: ChainEditor) : HomeDialog
 
-    class Share(val text: String) : HomeDialog
 }
 
 internal class LoginForm(val request: LoginRequest) {
@@ -74,7 +73,6 @@ private fun TuiFrame.sessionDialog(session: HomeSession, current: HomeDialog) {
         is HomeDialog.Chain -> {
             chainDialog(current.editor, session.models, session.navigator, close) { chain -> session.confirmDelete(listOf(chain)) }
         }
-        is HomeDialog.Share -> dialog("share", Tr(Text.share), close, Tr(Text.ok) to close) { note(current.text) }
     }
 }
 

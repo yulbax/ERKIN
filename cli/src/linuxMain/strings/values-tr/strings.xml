@@ -28,7 +28,7 @@
     <string name="tui_level_warning">Uyarı</string>
     <string name="tui_level_error">Hata</string>
     <string name="tui_key_change">Düzelt</string>
-    <string name="tui_copy_failed">Kopyalanamadı: wl-copy, xclip veya xsel gerekli</string>
+    <string name="tui_copy_failed">Kopyalanamadı: wl-copy, xclip, xsel veya OSC 52 destekli bir terminal gerekli</string>
     <string name="tui_filter_hint">filtrelemek için yazın</string>
     <string name="tui_count_servers">Sunucu: %1$d</string>
     <string name="tui_count_apps">Uygulama: %1$d</string>

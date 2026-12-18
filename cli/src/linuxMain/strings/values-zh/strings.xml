@@ -28,7 +28,7 @@
     <string name="tui_level_warning">警告</string>
     <string name="tui_level_error">错误</string>
     <string name="tui_key_change">编辑</string>
-    <string name="tui_copy_failed">无法复制：需要 wl-copy、xclip 或 xsel</string>
+    <string name="tui_copy_failed">无法复制：需要 wl-copy、xclip、xsel 或支持 OSC 52 的终端</string>
     <string name="tui_filter_hint">输入以筛选</string>
     <string name="tui_count_servers">服务器：%1$d</string>
     <string name="tui_count_apps">应用：%1$d</string>

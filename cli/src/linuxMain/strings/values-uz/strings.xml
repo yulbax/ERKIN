@@ -28,7 +28,7 @@
     <string name="tui_level_warning">Ogohlantirish</string>
     <string name="tui_level_error">Xato</string>
     <string name="tui_key_change">Tahrir</string>
-    <string name="tui_copy_failed">Nusxalab bo\'lmadi: wl-copy, xclip yoki xsel kerak</string>
+    <string name="tui_copy_failed">Nusxalab bo\'lmadi: wl-copy, xclip, xsel yoki OSC 52 li terminal kerak</string>
     <string name="tui_filter_hint">saralash uchun yozing</string>
     <string name="tui_count_servers">Serverlar: %1$d</string>
     <string name="tui_count_apps">Ilovalar: %1$d</string>

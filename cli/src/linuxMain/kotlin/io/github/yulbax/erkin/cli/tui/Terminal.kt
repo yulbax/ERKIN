@@ -84,6 +84,7 @@ import opentui.ot_scene_frame_commit
 import opentui.ot_scene_frame_request
 import opentui.ot_scene_paint
 import opentui.ot_session_attach_renderer_with_env
+import opentui.ot_session_clipboard
 import opentui.ot_session_close
 import opentui.ot_session_control
 import opentui.ot_session_control_options
@@ -288,6 +289,18 @@ internal class Terminal private constructor(val context: CPointer<ot_context>, v
                 else -> return@memScoped
             }
         }
+    }
+
+    fun copy(text: String): Boolean {
+        val bytes = text.encodeToByteArray()
+        if (bytes.isEmpty()) return false
+        val accepted = memScoped {
+            val written = alloc<UIntVar>()
+            val status = bytes.usePinned { ot_session_clipboard(context, session, SYSTEM_CLIPBOARD, it.addressOf(0).reinterpret(), bytes.size.toUInt(), written.ptr) }
+            status == OT_OK && written.value > 0u
+        }
+        if (accepted) flush()
+        return accepted
     }
 
     fun textMeasure(): TextMeasure {
@@ -588,6 +601,7 @@ internal class Terminal private constructor(val context: CPointer<ot_context>, v
         private const val PUMP_BUDGET = 64u
         private const val DRAIN_BYTES = 65536u
         private const val FLUSH_STEPS = 4096
+        private const val SYSTEM_CLIPBOARD = 0u
         private const val READ_BYTES = 4096
         private const val RECORDS = 64
         private const val PAYLOAD_BYTES = 8192

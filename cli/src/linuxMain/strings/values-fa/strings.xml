@@ -28,7 +28,7 @@
     <string name="tui_level_warning">هشدار</string>
     <string name="tui_level_error">خطا</string>
     <string name="tui_key_change">ویرایش</string>
-    <string name="tui_copy_failed">کپی نشد: wl-copy، xclip یا xsel لازم است</string>
+    <string name="tui_copy_failed">کپی نشد: wl-copy، xclip، xsel یا ترمینالی با OSC 52 لازم است</string>
     <string name="tui_filter_hint">برای فیلتر تایپ کنید</string>
     <string name="tui_count_servers">سرورها: %1$d</string>
     <string name="tui_count_apps">برنامه‌ها: %1$d</string>

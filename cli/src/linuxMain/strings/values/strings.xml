@@ -28,7 +28,7 @@
     <string name="tui_level_warning">Warning</string>
     <string name="tui_level_error">Error</string>
     <string name="tui_key_change">Edit</string>
-    <string name="tui_copy_failed">Could not copy: install wl-copy, xclip or xsel</string>
+    <string name="tui_copy_failed">Could not copy: needs wl-copy, xclip, xsel or a terminal with OSC 52</string>
     <string name="tui_filter_hint">type to filter</string>
     <string name="tui_count_servers">Servers: %1$d</string>
     <string name="tui_count_apps">Apps: %1$d</string>

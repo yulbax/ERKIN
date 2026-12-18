@@ -20,6 +20,7 @@ import io.github.yulbax.erkin.cli.screens.serversCount
 import io.github.yulbax.erkin.cli.text.Plural
 import io.github.yulbax.erkin.cli.text.Text
 import io.github.yulbax.erkin.cli.text.Tr
+import io.github.yulbax.erkin.cli.tui.Clipboard
 import io.github.yulbax.erkin.data.server.GroupKind
 import io.github.yulbax.erkin.ui.viewmodel.ServerEdit
 import io.github.yulbax.erkin.data.server.ServerEntity
@@ -93,7 +94,7 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
             Button(Key.G, Text.tui_key_group, moving != null) { moving?.invoke() } over
                 Button(Key.X, Text.tui_key_ungroup, ungrouping != null) { ungrouping?.invoke() },
             Button(Key.LEFT_RIGHT, Text.tui_key_expand, row is HomeRow.Group || row?.parent != null) { step -> row?.let { unfold(it, step > 0, focus) } } over
-                Button(Key.S, Text.tui_key_share, shared != null) { shared?.let { dialog = HomeDialog.Share(it) } },
+                Button(Key.S, Text.tui_key_share, shared != null) { shared?.let(::copy) },
             navigator.power
         )
     }
@@ -134,6 +135,9 @@ internal class HomeSession(val models: TuiModels, val navigator: Navigator) {
         }
         confirmDelete(targets)
     }
+
+    private fun copy(text: String) =
+        navigator.show(Snackbar(Tr(if (Clipboard.write(text)) Text.share_copied else Text.tui_copy_failed)))
 
     private fun shareText(row: HomeRow): String? = when (row) {
         is HomeRow.Server -> row.server.link.takeIf { row.server.kind is ServerKind.Link }

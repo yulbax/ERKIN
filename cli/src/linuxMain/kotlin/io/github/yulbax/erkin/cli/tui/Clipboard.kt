@@ -31,9 +31,11 @@ internal object Clipboard {
         .filter { available(it.display) }
         .firstNotNullOfOrNull { run(it.command) }
 
+    var terminal: ((String) -> Boolean)? = null
+
     fun write(text: String): Boolean = Writer.entries
         .filter { available(it.display) }
-        .any { send(it.command, text) }
+        .any { send(it.command, text) } || terminal?.invoke(text) == true
 
     private fun available(display: String) = getenv(display)?.toKString()?.isNotBlank() == true
 

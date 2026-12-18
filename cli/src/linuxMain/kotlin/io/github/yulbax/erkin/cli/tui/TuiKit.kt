@@ -362,6 +362,7 @@ class TuiRunner(private val screen: TuiScreen) {
     private fun loop() {
         val opened = Terminal.open()
         terminal = opened
+        Clipboard.terminal = opened::copy
         try {
             scene = SceneTree(opened)
             while (stopping.value == 0) {
@@ -378,6 +379,7 @@ class TuiRunner(private val screen: TuiScreen) {
                 Snapshot.sendApplyNotifications()
             }
         } finally {
+            Clipboard.terminal = null
             terminal = null
             scene = null
             opened.close()
