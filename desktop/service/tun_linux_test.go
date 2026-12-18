@@ -138,3 +138,21 @@ func TestTheTunnelTakesEveryDomainForItsDns(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTunnelHasADefaultRouteThatNeverWins(t *testing.T) {
+	for _, family := range []netip.Prefix{netip.MustParsePrefix("172.19.0.1/30"), netip.MustParsePrefix("fdfe:dcba:9876::1/126")} {
+		routes, _ := familySettings(family)["route-data"].Value().([]map[string]dbus.Variant)
+		defaults := 0
+		for _, route := range routes {
+			if prefix, _ := route["prefix"].Value().(uint32); prefix == 0 {
+				defaults++
+				if metric, _ := route["metric"].Value().(uint32); metric != lastResortRouteMetric {
+					t.Fatalf("%s: default route metric %d", family, metric)
+				}
+			}
+		}
+		if defaults != 1 || len(routes) != 3 {
+			t.Fatalf("%s: routes %v", family, routes)
+		}
+	}
+}

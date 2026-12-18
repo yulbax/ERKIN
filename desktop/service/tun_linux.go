@@ -43,6 +43,7 @@ const (
 	tunPollInterval         = 50 * time.Millisecond
 	exclusiveDnsPriority    = -10
 	wholeAddressSpaceHalves = 1
+	lastResortRouteMetric   = 1_000_000
 )
 
 type userTunnel struct {
@@ -258,13 +259,18 @@ func familySettings(prefix netip.Prefix) map[string]dbus.Variant {
 		halves = []string{"::", "8000::"}
 		dns = dbus.MakeVariant([][]byte{prefix.Addr().Next().AsSlice()})
 	}
-	routes := make([]map[string]dbus.Variant, 0, len(halves))
+	routes := make([]map[string]dbus.Variant, 0, len(halves)+1)
 	for _, half := range halves {
 		routes = append(routes, map[string]dbus.Variant{
 			"dest":   dbus.MakeVariant(half),
 			"prefix": dbus.MakeVariant(uint32(wholeAddressSpaceHalves)),
 		})
 	}
+	routes = append(routes, map[string]dbus.Variant{
+		"dest":   dbus.MakeVariant(halves[0]),
+		"prefix": dbus.MakeVariant(uint32(0)),
+		"metric": dbus.MakeVariant(uint32(lastResortRouteMetric)),
+	})
 	return map[string]dbus.Variant{
 		"method": dbus.MakeVariant("manual"),
 		"address-data": dbus.MakeVariant([]map[string]dbus.Variant{{
