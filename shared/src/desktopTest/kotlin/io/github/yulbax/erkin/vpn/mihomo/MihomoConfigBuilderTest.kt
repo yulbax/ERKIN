@@ -274,6 +274,16 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
+    fun windowsConnectivityChecksResolveToRealAddressesThroughTheRemoteDns() {
+        val dns = build(platform = MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList())).getValue("dns").jsonObject
+        val filter = dns.getValue("fake-ip-filter").jsonArray.map { it.jsonPrimitive.content }
+
+        assertTrue("+.msftncsi.com" in filter)
+        assertTrue("+.msftconnecttest.com" in filter)
+        assertFalse(dns.getValue("nameserver-policy").jsonObject.keys.any { "msft" in it })
+    }
+
+    @Test
     fun blockedExecutablePathsAreMatchedByPath() {
         val engine = engine(listOf(vless), "p1", emptyList(), emptyList())
             .copy(blockedPackages = listOf("C:\\Games\\ads.exe", "tracker.exe"))

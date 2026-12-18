@@ -97,6 +97,7 @@ object MihomoConfigBuilder {
     private const val FASTEST_TOLERANCE_MS = 50
     private val BLOCK_QUIC_RULE = "AND,((NETWORK,UDP),(DST-PORT,443)),$REJECT"
     private val LOCAL_DOMAINS = listOf("+.lan", "+.local", "+.localdomain", "+.home.arpa", "+.internal", "localhost")
+    private val CONNECTIVITY_CHECK_DOMAINS = listOf("+.msftncsi.com", "+.msftconnecttest.com")
 
     private val json = Json { prettyPrint = false }
 
@@ -179,7 +180,7 @@ object MihomoConfigBuilder {
                 put("ipv6", ipv6)
                 put("enhanced-mode", "fake-ip")
                 put("fake-ip-range", FAKE_IP_RANGE)
-                putJsonArray("fake-ip-filter") { LOCAL_DOMAINS.forEach { add(it) } }
+                putJsonArray("fake-ip-filter") { (LOCAL_DOMAINS + CONNECTIVITY_CHECK_DOMAINS).forEach { add(it) } }
                 putJsonArray("default-nameserver") { serviceNameservers.forEach { add(it) } }
                 putJsonArray("proxy-server-nameserver") { serviceNameservers.forEach { add(it) } }
                 putJsonArray("nameserver") { remoteNameservers.forEach { remote -> add(mainTag?.let { "$remote#$it" } ?: remote) } }
