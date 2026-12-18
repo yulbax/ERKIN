@@ -55,7 +55,7 @@ class UpdateTest {
     @Test
     fun reportsOnlyNewerReleases() = runBlocking {
         fun checker(installed: String) = UpdateChecker(FixedVersion(installed), Platform) {
-            listOf(AppRelease(AppVersion.parse("1.0.1")!!, "page", emptyList()))
+            listOf(release("1.0.1"))
         }
         assertEquals("1.0.1", checker("1.0.0").check()?.version.toString())
         assertNull(checker("1.0.1").check())
@@ -84,12 +84,31 @@ class UpdateTest {
 
     @Test
     fun collectsTheNotesOfEveryReleaseAfterTheInstalledOne() = runBlocking {
-        fun release(version: String, notes: String) = AppRelease(AppVersion.parse(version)!!, "page", emptyList(), notes)
         val releases = listOf(release("1.0.2", "two"), release("1.1.0", "three"), release("1.0.1", "one"), release("1.0.0", "zero"))
         val update = UpdateChecker(FixedVersion("1.0.0"), Platform) { releases }.check()!!
         assertEquals("1.1.0", update.version.toString())
         assertEquals("## 1.1.0\n\nthree\n\n## 1.0.2\n\ntwo\n\n## 1.0.1\n\none", update.notes)
         assertEquals("three", UpdateChecker(FixedVersion("1.0.2"), Platform) { releases }.check()!!.notes)
+    }
+
+    @Test
+    fun skipsReleasesWithoutAFileForThisPlatform() = runBlocking {
+        val windowsOnly = AppRelease(AppVersion.parse("1.0.2")!!, "page", listOf(ReleaseAsset("ERKIN-1.0.2-windows-x86_64.msi", "w", 1, null)), "windows")
+        val releases = listOf(windowsOnly, release("1.0.1", "one"))
+        val update = UpdateChecker(FixedVersion("1.0.0"), Platform) { releases }.check()!!
+        assertEquals("1.0.1", update.version.toString())
+        assertEquals("one", update.notes)
+        assertNull(UpdateChecker(FixedVersion("1.0.1"), Platform) { releases }.check())
+        assertEquals("1.0.2", UpdateChecker(FixedVersion("1.0.1"), Unknown) { releases }.check()?.version.toString())
+    }
+
+    private fun release(version: String, notes: String = "") =
+        AppRelease(AppVersion.parse(version)!!, "page", listOf(ReleaseAsset("ERKIN-$version-$SUFFIX", "a", 1, null)), notes)
+
+    private object Unknown : UpdatePlatform {
+        override val assetSuffix: String? = null
+        override val downloadDir: File = File("build/update-test")
+        override fun install(file: File) = Unit
     }
 
     private object Platform : UpdatePlatform {

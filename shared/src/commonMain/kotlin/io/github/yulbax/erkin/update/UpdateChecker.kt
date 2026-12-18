@@ -17,7 +17,7 @@ class UpdateChecker(
 
     suspend fun check(): AppRelease? {
         val current = currentVersion ?: return null
-        val all = releases()
+        val all = releases().filter(::offered)
         val newer = all.filter { it.version > current }.sortedByDescending { it.version }
         val update = newer.firstOrNull()
             ?: all.firstOrNull { it.version.compareTo(current) == 0 && rebuilt(it) }
@@ -37,6 +37,8 @@ class UpdateChecker(
         releases.singleOrNull()?.notes ?: releases
             .filter { it.notes.isNotBlank() }
             .joinToString("\n\n") { "## ${it.version}\n\n${it.notes}" }
+
+    private fun offered(release: AppRelease): Boolean = target.assetSuffix == null || asset(release) != null
 
     private fun asset(release: AppRelease): ReleaseAsset? = target.assetSuffix?.let(release::asset)
 
