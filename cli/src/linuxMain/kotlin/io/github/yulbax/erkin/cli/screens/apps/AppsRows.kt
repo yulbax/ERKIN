@@ -33,7 +33,7 @@ internal fun appKeys(session: AppsSession, app: AppInfo?): Keys {
         route(Key.G, ConnectionType.BYPASS) over Button(Key.S, Text.tui_key_server, app != null) { app?.let(session::chooseServer) },
         Button(Key.E, Text.tui_key_all) { session.toggleAll() } over Button(Key.W, Text.tui_key_filter) { session.filter() },
         Button(Key.A, Text.tui_key_add) { session.addProgram() } over
-            Button(Key.T, Text.tui_key_help) { session.showRouting() },
+            Button(Key.F1, Text.tui_key_help) { session.showRouting() },
         session.navigator.power
     )
 }

@@ -9,6 +9,7 @@ enum class Key(val sign: String) {
     ESCAPE("Esc"),
     TAB("Tab"),
     LEFT_RIGHT("←→"),
+    F1("F1"), F5("F5"), F6("F6"),
     A("a"), B("b"), C("c"), D("d"), E("e"), F("f"), G("g"), Q("q"), R("r"), S("s"), T("t"), V("v"), W("w"), X("x"), Z("z");
 
     fun stepOf(input: TuiInput): Int? = when (input) {
@@ -18,6 +19,9 @@ enum class Key(val sign: String) {
             TuiKey.ESCAPE -> 1.takeIf { this == ESCAPE }
             TuiKey.TAB, TuiKey.BACKTAB -> (if (input.key == TuiKey.TAB) 1 else -1).takeIf { this == TAB }
             TuiKey.RIGHT, TuiKey.LEFT -> (if (input.key == TuiKey.RIGHT) 1 else -1).takeIf { this == LEFT_RIGHT }
+            TuiKey.F1 -> 1.takeIf { this == F1 }
+            TuiKey.F5 -> 1.takeIf { this == F5 }
+            TuiKey.F6 -> 1.takeIf { this == F6 }
             else -> null
         }
     }

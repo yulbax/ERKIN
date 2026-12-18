@@ -67,11 +67,11 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
 
     private fun keysOf(view: RulesView, rule: RoutingRuleEntity?) = Keys(
         Button(Key.ENTER, Text.tui_key_change, rule != null) { rule?.let(session::edit) } over
-            Button(Key.S, Text.tui_key_route, rule != null) { rule?.let { session.chooseTarget(view, it) } },
+            Button(Key.R, Text.tui_key_route, rule != null) { rule?.let { session.chooseTarget(view, it) } },
         Button(Key.A, Text.tui_key_add) { session.add() } over
             Button(Key.D, Text.tui_key_delete, rule != null) { rule?.let { session.delete(view, it) } },
         moveColumn({ by -> rule != null && session.canMove(rule, by) }) { by -> rule?.let { session.move(it, by) } },
-        Button(Key.W, Text.tui_key_sets) { session.openRuleSets() } over navigator.tabs,
+        Button(Key.S, Text.tui_key_sets) { session.openRuleSets() } over navigator.tabs,
         navigator.power
     )
 

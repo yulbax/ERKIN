@@ -13,7 +13,7 @@ internal fun <T> List<T>.moved(item: T, by: Int): List<T>? {
 }
 
 internal fun moveColumn(canMove: (by: Int) -> Boolean, move: (by: Int) -> Unit): KeyColumn =
-    Button(Key.R, Text.tui_key_up, canMove(UP)) { move(UP) } over Button(Key.F, Text.tui_key_down, canMove(DOWN)) { move(DOWN) }
+    Button(Key.F5, Text.tui_key_up, canMove(UP)) { move(UP) } over Button(Key.F6, Text.tui_key_down, canMove(DOWN)) { move(DOWN) }
 
 private const val UP = -1
 private const val DOWN = 1
