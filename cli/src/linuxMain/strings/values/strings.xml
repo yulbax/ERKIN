@@ -64,4 +64,6 @@
     <string name="tui_key_pin">Pin</string>
     <string name="tui_key_up">Up</string>
     <string name="tui_key_down">Down</string>
+    <string name="tui_update_downloaded">ERKIN %1$s is downloaded — restart to update</string>
+    <string name="tui_update_available">ERKIN %1$s is available — update it with install.sh</string>
 </resources>

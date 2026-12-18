@@ -104,8 +104,14 @@ fun main(args: Array<String>) {
         runBlocking {
             when (command) {
                 is CliCommand.Import -> app.import(Path(command.config))
-                CliCommand.Run -> app.runHeadless(stopSignal)
-                CliCommand.Tui -> runTui(app, stopSignal, Path(workDir, STDERR_FILE))
+                CliCommand.Run -> {
+                    app.watchUpdates()
+                    app.runHeadless(stopSignal)
+                }
+                CliCommand.Tui -> {
+                    app.watchUpdates()
+                    runTui(app, stopSignal, Path(workDir, STDERR_FILE))
+                }
             }
         }
     }

@@ -28,7 +28,8 @@ class UpdateTest {
                {"name":"ERKIN-1.0.1-windows-x86_64.msi","browser_download_url":"https://example.com/w.msi","size":7,
                 "label":"ERKIN-1.0.1-windows-x86_64.msi (1cdb23f)"}
              ]}]
-            """.trimIndent()
+            """.trimIndent(),
+            ReleaseTrack.APPS
         ).single()
         assertEquals("1.0.1", release.version.toString())
         assertEquals("## ERKIN 1.0.1\r\n- Fixes", release.notes)
@@ -40,8 +41,15 @@ class UpdateTest {
     }
 
     @Test
+    fun eachTrackTakesOnlyItsOwnTags() {
+        val body = """[{"tag_name":"v4.1.0","html_url":"a"},{"tag_name":"cli-v1.0.1","html_url":"b"},{"tag_name":"4.0.0","html_url":"c"}]"""
+        assertEquals(listOf("4.1.0"), GitHubReleases.parse(body, ReleaseTrack.APPS).map { it.version.toString() })
+        assertEquals(listOf("1.0.1"), GitHubReleases.parse(body, ReleaseTrack.TERMINAL).map { it.version.toString() })
+    }
+
+    @Test
     fun ignoresPrereleases() {
-        assertTrue(GitHubReleases.parse("""[{"tag_name":"v2.0.0","html_url":"x","prerelease":true}]""").isEmpty())
+        assertTrue(GitHubReleases.parse("""[{"tag_name":"v2.0.0","html_url":"x","prerelease":true}]""", ReleaseTrack.APPS).isEmpty())
     }
 
     @Test

@@ -1,10 +1,10 @@
 package io.github.yulbax.erkin.update
 
 import io.github.yulbax.erkin.util.readBounded
-import java.io.IOException
 import io.github.yulbax.erkin.vpn.DownloadRoute
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -18,13 +18,14 @@ object GitHubReleases {
     private val BUILD_LABEL = Regex("""\(([0-9a-f]{7,40})\)$""")
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun releases(route: DownloadRoute): List<AppRelease> = parse(download(route))
+    suspend fun releases(route: DownloadRoute, track: ReleaseTrack): List<AppRelease> = parse(download(route), track)
 
-    fun parse(body: String): List<AppRelease> = json.decodeFromString<List<ReleaseJson>>(body).mapNotNull(::release)
+    fun parse(body: String, track: ReleaseTrack): List<AppRelease> =
+        json.decodeFromString<List<ReleaseJson>>(body).mapNotNull { release(it, track) }
 
-    private fun release(release: ReleaseJson): AppRelease? {
+    private fun release(release: ReleaseJson, track: ReleaseTrack): AppRelease? {
         if (release.draft || release.prerelease) return null
-        val version = AppVersion.parse(release.tag) ?: return null
+        val version = track.version(release.tag) ?: return null
         return AppRelease(
             version = version,
             pageUrl = release.page,

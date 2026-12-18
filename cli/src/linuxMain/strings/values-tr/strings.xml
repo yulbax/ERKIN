@@ -64,4 +64,6 @@
     <string name="tui_key_pin">Sabitle</string>
     <string name="tui_key_up">Yukarı</string>
     <string name="tui_key_down">Aşağı</string>
+    <string name="tui_update_downloaded">%1$s sürümü indirildi — güncellemek için yeniden başlatın</string>
+    <string name="tui_update_available">%1$s sürümü mevcut — install.sh ile güncelleyin</string>
 </resources>

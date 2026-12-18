@@ -1,36 +1,39 @@
 package io.github.yulbax.erkin.update
 
-import java.io.File
-import java.io.IOException
 import io.github.yulbax.erkin.vpn.DownloadRoute
-import java.security.MessageDigest
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.time.Duration.Companion.milliseconds
 
 class UpdateDownloader(private val route: DownloadRoute = DownloadRoute()) {
-    suspend fun download(asset: ReleaseAsset, dir: File, onProgress: (Float?) -> Unit): File =
+    suspend fun download(asset: ReleaseAsset, dir: Path, onProgress: (Float?) -> Unit): Path =
         withContext(Dispatchers.IO) {
-            dir.deleteRecursively()
-            dir.mkdirs()
-            val target = File(dir, asset.name)
-            val partial = File(dir, asset.name + PARTIAL_SUFFIX)
-            val context = coroutineContext
+            if (SystemFileSystem.exists(dir)) SystemFileSystem.list(dir).forEach { SystemFileSystem.delete(it) }
+            SystemFileSystem.createDirectories(dir)
+            val target = Path(dir, asset.name)
+            val partial = Path(dir, asset.name + PARTIAL_SUFFIX)
             val actual = route.fetch(asset.url, TIMEOUT) { response ->
-                val digest = MessageDigest.getInstance("SHA-256")
+                val digest = SHA256()
                 val code = response.status.value
                 if (code !in 200..299) throw IOException("HTTP $code")
                 val total = response.contentLength()?.takeIf { it > 0 } ?: asset.size.takeIf { it > 0 }
                 val input = response.bodyAsChannel()
-                partial.outputStream().use { output ->
+                SystemFileSystem.sink(partial).buffered().use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
                     var done = 0L
                     while (true) {
-                        context.ensureActive()
+                        currentCoroutineContext().ensureActive()
                         val read = input.readAvailable(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
@@ -39,13 +42,13 @@ class UpdateDownloader(private val route: DownloadRoute = DownloadRoute()) {
                         onProgress(total?.let { (done.toFloat() / it).coerceIn(0f, 1f) })
                     }
                 }
-                digest.digest().joinToString("") { "%02x".format(it) }
+                digest.digest().toHexString()
             }
             if (asset.sha256 != null && !asset.sha256.equals(actual, ignoreCase = true)) {
-                partial.delete()
+                SystemFileSystem.delete(partial)
                 throw IOException("Checksum mismatch for ${asset.name}")
             }
-            if (!partial.renameTo(target)) throw IOException("Could not save ${asset.name}")
+            SystemFileSystem.atomicMove(partial, target)
             target
         }
 

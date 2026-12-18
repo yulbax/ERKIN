@@ -150,8 +150,10 @@ val generatedBuildDir = layout.buildDirectory.dir("generated/cliBuild")
 
 val generateCliBuild = tasks.register("generateCliBuild") {
     val version = providers.gradleProperty("erkin.cliVersionName")
+    val byeDpiVersion = providers.gradleProperty("erkin.byeDpiVersion")
     val outputDir = generatedBuildDir
     inputs.property("version", version)
+    inputs.property("byeDpiVersion", byeDpiVersion)
     outputs.dir(outputDir)
     doLast {
         outputDir.get().file("io/github/yulbax/erkin/cli/CliBuild.kt").asFile.apply {
@@ -160,6 +162,7 @@ val generateCliBuild = tasks.register("generateCliBuild") {
                 "package io.github.yulbax.erkin.cli\n\n" +
                     "internal object CliBuild {\n" +
                     "    const val VERSION = ${KotlinLiteral.of(version.get())}\n" +
+                    "    const val BYEDPI_VERSION = ${KotlinLiteral.of(byeDpiVersion.get())}\n" +
                     "}\n"
             )
         }

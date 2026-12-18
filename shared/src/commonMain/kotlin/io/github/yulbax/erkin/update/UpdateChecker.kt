@@ -5,9 +5,9 @@ import io.github.yulbax.erkin.vpn.DownloadRoute
 
 class UpdateChecker(
     private val versionInfo: VersionInfo,
-    private val platform: UpdatePlatform,
+    private val target: UpdateTarget,
     route: DownloadRoute = DownloadRoute(),
-    private val releases: suspend () -> List<AppRelease> = { GitHubReleases.releases(route) }
+    private val releases: suspend () -> List<AppRelease> = { GitHubReleases.releases(route, target.track) }
 ) {
     val currentVersion: AppVersion?
         get() = versionInfo.appVersion?.let(AppVersion::parse)
@@ -38,7 +38,7 @@ class UpdateChecker(
             .filter { it.notes.isNotBlank() }
             .joinToString("\n\n") { "## ${it.version}\n\n${it.notes}" }
 
-    private fun asset(release: AppRelease): ReleaseAsset? = platform.assetSuffix?.let(release::asset)
+    private fun asset(release: AppRelease): ReleaseAsset? = target.assetSuffix?.let(release::asset)
 
     private fun label(version: AppVersion, build: String?): String =
         if (build == null) version.toString() else "$version ($build)"

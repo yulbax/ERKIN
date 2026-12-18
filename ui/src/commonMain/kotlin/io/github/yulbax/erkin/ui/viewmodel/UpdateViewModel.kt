@@ -6,12 +6,14 @@ import io.github.yulbax.erkin.update.AppRelease
 import io.github.yulbax.erkin.update.UpdateChecker
 import io.github.yulbax.erkin.update.UpdateDownloader
 import io.github.yulbax.erkin.update.UpdatePlatform
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.io.files.Path
 
 sealed interface UpdateUiState {
     data object Hidden : UpdateUiState
@@ -84,11 +86,11 @@ class UpdateViewModel(
         _state.value = UpdateUiState.Downloading(release, progress = null)
         download = viewModelScope.launch {
             try {
-                val file = downloader.download(asset, platform.downloadDir) { progress ->
+                val file = downloader.download(asset, Path(platform.downloadDir.path)) { progress ->
                     _state.value = UpdateUiState.Downloading(release, progress)
                 }
                 _state.value = UpdateUiState.Hidden
-                platform.install(file)
+                platform.install(File(file.toString()))
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

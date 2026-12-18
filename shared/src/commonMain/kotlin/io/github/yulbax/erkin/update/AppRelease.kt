@@ -1,7 +1,5 @@
 package io.github.yulbax.erkin.update
 
-import java.io.File
-
 data class AppVersion(private val parts: List<Int>) : Comparable<AppVersion> {
     override fun compareTo(other: AppVersion): Int {
         val size = maxOf(parts.size, other.parts.size)
@@ -41,11 +39,14 @@ data class AppRelease(
     fun asset(suffix: String): ReleaseAsset? = assets.firstOrNull { it.name == "ERKIN-$version-$suffix" }
 }
 
-interface UpdatePlatform {
-    val assetSuffix: String?
-    val downloadDir: File
-    val selfUpdates: Boolean get() = true
-    val checksOnLaunch: Boolean get() = selfUpdates
+enum class ReleaseTrack(private val tagPrefix: String) {
+    APPS("v"),
+    TERMINAL("cli-v");
 
-    fun install(file: File)
+    fun version(tag: String): AppVersion? = tag.takeIf { it.startsWith(tagPrefix) }?.removePrefix(tagPrefix)?.let(AppVersion::parse)
+}
+
+interface UpdateTarget {
+    val track: ReleaseTrack
+    val assetSuffix: String?
 }

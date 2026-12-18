@@ -64,4 +64,6 @@
     <string name="tui_key_pin">Закріпити</string>
     <string name="tui_key_up">Вище</string>
     <string name="tui_key_down">Нижче</string>
+    <string name="tui_update_downloaded">Завантажено версію %1$s — перезапустіть, щоб оновити</string>
+    <string name="tui_update_available">Доступна версія %1$s — оновіть через install.sh</string>
 </resources>

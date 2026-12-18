@@ -64,4 +64,6 @@
     <string name="tui_key_pin">Qadash</string>
     <string name="tui_key_up">Yuqori</string>
     <string name="tui_key_down">Past</string>
+    <string name="tui_update_downloaded">%1$s versiyasi yuklab olindi — yangilash uchun qayta ishga tushiring</string>
+    <string name="tui_update_available">%1$s versiyasi mavjud — install.sh orqali yangilang</string>
 </resources>

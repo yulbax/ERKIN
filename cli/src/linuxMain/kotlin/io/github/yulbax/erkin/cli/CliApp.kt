@@ -2,6 +2,7 @@ package io.github.yulbax.erkin.cli
 
 import androidx.room.Room
 import io.github.yulbax.erkin.cli.screens.TuiModels
+import io.github.yulbax.erkin.cli.update.TerminalUpdater
 import io.github.yulbax.erkin.catalog.CatalogLibrary
 import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.AppDatabase
@@ -113,6 +114,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     private val host = CliHost()
     private val commands = VpnCommandBus()
     private val probeResults = ProbeResults()
+    private val updater = TerminalUpdater(downloadRoute, Path(workDir, UPDATE_DIR), log)
     private val ruleLists: RuleListDatabase
     private val geo: GeoDatabase
     private val library: CatalogLibrary
@@ -192,7 +194,8 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
             profiles = ProfilesViewModel(profiles, stored),
             siteLists = SiteListsViewModel(siteLists),
             settings = SettingsViewModel(settings, profiles, backups, servers, installedApps, identity, stored),
-            diagnostics = CliDiagnostics(log, core, identity, servers)
+            diagnostics = CliDiagnostics(log, core, identity, servers),
+            update = updater.state
         )
     }
 
@@ -215,6 +218,10 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         }
         ended.cancel()
         if (state.state.value is VpnState.Error) EXIT_FAILED else EXIT_OK
+    }
+
+    fun watchUpdates() {
+        updater.launchIn(scope)
     }
 
     fun reportTuiFailure(error: Throwable) = log.e(TAG, "terminal interface failed", error)
@@ -259,6 +266,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         private const val TAG = "ErkinCli"
         private val SHUTDOWN_TIMEOUT = 15.seconds
         private const val STAGING_DIR = "staging"
+        private const val UPDATE_DIR = "update"
         const val APPS_CAN_BYPASS = false
         private val NEW_APPS_CHANNEL = ConnectionType.VPN
     }

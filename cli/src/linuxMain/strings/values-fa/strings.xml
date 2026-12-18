@@ -64,4 +64,6 @@
     <string name="tui_key_pin">سنجاق</string>
     <string name="tui_key_up">بالا</string>
     <string name="tui_key_down">پایین</string>
+    <string name="tui_update_downloaded">نسخهٔ %1$s دانلود شد — برای به‌روزرسانی دوباره اجرا کنید</string>
+    <string name="tui_update_available">نسخهٔ %1$s موجود است — با install.sh به‌روزرسانی کنید</string>
 </resources>

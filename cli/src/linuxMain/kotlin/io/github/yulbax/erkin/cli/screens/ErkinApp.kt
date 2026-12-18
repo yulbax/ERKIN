@@ -40,9 +40,11 @@ import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SiteListsViewModel
 import io.github.yulbax.erkin.util.DiagnosticsSource
+import io.github.yulbax.erkin.cli.update.TerminalUpdate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.merge
@@ -59,9 +61,10 @@ class TuiModels(
     val profiles: ProfilesViewModel,
     val siteLists: SiteListsViewModel,
     val settings: SettingsViewModel,
-    val diagnostics: DiagnosticsSource
+    val diagnostics: DiagnosticsSource,
+    val update: StateFlow<TerminalUpdate?>
 ) {
-    val changes: Flow<Any?> = merge(connection.state, connection.stats, connection.uiState, servers.uiState)
+    val changes: Flow<Any?> = merge(connection.state, connection.stats, connection.uiState, servers.uiState, update)
 }
 
 enum class Tab(val title: Text) {
@@ -185,6 +188,7 @@ class ErkinApp(private val models: TuiModels, private val onQuit: () -> Unit) : 
         separator(Look.Foreground(theme.outlineVariant))
         sectionPage(headerOf(current), navigator::close.takeIf { subPages.isNotEmpty() }) { with(current) { content() } }
         separator(Look.Foreground(theme.outlineVariant))
+        updateLine()
         infoLine()
         footer(current)
         asking?.let { question -> askOverlay(question) { if (asking === question) asking = null } }
@@ -217,6 +221,18 @@ class ErkinApp(private val models: TuiModels, private val onQuit: () -> Unit) : 
         val typing = footerMode == FooterMode.SEARCH
         val search = current.search?.takeIf { typing || it.query.isNotEmpty() } ?: return header
         return PageHeader(header.lead, listOf(HeaderNote("${Tr(Text.tui_search_prompt)} › ${search.query}", typing = typing)) + header.notes)
+    }
+
+    private fun TuiFrame.updateLine() {
+        val update = models.update.value ?: return
+        val text = when (update) {
+            is TerminalUpdate.Downloaded -> Tr(Text.tui_update_downloaded, update.version.toString())
+            is TerminalUpdate.Available -> Tr(Text.tui_update_available, update.version.toString())
+        }
+        row {
+            text(INFO_INDENT)
+            text(text.fitted(size.columns - 2 * INFO_INDENT.length).trimEnd(), Look.Foreground(theme.primary))
+        }
     }
 
     private fun TuiFrame.infoLine() {
