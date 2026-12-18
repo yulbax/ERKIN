@@ -30,6 +30,7 @@ private const val ROOT_WORK_DIR = "/run/erkin"
 private const val APP_DIR = "erkin"
 private const val DATA_DIR = ".local/share/erkin"
 private const val EXIT_USAGE = 2
+private const val VERSION_FLAG = "--version"
 private const val STDERR_FILE = "stderr.log"
 
 sealed interface CliCommand {
@@ -75,6 +76,10 @@ data class CliOptions(val command: CliCommand, val workDir: String?, val dataDir
 
 @OptIn(ExperimentalForeignApi::class)
 fun main(args: Array<String>) {
+    if (args.toList() == listOf(VERSION_FLAG)) {
+        println("erkin ${CliBuild.VERSION}")
+        exitProcess(0)
+    }
     val options = CliOptions.parse(args.toList()) ?: usage()
     val root = geteuid() == 0u
     if (!root && options.command.needsTunnel && erkinNetworkManagerRunning() == 0) {
@@ -160,10 +165,11 @@ private fun prepared(dir: String): String {
 private fun usage(): Nothing {
     println(
         """
-        usage: erkin [run | import <config.json>] [--work-dir dir] [--data-dir dir]
+        usage: erkin [run | import <config.json>] [--work-dir dir] [--data-dir dir] | --version
           erkin                    open the terminal interface
           erkin run                connect without the interface, until SIGINT or SIGTERM
           erkin import <file>      load an ERKIN config export into the local database
+          erkin --version          print the version
         """.trimIndent()
     )
     exitProcess(EXIT_USAGE)

@@ -35,6 +35,7 @@ starts() {
     || { echo "did not start: $* (exit $code)" >&2; cat "$WORK/usage.txt" >&2; exit 1; }
 }
 starts "$STAGE/erkin"
+[ "$("$STAGE/erkin" --version)" = "erkin $VERSION" ] || { echo "erkin --version does not print $VERSION" >&2; exit 1; }
 starts "$GLIBC/erkin" --library-path "$GLIBC" "$STAGE/erkin"
 
 rm -rf "$OUT"
