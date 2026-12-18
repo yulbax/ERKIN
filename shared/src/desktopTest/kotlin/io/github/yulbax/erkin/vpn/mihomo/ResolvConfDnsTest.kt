@@ -29,6 +29,15 @@ class ResolvConfDnsTest {
         assertEquals(SystemDns.Server("2001:db8::1"), detect("nameserver ::1\n", "nameserver 2001:db8::1\n"))
     }
 
+    @Test fun theTunnelsOwnDnsIsSkipped() {
+        val upstream = "nameserver 172.19.0.2\nnameserver fdfe:dcba:9876::2\nnameserver 192.168.1.1\n"
+        assertEquals(SystemDns.Server("192.168.1.1"), detect("nameserver 127.0.0.53\n", upstream))
+    }
+
+    @Test fun onlyTheTunnelsOwnDnsIsLeftToTheSystem() {
+        assertEquals(SystemDns.Local, detect("nameserver 127.0.0.53\n", "nameserver 172.19.0.2\nnameserver fdfe:dcba:9876::2\n"))
+    }
+
     @Test fun aStubWithoutUpstreamIsUnknown() {
         assertEquals(SystemDns.Unknown, detect("nameserver 127.0.0.53\n", "nameserver 169.254.1.1\n"))
     }

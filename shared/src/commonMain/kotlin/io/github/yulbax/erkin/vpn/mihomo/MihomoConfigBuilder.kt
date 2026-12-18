@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn.mihomo
 
+import at.asitplus.cidre.IpNetwork
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.isExecutablePath
 import io.github.yulbax.erkin.data.server.SubscriptionRule
@@ -43,6 +44,12 @@ sealed interface SystemDns {
     data object Unknown : SystemDns
 }
 
+object DesktopTun {
+    const val INET4 = "172.19.0.1/30"
+    const val INET6 = "fdfe:dcba:9876::1/126"
+    val networks: List<IpNetwork<*, *>> = listOf(INET4, INET6).map { IpNetwork(it, strict = false) }
+}
+
 data class ProbeInbound(val port: Int, val username: String, val password: String)
 
 enum class DesktopOs(private val replacedExecutableSuffix: String?) {
@@ -83,8 +90,6 @@ object MihomoConfigBuilder {
     private const val PROCESS_PATH_WILDCARD = "PROCESS-PATH-WILDCARD"
     private const val WILDCARD = '*'
     private const val FAKE_IP_RANGE = "198.18.0.1/16"
-    private const val DESKTOP_TUN_INET4 = "172.19.0.1/30"
-    private const val DESKTOP_TUN_INET6 = "fdfe:dcba:9876::1/126"
     private const val SYSTEM_NAMESERVER = "system://"
     private const val PROXY_SERVER_FALLBACK = "erkin-proxy-server-fallback"
     private const val RULE_LIST_FORMAT = "mrs"
@@ -165,8 +170,8 @@ object MihomoConfigBuilder {
                     put("auto-detect-interface", true)
                     put("mtu", options.mtu)
                     putJsonArray("dns-hijack") { add("any:53") }
-                    putJsonArray("inet4-address") { add(DESKTOP_TUN_INET4) }
-                    if (ipv6) putJsonArray("inet6-address") { add(DESKTOP_TUN_INET6) }
+                    putJsonArray("inet4-address") { add(DesktopTun.INET4) }
+                    if (ipv6) putJsonArray("inet6-address") { add(DesktopTun.INET6) }
                 }
             }
             putJsonObject("dns") {

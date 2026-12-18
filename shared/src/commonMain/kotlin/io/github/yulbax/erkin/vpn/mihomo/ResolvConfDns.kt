@@ -17,15 +17,16 @@ object ResolvConfDns {
     fun detect(read: (Path) -> String? = ::readText): SystemDns {
         val configured = nameservers(read(RESOLV_CONF))
         if (configured.isEmpty() || configured.any { !it.isLoopback }) return SystemDns.Local
-        return nameservers(read(RESOLVED_UPSTREAM))
-            .firstOrNull { !it.isLoopback && !it.isLinkLocal }
-            ?.let { SystemDns.Server(it.toString()) }
-            ?: SystemDns.Unknown
+        val upstream = nameservers(read(RESOLVED_UPSTREAM)).filterNot { it.isLoopback || it.isLinkLocal }
+        if (upstream.isNotEmpty() && upstream.all { it.isOwnTun }) return SystemDns.Local
+        return upstream.firstOrNull { !it.isOwnTun }?.let { SystemDns.Server(it.toString()) } ?: SystemDns.Unknown
     }
 
     private val IpAddress<*, *>.isLoopback: Boolean get() = LOOPBACK.any { it.contains(this) }
 
     private val IpAddress<*, *>.isLinkLocal: Boolean get() = LINK_LOCAL.any { it.contains(this) }
+
+    private val IpAddress<*, *>.isOwnTun: Boolean get() = DesktopTun.networks.any { it.contains(this) }
 
     private fun IpNetwork<*, *>.contains(address: IpAddress<*, *>): Boolean = when {
         this is IpNetwork.V4 && address is IpAddress.V4 -> address in this
