@@ -57,6 +57,8 @@
     <string name="local_network_server">%1$s serveri lokal tarmoqda. ERKIN unga ulana olishi uchun bosing</string>
     <string name="local_network_server_denied">Tizim sozlamalarida lokal tarmoqqa ruxsat bering</string>
     <string name="apps_inherited_from">%1$s orqali</string>
+    <string name="apps_inherit">Meros olish</string>
+    <string name="apps_inherit_note">Uni ishga tushirgan dastur kanali</string>
     <string name="apps_other_programs">Boshqa dasturlar</string>
     <string name="autostart_title">Avtomatik ulanish</string>
     <string name="auto_connect">Ishga tushganda ulanish</string>

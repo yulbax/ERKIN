@@ -118,6 +118,7 @@ class ConfigBackupRepository(
         settings = ProfileSettings.of(profile),
         apps = profile.channels.mapValues { it.value.type.wire },
         appServers = if (withServers) profile.channels.mapNotNull { (app, channel) -> channel.serverId?.let { app to it } }.toMap() else emptyMap(),
+        explicitApps = profile.inherits,
         rules = if (withServers) profile.rules else profile.rules.map { it.copy(serverId = null) }
     )
 
@@ -181,23 +182,29 @@ class ConfigBackupRepository(
         return SectionResult(added.size, backups.size - added.size)
     }
 
-    private fun ProfileBackup.importedWith(imported: ServersImport) = Profile(
-        id = ProfileId(0),
-        uid = uid,
-        name = name,
-        active = false,
-        main = mainGroup?.let(imported.groups::get)?.let(MainRoute::WholeGroup)
-            ?: mainServer?.let(imported.servers::get)?.let(MainRoute::Server)
-            ?: MainRoute.None,
-        newApps = settings.newApps(profiles.platform.newApps),
-        channels = apps.mapNotNull { (app, wire) ->
+    private fun ProfileBackup.importedWith(imported: ServersImport): Profile {
+        val platform = profiles.platform
+        val newApps = settings.newApps(platform.newApps)
+        val channels = apps.mapNotNull { (app, wire) ->
             val type = ConnectionType.fromWire(wire) ?: return@mapNotNull null
             app to Channel(type, appServers[app]?.let(imported.servers::get)?.takeIf { type == ConnectionType.VPN })
-        }.toMap(),
-        rules = CatalogMigrations.upgraded(rules).map { it.copy(serverId = it.serverId?.let(imported.servers::get)) },
-        byeDpiArgs = settings.byeDpiArgs,
-        network = settings.network()
-    )
+        }.toMap()
+        return Profile(
+            id = ProfileId(0),
+            uid = uid,
+            name = name,
+            active = false,
+            main = mainGroup?.let(imported.groups::get)?.let(MainRoute::WholeGroup)
+                ?: mainServer?.let(imported.servers::get)?.let(MainRoute::Server)
+                ?: MainRoute.None,
+            newApps = newApps,
+            channels = platform.imported(channels, newApps, explicitApps),
+            rules = CatalogMigrations.upgraded(rules).map { it.copy(serverId = it.serverId?.let(imported.servers::get)) },
+            byeDpiArgs = settings.byeDpiArgs,
+            network = settings.network(),
+            inherits = platform.inherits
+        )
+    }
 
     private suspend fun add(profile: Profile, taken: Boolean): ProfileId {
         database.appDao().insertMissing(profile.channels.keys.map { AppEntity(it, name = it, isSystemApp = false) })

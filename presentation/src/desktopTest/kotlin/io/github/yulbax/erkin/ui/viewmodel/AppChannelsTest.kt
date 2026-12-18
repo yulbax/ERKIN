@@ -49,6 +49,21 @@ class AppChannelsTest {
     }
 
     @Test
+    fun withInheritanceAPickedNewAppsChannelIsKeptAndTheRestInherits() {
+        val curl = App("/usr/bin/curl", "curl", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/usr/bin/curl")
+        val shown = appInfos(
+            listOf(program("/usr/bin/curl", owner = "/usr/bin/ghostty"), program("/usr/bin/wget", owner = "/usr/bin/ghostty")),
+            listOf(terminal, curl),
+            ConnectionType.VPN,
+            inheritsChannels = true
+        )
+
+        assertEquals(listOf(ConnectionType.VPN, ConnectionType.DIRECT), shown.map { it.connectionType })
+        assertEquals(listOf(false, true), shown.map { it.inherits })
+        assertEquals(listOf(null, "ghostty"), shown.map { it.inheritedFrom })
+    }
+
+    @Test
     fun anOwnerOnTheDefaultChannelPassesTheDefaultDown() {
         val onDefault = terminal.copy(connectionType = ConnectionType.VPN)
         val shown = appInfos(listOf(program("/usr/bin/curl", owner = "/usr/bin/ghostty")), listOf(onDefault), ConnectionType.VPN).single()

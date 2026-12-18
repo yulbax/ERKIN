@@ -57,6 +57,7 @@ internal fun AppsList(
     mode: AppsMode,
     choices: ServerChoices,
     onConnectionTypeChange: (AppInfo, ConnectionType) -> Unit,
+    onInherit: ((AppInfo) -> Unit)?,
     onChooseServer: (AppInfo) -> Unit,
     onToggle: (String) -> Unit,
     onStartSelecting: (String) -> Unit
@@ -82,6 +83,7 @@ internal fun AppsList(
                     mode = mode.rowMode(app.packageName),
                     choices = choices,
                     onConnectionTypeChange = { type -> onConnectionTypeChange(app, type) },
+                    onInherit = onInherit?.let { inherit -> { inherit(app) } },
                     onChooseServer = { onChooseServer(app) },
                     onToggle = { onToggle(app.packageName) },
                     onStartSelecting = { onStartSelecting(app.packageName) }
@@ -116,6 +118,7 @@ private fun AppRow(
     mode: AppRowMode,
     choices: ServerChoices,
     onConnectionTypeChange: (ConnectionType) -> Unit,
+    onInherit: (() -> Unit)?,
     onChooseServer: () -> Unit,
     onToggle: () -> Unit,
     onStartSelecting: () -> Unit
@@ -171,13 +174,19 @@ private fun AppRow(
             ChannelMenu(
                 channels = appChannelChoices,
                 expanded = menuOpen && browsing,
-                current = app.connectionType,
+                current = app.connectionType.takeUnless { app.inherits },
                 vpnEnabled = choices.vpnEnabled,
                 server = choices.menuServer(app.connectionType, app.serverId),
                 onDismiss = { menuOpen = false },
                 onSelect = { type ->
                     menuOpen = false
-                    if (type != app.connectionType) onConnectionTypeChange(type)
+                    if (type != app.connectionType || app.inherits) onConnectionTypeChange(type)
+                },
+                inherit = onInherit?.let { inherit ->
+                    InheritChoice(selected = app.inherits) {
+                        menuOpen = false
+                        if (!app.inherits) inherit()
+                    }
                 },
                 onChooseServer = {
                     menuOpen = false

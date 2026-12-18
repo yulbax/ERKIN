@@ -30,6 +30,7 @@ import io.github.yulbax.erkin.data.server.SubscriptionSchedule
 import io.github.yulbax.erkin.data.server.ServerGroupDao
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.profile.ProfileDao
+import io.github.yulbax.erkin.data.profile.PlatformChannels
 import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.profile.ProfileMigrations
 import io.github.yulbax.erkin.data.profile.ProfileRows
@@ -71,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 48
+        const val VERSION = 49
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -354,6 +355,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private fun inheritedChannelsMigration(channels: PlatformChannels?) = object : Migration(48, 49) {
+            override fun migrate(connection: SQLiteConnection) {
+                if (channels?.inherits != true) return
+                val newApps = "COALESCE(NULLIF((SELECT newAppsConnectionType FROM profiles WHERE profiles.id = app_routes.profileId), ''), " +
+                    "'${channels.newApps.wire}')"
+                connection.execSQL(
+                    "DELETE FROM app_routes WHERE connectionType = $newApps AND NOT (connectionType = 'VPN' AND serverId IS NOT NULL)"
+                )
+            }
+        }
+
         private val SUBSCRIPTION_INTERVAL_MIGRATION = object : Migration(47, 48) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL(
@@ -416,13 +428,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun migrations(appsCanBypass: Boolean): Array<Migration> =
+        fun migrations(appsCanBypass: Boolean, channels: PlatformChannels? = null): Array<Migration> =
             MIGRATIONS + bypassMigration(appsCanBypass) + SERVER_GROUPS_MIGRATION + PENDING_APPS_MIGRATION +
                 HIDDEN_SERVERS_MIGRATION + SERVER_SORT_MIGRATION + HOME_CARD_MIGRATION + SEARCH_SNI_MIGRATION +
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
                 CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL + GeoMigrations.COUNTRY_RULES_ON_GEODATA +
-                CatalogMigrations.RULE_SETS_FROM_CATALOG + SUBSCRIPTION_INTERVAL_MIGRATION
+                CatalogMigrations.RULE_SETS_FROM_CATALOG + SUBSCRIPTION_INTERVAL_MIGRATION + inheritedChannelsMigration(channels)
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {
@@ -476,9 +488,9 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun build(builder: Builder<AppDatabase>, appsCanBypass: Boolean): AppDatabase =
+        fun build(builder: Builder<AppDatabase>, appsCanBypass: Boolean, channels: PlatformChannels? = null): AppDatabase =
             builder
-                .addMigrations(*migrations(appsCanBypass))
+                .addMigrations(*migrations(appsCanBypass, channels))
                 .addCallback(object : Callback() {
                     override fun onOpen(connection: SQLiteConnection) {
                         connection.execSQL(SYNC_REMEMBERED_SQL)

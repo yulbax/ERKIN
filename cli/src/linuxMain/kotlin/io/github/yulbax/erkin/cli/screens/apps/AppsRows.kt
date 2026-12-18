@@ -27,7 +27,7 @@ internal fun appKeys(session: AppsSession, app: AppInfo?): Keys {
     return Keys(
         Button(Key.ENTER, Text.tui_key_select, app != null) { app?.let(session::choose) } over
             Button(Key.SPACE, Text.tui_key_mark, app != null) { app?.let(session::toggleMark) },
-        session.navigator.search over session.navigator.tabs,
+        session.navigator.search over Button(Key.I, Text.apps_inherit, app != null) { app?.let(session::inherit) },
         route(Key.V, ConnectionType.VPN) over route(Key.B, ConnectionType.BYEDPI),
         route(Key.D, ConnectionType.DIRECT) over route(Key.X, ConnectionType.BLOCK),
         route(Key.G, ConnectionType.BYPASS) over Button(Key.S, Text.tui_key_server, app != null) { app?.let(session::chooseServer) },

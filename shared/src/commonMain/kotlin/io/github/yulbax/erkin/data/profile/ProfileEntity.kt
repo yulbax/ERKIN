@@ -105,16 +105,17 @@ data class StoredProfile(
     @Relation(parentColumn = "id", entityColumn = "profileId") val routes: List<AppRouteEntity>,
     @Relation(parentColumn = "id", entityColumn = "profileId") val rules: List<RoutingRuleEntity>
 ) {
-    fun toProfile(platformNewApps: ConnectionType) = Profile(
+    fun toProfile(platform: PlatformChannels) = Profile(
         id = ProfileId(row.id),
         uid = row.uid,
         name = row.name,
         active = row.active,
         main = row.main,
-        newApps = row.settings.newApps(platformNewApps),
+        newApps = row.settings.newApps(platform.newApps),
         channels = routes.sortedBy { it.packageName }.associate { it.packageName to Channel(it.connectionType, it.serverId) },
         rules = rules.sortedWith(compareBy({ it.position }, { it.id })),
         byeDpiArgs = row.settings.byeDpiArgs,
-        network = row.settings.network()
+        network = row.settings.network(),
+        inherits = platform.inherits
     )
 }

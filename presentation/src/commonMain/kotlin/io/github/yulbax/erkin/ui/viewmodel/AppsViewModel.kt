@@ -35,7 +35,8 @@ data class AppInfo(
     val path: String? = null,
     val serverId: Long? = null,
     val inheritedFrom: String? = null,
-    val listedUnderSystem: Boolean = false
+    val listedUnderSystem: Boolean = false,
+    val inherits: Boolean = false
 )
 
 class ChannelsBefore(val profile: ProfileId, val apps: List<AppInfo>) {
@@ -93,7 +94,7 @@ class AppsViewModel(
         profiles.knownApps,
         profiles.active
     ) { programs, known, profile ->
-        appInfos(programs, known.withChannels(profile.channels), profile.newApps)
+        appInfos(programs, known.withChannels(profile.channels), profile.newApps, inheritsChannels = profile.inherits)
     }.combine(scope) { programs, within -> programs.filter { it in within } }
         .combine(filter) { programs, chosen -> programs.filter { chosen?.matches(it) ?: true } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
@@ -123,6 +124,16 @@ class AppsViewModel(
         _mode.value = AppsMode.Browsing
     }
 
+    val inheritsChannels: Boolean get() = profiles.inheritsChannels
+
+    fun inherit(app: AppInfo) {
+        viewModelScope.launch {
+            profiles.inherit(profiles.active().id, listOf(app.packageName))
+        }
+    }
+
+    fun inheritForSelection(): ChannelsBefore? = changeSelection { profile, apps -> profiles.inherit(profile, apps.map { it.packageName }) }
+
     fun setConnectionType(app: AppInfo, type: ConnectionType) {
         viewModelScope.launch {
             profiles.setChannels(profiles.active().id, listOf(app.stored(type)))
@@ -136,24 +147,26 @@ class AppsViewModel(
     }
 
     fun setConnectionTypeForSelection(type: ConnectionType): ChannelsBefore? =
-        changeSelection { it.stored(type) }
+        changeSelection { profile, apps -> profiles.setChannels(profile, apps.map { it.stored(type) }) }
 
     fun setServerForSelection(serverId: Long?): ChannelsBefore? =
-        changeSelection { it.stored(ConnectionType.VPN, serverId) }
+        changeSelection { profile, apps -> profiles.setChannels(profile, apps.map { it.stored(ConnectionType.VPN, serverId) }) }
 
     fun restoreConnectionTypes(before: ChannelsBefore) {
+        val (inheriting, pinned) = before.apps.partition { it.inherits }
         viewModelScope.launch {
-            profiles.setChannels(before.profile, before.apps.map { it.stored(it.connectionType) })
+            profiles.setChannels(before.profile, pinned.map { it.stored(it.connectionType) })
+            if (inheriting.isNotEmpty()) profiles.inherit(before.profile, inheriting.map { it.packageName })
         }
     }
 
-    private fun changeSelection(change: (AppInfo) -> App): ChannelsBefore? {
+    private fun changeSelection(change: suspend (ProfileId, List<AppInfo>) -> Unit): ChannelsBefore? {
         val profile = stored.current.value?.profile ?: return null
         val packages = (_mode.value as? AppsMode.Selecting)?.packages.orEmpty()
         val selected = (apps.value + pathPrograms.value).filter { it.packageName in packages }
         stopSelecting()
         viewModelScope.launch {
-            profiles.setChannels(profile.id, selected.map(change))
+            change(profile.id, selected)
         }
         return ChannelsBefore(profile.id, selected)
     }
@@ -176,7 +189,7 @@ internal fun appInfosOf(
     installed: InstalledAppsSource,
     profiles: ProfileRepository
 ): Flow<List<AppInfo>> = combine(installed.installedApps, profiles.knownApps, profiles.active) { apps, known, profile ->
-    appInfos(apps, known.withChannels(profile.channels), profile.newApps, systemApart = supportsSystemAppsFilter)
+    appInfos(apps, known.withChannels(profile.channels), profile.newApps, supportsSystemAppsFilter, profile.inherits)
 }
 
 internal class AppLookup(apps: List<AppInfo>) {
@@ -186,18 +199,30 @@ internal class AppLookup(apps: List<AppInfo>) {
     fun find(id: String, path: String?): AppInfo? = byId[id] ?: path?.ifEmpty { null }?.let { byPath[it.lowercase()] }
 }
 
-internal fun appInfos(installed: List<InstalledApp>, saved: List<App>, newApps: ConnectionType, systemApart: Boolean = false): List<AppInfo> {
+internal fun appInfos(
+    installed: List<InstalledApp>,
+    saved: List<App>,
+    newApps: ConnectionType,
+    systemApart: Boolean = false,
+    inheritsChannels: Boolean = false
+): List<AppInfo> {
     val byId = saved.associateBy { it.packageName }
     val byPath = saved.associateBy { (it.path ?: it.packageName).lowercase() }
-    fun channelOf(record: App?): App? = record?.takeIf { it.channel.isOwn(newApps) }
+    fun channelOf(record: App?): App? = record?.takeIf { it.channel.isOwn(newApps, inheritsChannels) }
     return installed.map { app ->
         val own = channelOf(byId[app.packageName])
         when (val owner = app.owner?.takeIf { own == null }) {
-            null -> app.toAppInfo(own?.connectionType ?: newApps, own?.serverId, systemApart = systemApart)
+            null -> app.toAppInfo(own?.connectionType ?: newApps, own?.serverId, systemApart = systemApart, inherits = inheritsChannels && own == null)
             else -> {
                 val record = byId[owner] ?: byPath[owner.lowercase()]
                 val channel = channelOf(record)
-                app.toAppInfo(channel?.connectionType ?: newApps, channel?.serverId, systemApart, inheritedFrom = record?.name ?: owner.substringAfterLast('/'))
+                app.toAppInfo(
+                    channel?.connectionType ?: newApps,
+                    channel?.serverId,
+                    systemApart,
+                    inheritedFrom = record?.name ?: owner.substringAfterLast('/'),
+                    inherits = inheritsChannels
+                )
             }
         }
     }
@@ -207,7 +232,8 @@ private fun InstalledApp.toAppInfo(
     connectionType: ConnectionType,
     serverId: Long?,
     systemApart: Boolean,
-    inheritedFrom: String? = null
+    inheritedFrom: String? = null,
+    inherits: Boolean = false
 ) = AppInfo(
     packageName = packageName,
     name = name,
@@ -217,5 +243,6 @@ private fun InstalledApp.toAppInfo(
     path = path,
     serverId = serverId,
     inheritedFrom = inheritedFrom,
-    listedUnderSystem = systemApart && !isRegular
+    listedUnderSystem = systemApart && !isRegular,
+    inherits = inherits
 )

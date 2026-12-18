@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
@@ -60,6 +61,10 @@ import io.github.yulbax.erkin.ui.viewmodel.ServerLabel
 import org.jetbrains.compose.resources.stringResource
 
 internal class ChannelChoice(val type: ConnectionType, val note: StringResource? = null)
+
+internal class InheritChoice(val selected: Boolean, val onClick: () -> Unit)
+
+private val INHERIT_ICON = Icons.Filled.AccountTree
 
 private val BLOCK_CHOICE = ChannelChoice(ConnectionType.BLOCK, Res.string.apps_block_note)
 
@@ -187,9 +192,11 @@ internal fun ChannelMenu(
     server: ServerLabel?,
     onDismiss: () -> Unit,
     onSelect: (ConnectionType) -> Unit,
-    onChooseServer: () -> Unit
+    onChooseServer: () -> Unit,
+    inherit: InheritChoice? = null
 ) {
     AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        inherit?.let { InheritMenuItem(it) }
         channels.forEach { choice ->
             val type = choice.type
             if (type == ConnectionType.BLOCK) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -218,6 +225,30 @@ internal fun ChannelMenu(
             if (type == ConnectionType.VPN && server != null) ServerMenuItem(server, onChooseServer)
         }
     }
+}
+
+@Composable
+private fun InheritMenuItem(choice: InheritChoice) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(stringResource(Res.string.apps_inherit))
+                Text(
+                    stringResource(Res.string.apps_inherit_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        leadingIcon = { Icon(INHERIT_ICON, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        trailingIcon = if (choice.selected) {
+            { Icon(Icons.Filled.Check, contentDescription = null) }
+        } else {
+            null
+        },
+        onClick = choice.onClick
+    )
+    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 }
 
 @Composable
@@ -284,14 +315,16 @@ internal fun BulkChannelBar(
     canChooseServer: Boolean,
     onSelect: (ConnectionType) -> Unit,
     onChooseServer: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onInherit: (() -> Unit)? = null
 ) {
     val types = ConnectionType.entries
-    val lastIndex = if (canChooseServer) types.size else types.lastIndex
+    val buttons = types.size + if (onInherit != null) 1 else 0
+    val lastIndex = if (canChooseServer) buttons else buttons - 1
     BoxWithConstraints(modifier) {
         val serverWidth = if (canChooseServer) BULK_SERVER_WIDTH + BULK_SPACING else 0.dp
-        val labeled = (maxWidth - serverWidth - BULK_SPACING * (types.size - 1)) / types.size >= BULK_LABELED_MIN_WIDTH
-        BulkButtons(types, lastIndex, labeled, enabled, blockEnabled, vpnEnabled, canChooseServer, onSelect, onChooseServer)
+        val labeled = (maxWidth - serverWidth - BULK_SPACING * (buttons - 1)) / buttons >= BULK_LABELED_MIN_WIDTH
+        BulkButtons(types, lastIndex, labeled, enabled, blockEnabled, vpnEnabled, canChooseServer, onSelect, onChooseServer, onInherit)
     }
 }
 
@@ -306,18 +339,36 @@ private fun BulkButtons(
     vpnEnabled: Boolean,
     canChooseServer: Boolean,
     onSelect: (ConnectionType) -> Unit,
-    onChooseServer: () -> Unit
+    onChooseServer: () -> Unit,
+    onInherit: (() -> Unit)?
 ) {
+    val offset = if (onInherit != null) 1 else 0
     Row(
         modifier = Modifier.fillMaxWidth().height(BULK_HEIGHT),
         horizontalArrangement = Arrangement.spacedBy(BULK_SPACING)
     ) {
+        onInherit?.let { inherit ->
+            ElevatedToggleButton(
+                checked = false,
+                onCheckedChange = { inherit() },
+                enabled = enabled,
+                shapes = shapes(0, lastIndex),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            ) {
+                Icon(INHERIT_ICON, contentDescription = stringResource(Res.string.apps_inherit), modifier = Modifier.size(if (labeled) 16.dp else 20.dp))
+                if (labeled) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.apps_inherit), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                }
+            }
+        }
         types.forEachIndexed { index, type ->
             ElevatedToggleButton(
                 checked = false,
                 onCheckedChange = { onSelect(type) },
                 enabled = enabled && (vpnEnabled || !type.needsServer) && (blockEnabled || type != ConnectionType.BLOCK),
-                shapes = shapes(index, lastIndex),
+                shapes = shapes(index + offset, lastIndex),
                 contentPadding = PaddingValues(horizontal = 2.dp),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             ) {

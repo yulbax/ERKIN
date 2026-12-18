@@ -133,9 +133,10 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
             val snackbarPattern = pluralStringResource(Res.plurals.set_apps_snackbar, selectedCount)
             val undoLabel = stringResource(Res.string.undo)
             val typeLabels = ConnectionType.entries.associateWith { it.label() }
-            val offerUndo: (ConnectionType, ChannelsBefore?) -> Unit = { type, before ->
+            val inheritLabel = stringResource(Res.string.apps_inherit)
+            val offerUndoAs: (String, ChannelsBefore?) -> Unit = { label, before ->
                 if (before != null) scope.launch {
-                    val message = snackbarPattern.format(before.size, typeLabels.getValue(type))
+                    val message = snackbarPattern.format(before.size, label)
                     snackbarHostState.currentSnackbarData?.dismiss()
                     val result = snackbarHostState.showSnackbar(
                         message = message,
@@ -145,6 +146,7 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                     if (result == SnackbarResult.ActionPerformed) viewModel.restoreConnectionTypes(before)
                 }
             }
+            val offerUndo: (ConnectionType, ChannelsBefore?) -> Unit = { type, before -> offerUndoAs(typeLabels.getValue(type), before) }
 
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -157,7 +159,8 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                             canChooseServer = choices.canChoose,
                             onSelect = { type -> offerUndo(type, viewModel.setConnectionTypeForSelection(type)) },
                             onChooseServer = { picking = ServerPickTarget.Selection },
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                            onInherit = { offerUndoAs(inheritLabel, viewModel.inheritForSelection()) }.takeIf { viewModel.inheritsChannels }
                         )
                         AppsMode.Browsing -> ChannelFilter(
                             apps = apps,
@@ -178,6 +181,7 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                                 mode = mode,
                                 choices = choices,
                                 onConnectionTypeChange = viewModel::setConnectionType,
+                                onInherit = viewModel::inherit.takeIf { viewModel.inheritsChannels },
                                 onChooseServer = { app -> picking = ServerPickTarget.App(app) },
                                 onToggle = viewModel::toggleSelected,
                                 onStartSelecting = viewModel::startSelecting

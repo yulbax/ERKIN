@@ -60,15 +60,21 @@ internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
         val selecting = viewModel.mode.value as? AppsMode.Selecting
         when {
             type.needsServer && !choices.vpnEnabled -> navigator.show(Snackbar(Tr(Text.error_no_servers)))
-            selecting == null || selecting.packages.isEmpty() -> viewModel.setConnectionType(app, type)
+            selecting == null || selecting.packages.isEmpty() -> if (type != app.connectionType || app.inherits) viewModel.setConnectionType(app, type)
             type == ConnectionType.BLOCK && !selecting.canBlock(viewModel.apps.value.size) -> Unit
             else -> offerUndo(type, viewModel.setConnectionTypeForSelection(type))
         }
     }
 
+    fun inherit(app: AppInfo) {
+        if (marked.isEmpty()) viewModel.inherit(app) else offerUndo(Tr(Text.apps_inherit), viewModel.inheritForSelection())
+    }
+
     fun choose(app: AppInfo) {
         val bulk = marked.isNotEmpty()
+        val inherits = viewModel.inheritsChannels
         val options = buildList {
+            if (inherits) add(null to ChoiceOption(Tr(Text.apps_inherit), Tr(Text.apps_inherit_note)) { inherit(app) })
             CHANNELS.filter { choices.vpnEnabled || !it.needsServer }.forEach { type ->
                 add(type to ChoiceOption(Tr(type.label)) { setChannel(type, app) })
                 if (type == ConnectionType.VPN && canPickServer(app)) {
@@ -77,7 +83,7 @@ internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
                 }
             }
         }
-        val current = options.indexOfFirst { it.first == app.connectionType }.takeIf { it >= 0 && !bulk }
+        val current = (if (inherits && app.inherits) 0 else options.indexOfFirst { it.first == app.connectionType }).takeIf { it >= 0 && !bulk }
         val title = if (bulk) Tr(Text.servers_selected, marked.size) else app.name
         navigator.ask(Ask.Choice(title, options.map { it.second }, current))
     }
@@ -142,9 +148,11 @@ internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
     private fun canPickServer(app: AppInfo): Boolean =
         choices.canChoose && (marked.isNotEmpty() || app.connectionType == ConnectionType.VPN)
 
-    private fun offerUndo(type: ConnectionType, before: ChannelsBefore?) {
+    private fun offerUndo(type: ConnectionType, before: ChannelsBefore?) = offerUndo(Tr(type.label), before)
+
+    private fun offerUndo(label: String, before: ChannelsBefore?) {
         if (before == null) return
-        val message = Tr.plural(Plural.set_apps_snackbar, before.size, before.size, Tr(type.label))
+        val message = Tr.plural(Plural.set_apps_snackbar, before.size, before.size, label)
         navigator.show(Snackbar(message, SnackAction(Tr(Text.undo)) { viewModel.restoreConnectionTypes(before) }))
     }
 }

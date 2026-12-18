@@ -17,8 +17,8 @@ sealed interface MainRoute {
 }
 
 data class Channel(val type: ConnectionType, val serverId: Long? = null) {
-    fun isOwn(newApps: ConnectionType): Boolean =
-        type != newApps || (type == ConnectionType.VPN && serverId != null)
+    fun isOwn(newApps: ConnectionType, inherits: Boolean): Boolean =
+        inherits || type != newApps || (type == ConnectionType.VPN && serverId != null)
 }
 
 data class Profile(
@@ -31,9 +31,12 @@ data class Profile(
     val channels: Map<String, Channel>,
     val rules: List<RoutingRuleEntity>,
     val byeDpiArgs: String,
-    val network: NetworkOptions
+    val network: NetworkOptions,
+    val inherits: Boolean = false
 ) {
-    val ownChannels: Map<String, Channel> get() = channels.filterValues { it.isOwn(newApps) }
+    val ownChannels: Map<String, Channel> get() = channels.filterValues(::isOwn)
+
+    fun isOwn(channel: Channel): Boolean = channel.isOwn(newApps, inherits)
 
     fun isUntouched(platform: PlatformChannels): Boolean =
         name.isEmpty() && rules.isEmpty() && byeDpiArgs.isBlank() && network == NetworkOptions.DEFAULT && platform.leftUntouched(this)

@@ -339,6 +339,40 @@ class AppDatabaseUpgradeTest {
     }
 
     @Test
+    fun theUpgradeOnLinuxForgetsChannelsThatOnlyFollowedNewApps() = runBlocking {
+        seedRoutesOfVersion48()
+
+        open(PlatformChannels(ConnectionType.VPN, inherits = true)).useDatabase { database ->
+            assertEquals(listOf("/usr/bin/bash" to ConnectionType.DIRECT), routes(database))
+        }
+    }
+
+    @Test
+    fun theUpgradeElsewhereKeepsEveryChannel() = runBlocking {
+        seedRoutesOfVersion48()
+
+        open().useDatabase { database ->
+            assertEquals(listOf("/usr/bin/bash" to ConnectionType.DIRECT, "/usr/bin/curl" to ConnectionType.VPN), routes(database))
+        }
+    }
+
+    private fun seedRoutesOfVersion48() = seedSchema(48) { connection ->
+        val settings = "'VPN', '', 1400, 'enable', '1.1.1.1', 'system', '1.1.1.1', 'tls', 1, 0, 0, ''"
+        connection.execSQL(
+            "INSERT INTO `profiles` (id, uid, name, position, active, mainServerId, mainGroupId, newAppsConnectionType, byeDpiArgs, mtu, ipv6Mode, " +
+                "dnsRemote, dnsDirect, byeDpiDnsAddress, byeDpiDnsTransport, sniff, bypassLan, blockQuic, preferredFingerprint) VALUES " +
+                "(1, 'u1', '', 1, 1, NULL, NULL, $settings)"
+        )
+        connection.execSQL(
+            "INSERT INTO `app_routes` (profileId, packageName, connectionType, serverId) VALUES " +
+                "(1, '/usr/bin/curl', 'VPN', NULL), (1, '/usr/bin/bash', 'DIRECT', NULL)"
+        )
+    }
+
+    private suspend fun routes(database: AppDatabase) =
+        database.profileDao().getAll().single().routes.map { it.packageName to it.connectionType }.sortedBy { it.first }
+
+    @Test
     fun anImportedBackupGetsTheSameCatalogRules() {
         val geo = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo"
         fun rule(value: String, target: String = "VPN", app: String? = null) =
@@ -396,7 +430,8 @@ class AppDatabaseUpgradeTest {
         connection.execSQL("INSERT INTO `settings` ($columns) VALUES ($values)")
     }
 
-    private fun open(): AppDatabase = AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = dbFile.absolutePath), appsCanBypass = true)
+    private fun open(channels: PlatformChannels? = null): AppDatabase =
+        AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = dbFile.absolutePath), appsCanBypass = true, channels)
 
     private suspend fun AppDatabase.useDatabase(block: suspend (AppDatabase) -> Unit) {
         try {

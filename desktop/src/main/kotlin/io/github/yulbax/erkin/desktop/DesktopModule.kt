@@ -73,7 +73,11 @@ val desktopModule = module {
     single { FileAppLog(Path(DesktopPaths.logFile.path)) { level, tag, text -> println("${level.symbol}/$tag: $text") } }
     single<AppLog> { get<FileAppLog>() }
 
-    single { AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = DesktopPaths.database.absolutePath), appsCanBypass) }
+    single {
+        val system = get<DesktopSystem>()
+        PlatformChannels(system.newAppsChannel, inherits = system.desktopOs.inheritsChannels)
+    }
+    single { AppDatabase.build(Room.databaseBuilder<AppDatabase>(name = DesktopPaths.database.absolutePath), appsCanBypass, get()) }
     single { get<AppDatabase>().settingsDao() }
     single { get<AppDatabase>().serverDao() }
     single { SettingsRepository(get(), get()) }
@@ -104,7 +108,7 @@ val desktopModule = module {
     }
     single<SubscriptionServerSource> { HttpSubscriptionServerSource(get(), get<DeviceIdentitySource>()::current) }
     single { ServerRepository(get(), get(), get(), get()) }
-    single { ProfileRepository(get(), PlatformChannels(get<DesktopSystem>().newAppsChannel)) }
+    single { ProfileRepository(get(), get()) }
     single { ConfigBackupRepository(get(), get(), get(), get(), get(), appsCanBypass) }
     single { RoutingRuleRepository(get()) }
     single { DueSubscriptionRefresher(get(), get(), get()) }

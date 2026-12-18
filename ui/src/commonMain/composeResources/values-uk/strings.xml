@@ -57,6 +57,8 @@
     <string name="local_network_server">Сервер %1$s у локальній мережі. Натисніть, щоб дозволити ERKIN доступ до неї</string>
     <string name="local_network_server_denied">Дозвольте доступ до локальної мережі в налаштуваннях системи</string>
     <string name="apps_inherited_from">через %1$s</string>
+    <string name="apps_inherit">Успадковувати</string>
+    <string name="apps_inherit_note">Канал програми, яка її запустила</string>
     <string name="apps_other_programs">Інші програми</string>
     <string name="autostart_title">Автопідключення</string>
     <string name="auto_connect">Підключатися під час запуску</string>

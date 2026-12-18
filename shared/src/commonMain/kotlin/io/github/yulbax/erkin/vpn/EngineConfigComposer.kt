@@ -100,7 +100,7 @@ object EngineConfigComposer {
         if (everyApp.isEmpty && !newApps.carriesTraffic(hasServers)) {
             fail(if (selected == null) VpnFailure.NoServers else VpnFailure.NoRoutedApps)
         }
-        val routed = RoutedApps.from(channels.filterValues { it.isOwn(newApps) }, hasServers)
+        val routed = RoutedApps.from(channels.filterValues(inputs.profile::isOwn), hasServers)
         val ownRules = inputs.profile.rules.mapNotNull { it.toRule() }.map { it to RuleSource.of(it, inputs.catalog) }
         val lists = ownRules.flatMap { (_, sources) -> sources.filterIsInstance<RuleSource.Listed>().map { it.url } }.distinct()
             .mapNotNull { url -> ruleLists(url)?.let { url to it } }.toMap()

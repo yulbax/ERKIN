@@ -133,7 +133,7 @@ class ProcessInstalledApps(
             val catalog = currentCatalog()
             val running = discover(programs.running { hostProcesses(profile.ownChannels.keys.toList()) }, known, own, programs)
             profiles.learn(running.filterNot { it.isSystemApp })
-            _installedApps.value = ListedApps.of(running, saved, catalog, profile.newApps, programs, own::isOwn)
+            _installedApps.value = ListedApps.of(running, saved, catalog, profile.newApps, programs, own::isOwn, profile.inherits)
             _error.value = null
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -188,7 +188,7 @@ class ProcessInstalledApps(
                 drop = names - keep,
                 channels = profiles.mapNotNull { profile ->
                     names.filter { it in profile.channels }
-                        .minWithOrNull(compareBy({ !profile.channels.getValue(it).isOwn(profile.newApps) }, { it != keep }, { it }))
+                        .minWithOrNull(compareBy({ !profile.isOwn(profile.channels.getValue(it)) }, { it != keep }, { it }))
                         ?.let { profile.id to profile.channels.getValue(it) }
                 }.toMap()
             )

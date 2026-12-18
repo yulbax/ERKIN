@@ -21,17 +21,19 @@ class ProfileRepository(
     private val dao = database.profileDao()
     private val catalog = database.appDao()
 
-    val profiles: Flow<List<Profile>> = dao.observeAll().map { stored -> stored.map { it.toProfile(platform.newApps) } }
+    val profiles: Flow<List<Profile>> = dao.observeAll().map { stored -> stored.map { it.toProfile(platform) } }
 
-    val active: Flow<Profile> = dao.observeActive().filterNotNull().map { it.toProfile(platform.newApps) }
+    val active: Flow<Profile> = dao.observeActive().filterNotNull().map { it.toProfile(platform) }
 
     val knownApps: Flow<List<AppEntity>> = catalog.observeAll()
 
+    val inheritsChannels: Boolean get() = platform.inherits
+
     val apps: Flow<List<App>> = combine(knownApps, active) { known, profile -> known.withChannels(profile.channels) }
 
-    suspend fun active(): Profile = checkNotNull(dao.getActive()) { "no active profile" }.toProfile(platform.newApps)
+    suspend fun active(): Profile = checkNotNull(dao.getActive()) { "no active profile" }.toProfile(platform)
 
-    suspend fun all(): List<Profile> = dao.getAll().map { it.toProfile(platform.newApps) }
+    suspend fun all(): List<Profile> = dao.getAll().map { it.toProfile(platform) }
 
     suspend fun create(source: ProfileId, rawName: String): ProfileId? {
         val name = Profile.normalizedName(rawName) ?: return null
@@ -63,7 +65,7 @@ class ProfileRepository(
     suspend fun setNewApps(id: ProfileId, channel: ConnectionType, known: List<InstalledApp>) {
         database.transaction {
             val profile = all().firstOrNull { it.id == id } ?: return@transaction
-            if (profile.newApps != channel) {
+            if (profile.newApps != channel && !platform.inherits) {
                 catalog.insertMissing(known.map(InstalledApp::entry))
                 dao.insertRoutes(known.map { AppRouteEntity(id.value, it.packageName, profile.newApps) })
             }
@@ -72,6 +74,7 @@ class ProfileRepository(
     }
 
     suspend fun learn(installed: List<InstalledApp>) {
+        if (platform.inherits) return learnCatalog(installed)
         fun unknownTo(profile: Profile) = installed.filter { it.packageName !in profile.channels }
         if (all().all { unknownTo(it).isEmpty() }) return
         database.transaction {
@@ -82,6 +85,12 @@ class ProfileRepository(
                 )
             }
         }
+    }
+
+    private suspend fun learnCatalog(installed: List<InstalledApp>) {
+        val known = catalog.getAll().mapTo(HashSet()) { it.packageName }
+        val unknown = installed.filter { it.packageName !in known }
+        if (unknown.isNotEmpty()) catalog.insertMissing(unknown.map(InstalledApp::entry))
     }
 
     suspend fun merge(merges: List<AppMerge>) {
@@ -98,6 +107,8 @@ class ProfileRepository(
             }
         }
     }
+
+    suspend fun inherit(id: ProfileId, packageNames: List<String>) = dao.deleteRoutes(id.value, packageNames)
 
     suspend fun setByeDpiArgs(id: ProfileId, args: String) = updateSettings(id) { it.copy(byeDpiArgs = args) }
 

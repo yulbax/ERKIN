@@ -92,7 +92,8 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val logFile = Path(dataDir, DataFiles.LOG)
     private val log = FileAppLog(logFile) { level, tag, text -> if (echoLog) println("${level.symbol}/$tag: ${ConsoleText.of(text)}") }
-    private val database = AppDatabase.build(Room.databaseBuilder<AppDatabase>(Path(dataDir, AppDatabase.FILE_NAME).toString()), APPS_CAN_BYPASS)
+    private val channels = PlatformChannels(NEW_APPS_CHANNEL, inherits = DesktopOs.LINUX.inheritsChannels)
+    private val database = AppDatabase.build(Room.databaseBuilder<AppDatabase>(Path(dataDir, AppDatabase.FILE_NAME).toString()), APPS_CAN_BYPASS, channels)
     private val settings = SettingsRepository(database, database.settingsDao())
     private val downloadRoute = DownloadRoute()
     private val identity = HostIdentity.source(Path(dataDir))
@@ -104,7 +105,7 @@ class CliApp(workDir: String, dataDir: String, echoLog: Boolean) : AutoCloseable
         HttpSubscriptionServerSource(downloadRoute) { identity.current },
         log
     )
-    private val profiles = ProfileRepository(database, PlatformChannels(NEW_APPS_CHANNEL))
+    private val profiles = ProfileRepository(database, channels)
     private val backups = ConfigBackupRepository(database, profiles, servers, siteLists, identity, APPS_CAN_BYPASS)
     private val core = CoreService(workDir, log)
     private val siteCheck = ByeDpiSiteCheck(ServiceSiteTester(core), siteLists::active)

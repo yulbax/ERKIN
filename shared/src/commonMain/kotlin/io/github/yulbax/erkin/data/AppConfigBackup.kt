@@ -32,5 +32,6 @@ data class ProfileBackup(
     val settings: ProfileSettings = ProfileSettings(),
     val apps: Map<String, String> = emptyMap(),
     val appServers: Map<String, Long> = emptyMap(),
+    val explicitApps: Boolean = false,
     val rules: List<RoutingRuleEntity> = emptyList()
 )

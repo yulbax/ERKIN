@@ -52,9 +52,9 @@ object DesktopTun {
 
 data class ProbeInbound(val port: Int, val username: String, val password: String)
 
-enum class DesktopOs(private val replacedExecutableSuffix: String?) {
-    WINDOWS(null),
-    LINUX(" (deleted)");
+enum class DesktopOs(private val replacedExecutableSuffix: String?, val inheritsChannels: Boolean) {
+    WINDOWS(null, inheritsChannels = false),
+    LINUX(" (deleted)", inheritsChannels = true);
 
     fun processIds(app: String): List<String> = listOfNotNull(app, replacedExecutableSuffix?.let { app + it })
 }

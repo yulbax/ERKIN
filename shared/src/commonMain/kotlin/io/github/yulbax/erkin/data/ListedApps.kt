@@ -29,13 +29,14 @@ object ListedApps {
         catalog: List<InstalledApp>,
         newApps: ConnectionType,
         ids: ProgramIds,
-        isOwn: (String) -> Boolean
+        isOwn: (String) -> Boolean,
+        inherits: Boolean = false
     ): List<InstalledApp> {
         fun keyOf(id: String, path: String?) = keyOf(id, path, ids)
         fun App.isOwnApp() = isOwn(packageName) || path?.let(isOwn) == true
         val entries = catalog.filterNot { isOwn(it.packageName) }.groupBy { it.packageName.lowercase() }.values.map { same -> same.minBy { it.name.length } }
         val catalogByKey = entries.associateBy { it.packageName.lowercase() }
-        val ownChannel = saved.filter { it.channel.isOwn(newApps) }.mapTo(HashSet()) { it.packageName }
+        val ownChannel = saved.filter { it.channel.isOwn(newApps, inherits) }.mapTo(HashSet()) { it.packageName }
         val runningIds = running.mapTo(HashSet()) { it.packageName }
         val removed = removed(saved, runningIds, ids).toSet()
         val shownRunning = running.filter { !it.isSystemApp || it.packageName in ownChannel }

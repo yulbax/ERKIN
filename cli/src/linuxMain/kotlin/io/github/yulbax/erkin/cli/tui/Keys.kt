@@ -10,7 +10,7 @@ enum class Key(val sign: String) {
     TAB("Tab"),
     LEFT_RIGHT("←→"),
     F1("F1"), F5("F5"), F6("F6"),
-    A("a"), B("b"), C("c"), D("d"), E("e"), F("f"), G("g"), Q("q"), R("r"), S("s"), T("t"), V("v"), W("w"), X("x"), Z("z");
+    A("a"), B("b"), C("c"), D("d"), E("e"), F("f"), G("g"), I("i"), Q("q"), R("r"), S("s"), T("t"), V("v"), W("w"), X("x"), Z("z");
 
     fun stepOf(input: TuiInput): Int? = when (input) {
         is TuiInput.Typed -> 1.takeIf { input.shortcut?.toString() == if (this == SPACE) " " else sign }
