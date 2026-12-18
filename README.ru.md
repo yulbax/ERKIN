@@ -35,7 +35,9 @@ APK, установщик для Windows и сборки для Linux — в
   Чтобы пропустить вопрос, добавьте после `sh` `-s -- flatpak` или `-s -- terminal`.
   - **Flatpak** — также `ERKIN-<версия>-linux-x86_64.flatpak` или репозиторий ERKIN:
     `flatpak install --user https://yulbax.github.io/ERKIN/erkin.flatpakref`. Нужен NetworkManager.
-  - **Терминальная версия** — `ERKIN-<версия>-linux-x86_64-terminal.tar.gz`: один файл `erkin`
+  - **Терминальная версия** — `ERKIN-<версия>-linux-x86_64-terminal.tar.gz` из
+    [релизов терминальной версии](https://github.com/yulbax/ERKIN/releases) с тегами
+    `cli-v<версия>`, номер версии у неё свой: один файл `erkin`
     для компьютеров и серверов. Ставится в `~/.local/bin`, установщик добавляет эту папку в
     `PATH` для bash, zsh и fish. `erkin` открывает интерфейс, `erkin run` подключается без него.
     Нужен NetworkManager либо root (`sudo erkin`). Если в системе нет glibc 2.17 или новее, как в

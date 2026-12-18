@@ -122,10 +122,11 @@ install_terminal() {
 
   version="${ERKIN_VERSION:-}"
   if [ -z "$version" ]; then
-    latest="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")" \
+    releases="$(curl -fsSL "https://api.github.com/repos/$repo/releases?per_page=100")" \
       || fail "cannot reach github.com"
-    version="${latest##*/tag/}"
+    version="$(printf '%s\n' "$releases" | tr ',{' '\n\n' | sed -n 's/^ *"tag_name": *"cli-v\([^"]*\)".*/\1/p' | head -n 1)"
   fi
+  version="${version#cli-v}"
   version="${version#v}"
   case "$version" in
     '' | */* | *:*) fail "cannot tell the latest ERKIN version" ;;
@@ -139,7 +140,7 @@ install_terminal() {
   trap 'exit 1' INT TERM
 
   printf 'Downloading ERKIN %s\n' "$version"
-  curl -fL --progress-bar -o "$work/$asset" "https://github.com/$repo/releases/download/v$version/$asset" \
+  curl -fL --progress-bar -o "$work/$asset" "https://github.com/$repo/releases/download/cli-v$version/$asset" \
     || fail "ERKIN $version has no terminal build to download"
   tar -xzf "$work/$asset" -C "$work"
 

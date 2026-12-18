@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="$(sed -n 's/^erkin\.versionName=//p' "$REPO_ROOT/gradle.properties" | head -n1)"
+VERSION="$(sed -n 's/^erkin\.cliVersionName=//p' "$REPO_ROOT/gradle.properties" | head -n1)"
 BIN="$REPO_ROOT/cli/build/bin/linuxX64/erkinReleaseExecutable/erkin.kexe"
 OUT="$REPO_ROOT/cli/build/dist"
 WORK="$(mktemp -d)"

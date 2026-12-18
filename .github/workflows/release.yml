@@ -2,8 +2,10 @@ name: Release
 
 # On a push to main: read erkin.versionName from gradle.properties and, ONLY if the
 # matching tag doesn't exist yet (i.e. you bumped the version), build the FOSS release
-# APKs, the native Windows MSI, the Linux Flatpak and the Linux terminal version and cut a GitHub Release with the tag. Quality checks still run when the
-# version is unchanged. Mirrors the GitLab pipeline (.gitlab-ci.yml).
+# APKs, the native Windows MSI and the Linux Flatpak and cut a GitHub Release with the tag v<version>.
+# The Linux terminal version is released on its own the same way: erkin.cliVersionName and the tag
+# cli-v<version>, a release that never becomes the latest one. Quality checks still run when the
+# versions are unchanged. Mirrors the GitLab pipeline (.gitlab-ci.yml).
 # A push to a feature/* or fix/* branch runs the checks and desktop builds only, never a release.
 # Run it by hand to rebuild chosen platforms of the current release from main and replace their assets;
 # each asset is labelled with its commit, so only those platforms see the rebuild as an update.
@@ -55,43 +57,59 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      cli_version: ${{ steps.v.outputs.cli_version }}
       should_release: ${{ steps.v.outputs.should_release }}
+      cli_release: ${{ steps.v.outputs.cli_release }}
       respin: ${{ steps.v.outputs.respin }}
     steps:
       - uses: actions/checkout@v5
       - id: v
         env:
-          RESPIN_PLATFORMS: ${{ inputs.android }}${{ inputs.windows }}${{ inputs.linux }}${{ inputs.cli }}
+          APP_PLATFORMS: ${{ inputs.android }}${{ inputs.windows }}${{ inputs.linux }}
+          CLI_PLATFORM: ${{ inputs.cli }}
         run: |
           VERSION="$(sed -n 's/^erkin\.versionName=//p' gradle.properties | head -n1)"
           [ -n "$VERSION" ] || { echo "erkin.versionName not found in gradle.properties"; exit 1; }
+          CLI_VERSION="$(sed -n 's/^erkin\.cliVersionName=//p' gradle.properties | head -n1)"
+          [ -n "$CLI_VERSION" ] || { echo "erkin.cliVersionName not found in gradle.properties"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "cli_version=$CLI_VERSION" >> "$GITHUB_OUTPUT"
+          echo "should_release=false" >> "$GITHUB_OUTPUT"
+          echo "cli_release=false" >> "$GITHUB_OUTPUT"
+          tagged() { git ls-remote --exit-code --tags origin "refs/tags/$1" >/dev/null 2>&1; }
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "Rebuilds of a release run from main only."; exit 1; }
-            [[ "$RESPIN_PLATFORMS" == *true* ]] || { echo "Pick at least one platform to rebuild."; exit 1; }
-            git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1 \
-              || { echo "No release v$VERSION to rebuild."; exit 1; }
-            echo "Rebuilding the chosen platforms of v$VERSION."
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            [[ "$APP_PLATFORMS$CLI_PLATFORM" == *true* ]] || { echo "Pick at least one platform to rebuild."; exit 1; }
+            if [[ "$APP_PLATFORMS" == *true* ]]; then
+              tagged "v$VERSION" || { echo "No release v$VERSION to rebuild."; exit 1; }
+              echo "Rebuilding the chosen platforms of v$VERSION."
+            fi
+            if [ "$CLI_PLATFORM" = true ]; then
+              tagged "cli-v$CLI_VERSION" || { echo "No release cli-v$CLI_VERSION to rebuild."; exit 1; }
+              echo "Rebuilding cli-v$CLI_VERSION."
+            fi
             echo "respin=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$GITHUB_EVENT_NAME" != "push" ]; then
             echo "Pull request: quality checks only."
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "Branch ${GITHUB_REF#refs/heads/}: quality checks only."
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+          if tagged "v$VERSION"; then
             echo "Tag v$VERSION already exists — version not bumped, nothing to release."
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
           else
             echo "Version bumped to $VERSION — will build and release v$VERSION."
             echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+          if tagged "cli-v$CLI_VERSION"; then
+            echo "Tag cli-v$CLI_VERSION already exists — terminal version not bumped."
+          else
+            echo "Terminal version bumped to $CLI_VERSION — will build and release cli-v$CLI_VERSION."
+            echo "cli_release=true" >> "$GITHUB_OUTPUT"
           fi
 
   # ── Build mihomo.aar (3 ABIs). Cached by the wrapper sources, so a version bump reuses it. ──
@@ -430,7 +448,7 @@ jobs:
       - name: The bundled glibc works on musl
         run: |
           tar -xzf cli/build/dist/*.tar.gz -C "$RUNNER_TEMP"
-          docker run --rm -v "$RUNNER_TEMP/erkin-${{ needs.check.outputs.version }}:/opt/erkin:ro" alpine:3 sh -c '
+          docker run --rm -v "$RUNNER_TEMP/erkin-${{ needs.check.outputs.cli_version }}:/opt/erkin:ro" alpine:3 sh -c '
             /opt/erkin/glibc/erkin --library-path /opt/erkin/glibc /opt/erkin/erkin --help | grep -q "^usage: erkin"'
       - uses: actions/upload-artifact@v4
         with:
@@ -440,7 +458,7 @@ jobs:
 
   # ── Create the tag + GitHub Release with the APKs, the MSI, the portable zip and the Flatpak attached. ─
   release:
-    needs: [check, quality, android, windows, linux, cli]
+    needs: [check, quality, android, windows, linux]
     if: needs.check.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -465,16 +483,12 @@ jobs:
         with:
           name: flatpak
           path: linux
-      - uses: actions/download-artifact@v4
-        with:
-          name: terminal
-          path: terminal
       - name: Generate changelog
         run: |
           VERSION="${{ needs.check.outputs.version }}"
           # The v$VERSION tag doesn't exist yet (softprops creates it below), so the
-          # newest existing tag is the previous release.
-          PREV="$(git tag --sort=-creatordate | grep -v "^v${VERSION}$" | head -n1)"
+          # newest existing v* tag is the previous release.
+          PREV="$(git tag --list 'v*' --sort=-creatordate | grep -v "^v${VERSION}$" | head -n1)"
           {
             if [ -n "$PREV" ]; then
               echo "**Changes since ${PREV}:**"
@@ -498,12 +512,51 @@ jobs:
             msi/*.msi
             portable/*.zip
             linux/*
-            terminal/*.tar.gz
       - name: Label the assets with the build commit
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: scripts/label-release-assets.sh "v${{ needs.check.outputs.version }}" "$GITHUB_SHA" apks/*.apk msi/*.msi portable/*.zip linux/* terminal/*.tar.gz
+        run: scripts/label-release-assets.sh "v${{ needs.check.outputs.version }}" "$GITHUB_SHA" apks/*.apk msi/*.msi portable/*.zip linux/*
+
+  # ── Create the tag cli-v<version> + its own GitHub Release with the terminal version, never marked latest. ─
+  cli-release:
+    needs: [check, quality, cli]
+    if: needs.check.outputs.cli_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: terminal
+          path: terminal
+      - name: Generate changelog
+        run: |
+          VERSION="${{ needs.check.outputs.cli_version }}"
+          PREV="$(git tag --list 'cli-v*' --sort=-creatordate | grep -v "^cli-v${VERSION}$" | head -n1)"
+          [ -n "$PREV" ] || PREV="$(git tag --list 'v*' --sort=-creatordate | head -n1)"
+          {
+            echo "**Changes since ${PREV}:**"
+            echo
+            git log --no-merges --pretty='- %s (%h)' "${PREV}..HEAD" -- cli shared desktop/service core
+          } > CHANGELOG.md
+          cat CHANGELOG.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "cli-v${{ needs.check.outputs.cli_version }}"
+          target_commitish: ${{ github.sha }}
+          name: "ERKIN CLI v${{ needs.check.outputs.cli_version }}"
+          body_path: CHANGELOG.md
+          make_latest: false
+          files: terminal/*.tar.gz
+      - name: Label the assets with the build commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/label-release-assets.sh "cli-v${{ needs.check.outputs.cli_version }}" "$GITHUB_SHA" terminal/*.tar.gz
 
   # ── Replace the chosen platforms' assets of the current release with a rebuild from this commit. ──
   respin:
@@ -519,6 +572,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: v${{ needs.check.outputs.version }}
+      CLI_TAG: cli-v${{ needs.check.outputs.cli_version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -545,11 +599,17 @@ jobs:
         if: inputs.cli
         with:
           name: terminal
-          path: assets
+          path: terminal
       - name: Replace and label the assets
+        if: inputs.android || inputs.windows || inputs.linux
         run: |
           gh release upload "$TAG" --clobber assets/*
           scripts/label-release-assets.sh "$TAG" "$GITHUB_SHA" assets/*
+      - name: Replace and label the terminal version
+        if: inputs.cli
+        run: |
+          gh release upload "$CLI_TAG" --clobber terminal/*
+          scripts/label-release-assets.sh "$CLI_TAG" "$GITHUB_SHA" terminal/*
 
   # ── Publish the signed Flatpak repository to GitHub Pages once the release is out or its Flatpak is rebuilt. ──
   pages:

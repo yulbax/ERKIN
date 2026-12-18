@@ -9,7 +9,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_VERSION="$(sed -n 's/^erkin\.versionName=//p' "${REPO_ROOT}/gradle.properties" | head -n1)"
+CLI_VERSION="$(sed -n 's/^erkin\.cliVersionName=//p' "${REPO_ROOT}/gradle.properties" | head -n1)"
 OUT_DIR="${REPO_ROOT}/cli/libs/linux-x64"
 OUT="${OUT_DIR}/liberkin-core.a"
 BLOB="${OUT_DIR}/libciadpi-blob.a"
@@ -48,11 +48,11 @@ cp go.mod "$MODFILE"
 cp go.sum "${MODFILE%.mod}.sum"
 go mod edit -modfile="$MODFILE" -replace "github.com/metacubex/mihomo=${PATCHED}"
 
-say "Building the ERKIN CLI core ${APP_VERSION} for linux/amd64 with mihomo ${MIHOMO_VERSION}"
+say "Building the ERKIN CLI core ${CLI_VERSION} for linux/amd64 with mihomo ${MIHOMO_VERSION}"
 CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC="${TOOLCHAIN}/bin/x86_64-unknown-linux-gnu-gcc" \
   go build -buildmode=c-archive -trimpath -buildvcs=false -modfile="$MODFILE" \
   -tags "with_gvisor,no_tailscale,no_easytier,no_zerotier,no_fake_tcp,cmfa,cli" \
-  -ldflags "-X github.com/metacubex/mihomo/constant.Version=${MIHOMO_VERSION} -X main.version=${APP_VERSION} -s -w -buildid=" \
+  -ldflags "-X github.com/metacubex/mihomo/constant.Version=${MIHOMO_VERSION} -X main.version=${CLI_VERSION} -s -w -buildid=" \
   -o "$OUT" .
 install -m644 "${MIHOMO_DIR}/LICENSE" "${OUT_DIR}/mihomo-LICENSE.txt"
 ls -la "$OUT_DIR"

@@ -35,7 +35,9 @@ Get the latest APKs, the Windows installer and the Linux builds from
   Add `-s -- flatpak` or `-s -- terminal` after `sh` to skip the question.
   - **Flatpak** — also `ERKIN-<version>-linux-x86_64.flatpak`, or the ERKIN Flatpak repository:
     `flatpak install --user https://yulbax.github.io/ERKIN/erkin.flatpakref`. Needs NetworkManager.
-  - **Terminal** — `ERKIN-<version>-linux-x86_64-terminal.tar.gz`: one `erkin` binary for desktops
+  - **Terminal** — `ERKIN-<version>-linux-x86_64-terminal.tar.gz` from the
+    [terminal releases](https://github.com/yulbax/ERKIN/releases), tagged `cli-v<version>` and
+    versioned apart from the apps: one `erkin` binary for desktops
     and servers, installed into `~/.local/bin`, which the installer adds to `PATH` for bash, zsh
     and fish. `erkin` opens the interface, `erkin run` connects without it. Needs NetworkManager or root (`sudo erkin`).
     Without glibc 2.17 or newer, as on Alpine, the installer adds the one from the archive.
