@@ -6,6 +6,7 @@ import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.service.HostProcess
 import kotlinx.coroutines.CancellationException
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -45,6 +46,10 @@ interface HostPrograms : ProgramIds {
     fun running(hostProcesses: () -> List<HostProcess>): List<RunningProcess>
 
     fun matching(query: String): List<String>
+
+    val listsEveryProgram: Boolean get() = false
+
+    fun everything(): List<String> = emptyList()
 }
 
 object DesktopLaunchers {
@@ -101,6 +106,7 @@ class ProcessInstalledApps(
     private val refreshMutex = Mutex()
     private var catalog: List<InstalledApp> = emptyList()
     private var catalogReadAt: TimeMark? = null
+    @Volatile private var running: List<InstalledApp> = emptyList()
 
     init {
         scope.launch {
@@ -132,6 +138,7 @@ class ProcessInstalledApps(
             val saved = known.withChannels(profile.channels)
             val catalog = currentCatalog()
             val running = discover(programs.running { hostProcesses(profile.ownChannels.keys.toList()) }, known, own, programs)
+            this.running = running
             profiles.learn(running.filterNot { it.isSystemApp })
             _installedApps.value = ListedApps.of(running, saved, catalog, profile.newApps, programs, own::isOwn, profile.inherits)
             _error.value = null
@@ -149,13 +156,20 @@ class ProcessInstalledApps(
         if (duplicates.isNotEmpty()) profiles.merge(merges(duplicates, profiles.all(), programs))
     }
 
-    override suspend fun programsMatching(query: String): List<InstalledApp> = withContext(Dispatchers.IO) {
-        programs.matching(query)
-            .map { path -> programs.stableId(path) to path }
-            .filterNot { (id, path) -> own.isOwn(id) || own.isOwn(path) }
-            .distinctBy { (id, _) -> id }
-            .map { (id, path) -> found(id, path.takeIf { isExecutablePath(id) }) }
+    override suspend fun programsMatching(query: String): List<InstalledApp> = withContext(Dispatchers.IO) { foundAt(programs.matching(query)) }
+
+    override val listsEveryProgram: Boolean get() = programs.listsEveryProgram
+
+    override suspend fun everyProgram(): List<InstalledApp> = withContext(Dispatchers.IO) {
+        val owners = running.mapNotNull { app -> app.owner?.let { (app.path ?: app.packageName) to it } }.toMap()
+        foundAt(programs.everything()).map { app -> app.copy(owner = owners[app.path ?: app.packageName]) }
     }
+
+    private fun foundAt(paths: List<String>): List<InstalledApp> = paths
+        .map { path -> programs.stableId(path) to path }
+        .filterNot { (id, path) -> own.isOwn(id) || own.isOwn(path) }
+        .distinctBy { (id, _) -> id }
+        .map { (id, path) -> found(id, path.takeIf { isExecutablePath(id) }) }
 
     private fun found(id: String, path: String?): InstalledApp {
         val name = catalog.firstOrNull { it.packageName == id }?.name ?: SnapApps.nameOf(executableName(id))

@@ -43,6 +43,14 @@ class ProgramSearchTest {
     }
 
     @Test
+    fun everythingListsEachProgramOnPathOnce() = withHost { host ->
+        assertEquals(
+            listOf("/home/u/tools/fetch", "/usr/bin/curl", "/usr/bin/curlie", "/usr/bin/python3.14", "/usr/local/bin/xcurl").filter { !it.startsWith("/home") },
+            ProgramSearch(host).everything().sorted()
+        )
+    }
+
+    @Test
     fun theBestMatchComesFirstAndOnlyExecutablesMatch() = withHost { host ->
         assertEquals(listOf("/usr/bin/curl", "/usr/bin/curlie", "/usr/local/bin/xcurl"), ProgramSearch(host).matching("CURL"))
     }

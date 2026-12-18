@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -104,6 +105,7 @@ fun AppsSelectionBar(
 @Composable
 fun Apps(viewModel: AppsViewModel = koinViewModel()) {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val everything by viewModel.everything.collectAsStateWithLifecycle()
     val visible by viewModel.visibleApps.collectAsStateWithLifecycle()
     val programs by viewModel.pathPrograms.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -150,11 +152,15 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
 
             Box(modifier = Modifier.fillMaxSize()) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    if (!appsHintSeen) AppsHint(onDismiss = viewModel::dismissAppsHint)
+                    if (!appsHintSeen) AppsHint(
+                        onDismiss = viewModel::dismissAppsHint,
+                        inherits = viewModel.inheritsChannels,
+                        everyProgram = AppScope.EVERYTHING in viewModel.scopes
+                    )
                     when (val current = mode) {
                         is AppsMode.Selecting -> BulkChannelBar(
                             enabled = selectedCount > 0,
-                            blockEnabled = current.canBlock(apps.count { it in appScope }),
+                            blockEnabled = current.canBlock((if (appScope == AppScope.EVERYTHING) everything else apps).count { it in appScope }),
                             vpnEnabled = choices.vpnEnabled,
                             canChooseServer = choices.canChoose,
                             onSelect = { type -> offerUndo(type, viewModel.setConnectionTypeForSelection(type)) },
@@ -164,6 +170,8 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                         )
                         AppsMode.Browsing -> ChannelFilter(
                             apps = apps,
+                            everything = everything,
+                            scopes = viewModel.scopes,
                             scope = appScope,
                             choices = choices,
                             selected = filter,
@@ -222,15 +230,18 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
 @Composable
 private fun ChannelFilter(
     apps: List<AppInfo>,
+    everything: List<AppInfo>,
+    scopes: List<AppScope>,
     scope: AppScope,
     choices: ServerChoices,
     selected: AppFilter?,
     onSelect: (AppFilter?) -> Unit,
     onSelectScope: (AppScope) -> Unit
 ) {
-    val sizes = AppScope.entries.associateWith { entry -> apps.count { it in entry } }
-    val shown = apps.filter { it in scope }
-    val counts = shown.groupingBy { it.connectionType }.eachCount()
+    val sizes = scopes.associateWith { entry -> if (entry == AppScope.EVERYTHING) everything.size else apps.count { it in entry } }
+    val shown = if (scope == AppScope.EVERYTHING) everything else apps.filter { it in scope }
+    val counts = shown.filterNot { it.inheritsFromLauncher }.groupingBy { it.connectionType }.eachCount()
+    val inheriting = shown.count { it.inheritsFromLauncher }
     val servers = choices.boundServers(shown).let { bound ->
         val chosen = (selected as? AppFilter.Server)?.serverId
         if (chosen == null || bound.any { it.first == chosen }) bound else bound + (chosen to 0)
@@ -243,13 +254,21 @@ private fun ChannelFilter(
             .padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (sizes.getValue(AppScope.SYSTEM) > 0) {
+        if (scopes.size > 1 && (AppScope.SYSTEM !in scopes || sizes.getValue(AppScope.SYSTEM) > 0)) {
             ScopeChip(scope, sizes, selected = selected == null, onSelectScope, onReturn = { onSelect(null) })
         } else {
             FilterChip(
                 selected = selected == null,
                 onClick = { onSelect(null) },
-                label = { Text("${AppScope.ALL.label()} ${sizes.getValue(AppScope.ALL)}") }
+                label = { Text("${AppScope.ALL.label()} ${apps.count { it in AppScope.ALL }}") }
+            )
+        }
+        if (inheriting > 0) {
+            FilterChip(
+                selected = selected == AppFilter.Inherits,
+                onClick = { toggle(AppFilter.Inherits) },
+                label = { Text("${stringResource(Res.string.apps_inherits)} $inheriting") },
+                leadingIcon = { Icon(INHERIT_ICON, contentDescription = null, modifier = Modifier.size(16.dp)) }
             )
         }
         ConnectionType.entries.forEach { type ->
@@ -296,7 +315,7 @@ private fun ScopeChip(
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) }
         )
         AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            AppScope.entries.forEach { entry ->
+            sizes.keys.forEach { entry ->
                 DropdownMenuItem(
                     text = { Text("${entry.label()} ${sizes.getValue(entry)}") },
                     leadingIcon = { Icon(entry.icon, contentDescription = null) },
@@ -317,8 +336,9 @@ private fun ScopeChip(
 
 private val AppScope.icon: ImageVector
     get() = when (this) {
-        AppScope.ALL -> Icons.Filled.Apps
+        AppScope.ALL, AppScope.MAIN -> Icons.Filled.Apps
         AppScope.SYSTEM -> Icons.Filled.Android
+        AppScope.EVERYTHING -> Icons.AutoMirrored.Filled.ViewList
     }
 
 @Composable
@@ -326,5 +346,7 @@ private fun AppScope.label(): String = stringResource(
     when (this) {
         AppScope.ALL -> Res.string.apps_filter_all
         AppScope.SYSTEM -> Res.string.apps_filter_system
+        AppScope.MAIN -> Res.string.apps_scope_main
+        AppScope.EVERYTHING -> Res.string.apps_scope_everything
     }
 )

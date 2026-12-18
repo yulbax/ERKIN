@@ -59,6 +59,9 @@
     <string name="apps_inherited_from">از طریق %1$s</string>
     <string name="apps_inherit">ارث‌بری</string>
     <string name="apps_inherit_note">کانال برنامه‌ای که آن را اجرا کرده است</string>
+    <string name="apps_inherits">ارث می‌برد</string>
+    <string name="apps_scope_main">اصلی</string>
+    <string name="apps_scope_everything">همه برنامه‌ها</string>
     <string name="apps_other_programs">برنامه‌های دیگر</string>
     <string name="autostart_title">اتصال خودکار</string>
     <string name="auto_connect">اتصال هنگام راه‌اندازی</string>
@@ -128,6 +131,8 @@
     <string name="apps_hint_byedpi">ترافیک از ByeDPI عبور می‌کند</string>
     <string name="apps_hint_vpn">ترافیک از VPN عبور می‌کند · سرور را با › در منوی کانال انتخاب کنید</string>
     <string name="apps_hint_block">تا زمانی که ERKIN متصل است، دسترسی به شبکه وجود ندارد</string>
+    <string name="apps_hint_inherit">کانال برنامه‌ای که آن را اجرا کرده، و اگر چنین برنامه‌ای نباشد کانال برنامه‌های جدید</string>
+    <string name="apps_hint_all_apps">«همه برنامه‌ها» در فیلتر هر برنامهٔ موجود در PATH را نشان می‌دهد</string>
     <string name="apps_block_note">تا زمانی که ERKIN متصل است</string>
     <string name="apps_bypass_note">برنامه بیرون از تونل است</string>
     <string name="apps_bypass_note_desktop">مستقیم، پیش از قوانین</string>

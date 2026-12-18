@@ -59,6 +59,9 @@
     <string name="apps_inherited_from">через %1$s</string>
     <string name="apps_inherit">Наследовать</string>
     <string name="apps_inherit_note">Канал программы, которая её запустила</string>
+    <string name="apps_inherits">Наследует</string>
+    <string name="apps_scope_main">Основные</string>
+    <string name="apps_scope_everything">Все приложения</string>
     <string name="apps_other_programs">Другие программы</string>
     <string name="autostart_title">Автоподключение</string>
     <string name="auto_connect">Подключаться при запуске</string>
@@ -128,6 +131,8 @@
     <string name="apps_hint_byedpi">трафик идёт через ByeDPI</string>
     <string name="apps_hint_vpn">трафик идёт через VPN · сервер выбирается кнопкой › в меню канала</string>
     <string name="apps_hint_block">нет доступа к сети, пока ERKIN подключён</string>
+    <string name="apps_hint_inherit">канал программы, которая её запустила, а без такой программы — канал новых приложений</string>
+    <string name="apps_hint_all_apps">«Все приложения» в фильтре показывают каждую программу из $PATH</string>
     <string name="apps_block_note">Пока ERKIN подключён</string>
     <string name="apps_bypass_note">Приложение вне туннеля</string>
     <string name="apps_bypass_note_desktop">Напрямую, раньше правил</string>

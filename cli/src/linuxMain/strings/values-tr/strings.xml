@@ -20,7 +20,7 @@
     <string name="tui_quit_message">VPN bağlantısı kesilecek. ERKIN kapatılsın mı?</string>
     <string name="tui_key_filter">Filtre</string>
     <string name="tui_program_prompt">Programın yolu</string>
-    <string name="tui_filter_title">Kanala göre filtrele</string>
+    <string name="tui_filter_title">Filtrele</string>
     <string name="tui_delete_prompt">“%1$s” silinsin mi? Bu geri alınamaz.</string>
     <string name="tui_key_level">Düzey</string>
     <string name="tui_level_title">En düşük seviye</string>

@@ -20,7 +20,7 @@
     <string name="tui_quit_message">VPN قطع می‌شود. از ERKIN خارج می‌شوید؟</string>
     <string name="tui_key_filter">فیلتر</string>
     <string name="tui_program_prompt">مسیر برنامه</string>
-    <string name="tui_filter_title">فیلتر بر اساس کانال</string>
+    <string name="tui_filter_title">فیلتر</string>
     <string name="tui_delete_prompt">«%1$s» حذف شود؟ این کار قابل بازگشت نیست.</string>
     <string name="tui_key_level">سطح</string>
     <string name="tui_level_title">حداقل سطح</string>

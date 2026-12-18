@@ -16,6 +16,7 @@ import io.github.yulbax.erkin.cli.tui.toggleSpans
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.viewmodel.AppFilter
 import io.github.yulbax.erkin.ui.viewmodel.AppInfo
+import io.github.yulbax.erkin.ui.viewmodel.AppScope
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 
 private val theme get() = Theme.current
@@ -40,6 +41,7 @@ internal fun appKeys(session: AppsSession, app: AppInfo?): Keys {
 
 internal class AppsView(
     val apps: List<AppInfo>,
+    val scope: AppScope,
     val visible: List<AppInfo>,
     val programs: List<AppInfo>,
     val filter: AppFilter?,
@@ -50,15 +52,24 @@ internal class AppsView(
     val empty: Boolean = visible.isEmpty() && programs.isEmpty()
 }
 
+internal val AppScope.label: Text
+    get() = when (this) {
+        AppScope.ALL -> Text.apps_filter_all
+        AppScope.SYSTEM -> Text.apps_filter_system
+        AppScope.MAIN -> Text.apps_scope_main
+        AppScope.EVERYTHING -> Text.apps_scope_everything
+    }
+
 internal fun AppFilter.caption(choices: ServerChoices): String = when (this) {
     is AppFilter.Channel -> Tr(type.label)
+    AppFilter.Inherits -> Tr(Text.apps_inherits)
     is AppFilter.Server -> choices.label(ConnectionType.VPN, serverId)?.let { serverName(it.name) }.orEmpty()
 }
 
 internal fun appRow(session: AppsSession, view: AppsView, app: AppInfo): TableItem.Row {
     val server = view.choices.labelFor(app)
     val muted = Look.Foreground(theme.onSurfaceVariant)
-    val channel = listOfNotNull(
+    val channel = if (app.inheritsFromLauncher) listOf(Span(Tr(Text.apps_inherits), muted)) else listOfNotNull(
         Span(Tr(app.connectionType.label), Look.Foreground(app.connectionType.color())),
         Span(" · ", muted).takeIf { server != null },
         Span("${Glyph.WARNING} ", Look.Foreground(theme.warning)).takeIf { server?.unreachable == true },

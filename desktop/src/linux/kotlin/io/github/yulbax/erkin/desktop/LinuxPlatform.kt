@@ -50,6 +50,10 @@ object LinuxPrograms : DesktopPrograms, ProgramIds by ProgramIds.Paths {
     override fun running(hostProcesses: () -> List<HostProcess>): List<RunningProcess> = DesktopLaunchers.running(hostProcesses())
 
     override fun matching(query: String): List<String> = search.matching(query)
+
+    override val listsEveryProgram: Boolean = true
+
+    override fun everything(): List<String> = search.everything()
 }
 
 object LinuxWindowChrome : WindowChrome {

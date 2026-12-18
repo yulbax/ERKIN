@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +22,7 @@ import io.github.yulbax.erkin.ui.components.ConnectionTypeIcon
 import io.github.yulbax.erkin.ui.components.ui
 
 @Composable
-internal fun AppsHint(onDismiss: () -> Unit) {
+internal fun AppsHint(onDismiss: () -> Unit, inherits: Boolean = false, everyProgram: Boolean = false) {
     HintCard(
         onDismiss = onDismiss,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -39,6 +40,15 @@ internal fun AppsHint(onDismiss: () -> Unit) {
     ) {
         Spacer(Modifier.height(8.dp))
         ConnectionType.entries.forEach { TypeLine(it, stringResource(it.ui.hint)) }
+        if (inherits) HintLine({ Icon(INHERIT_ICON, contentDescription = null, modifier = Modifier.size(18.dp)) }, stringResource(Res.string.apps_hint_inherit))
+        if (everyProgram) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(Res.string.apps_hint_all_apps),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        }
         if (appsCanBypass) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -51,12 +61,15 @@ internal fun AppsHint(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun TypeLine(type: ConnectionType, description: String) {
+private fun TypeLine(type: ConnectionType, description: String) = HintLine({ ConnectionTypeIcon(type, Modifier.size(18.dp)) }, description)
+
+@Composable
+private fun HintLine(icon: @Composable () -> Unit, description: String) {
     Row(
         modifier = Modifier.padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ConnectionTypeIcon(type, Modifier.size(18.dp))
+        icon()
         Spacer(Modifier.width(10.dp))
         Text(
             text = description,

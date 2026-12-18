@@ -59,6 +59,9 @@
     <string name="apps_inherited_from">%1$s orqali</string>
     <string name="apps_inherit">Meros olish</string>
     <string name="apps_inherit_note">Uni ishga tushirgan dastur kanali</string>
+    <string name="apps_inherits">Meros oladi</string>
+    <string name="apps_scope_main">Asosiy</string>
+    <string name="apps_scope_everything">Barcha ilovalar</string>
     <string name="apps_other_programs">Boshqa dasturlar</string>
     <string name="autostart_title">Avtomatik ulanish</string>
     <string name="auto_connect">Ishga tushganda ulanish</string>
@@ -128,6 +131,8 @@
     <string name="apps_hint_byedpi">trafik ByeDPI orqali boradi</string>
     <string name="apps_hint_vpn">trafik VPN orqali boradi · server kanal menyusidagi › tugmasi bilan tanlanadi</string>
     <string name="apps_hint_block">ERKIN ulangan paytda tarmoqqa kirish yoʻq</string>
+    <string name="apps_hint_inherit">uni ishga tushirgan dastur kanali, bunday dastur bo\'lmasa — yangi ilovalar kanali</string>
+    <string name="apps_hint_all_apps">Filtrdagi «Barcha ilovalar» $PATH dagi har bir dasturni ko\'rsatadi</string>
     <string name="apps_block_note">ERKIN ulangan paytda</string>
     <string name="apps_bypass_note">Ilova tunneldan tashqarida</string>
     <string name="apps_bypass_note_desktop">Toʻgʻridan-toʻgʻri, qoidalardan oldin</string>

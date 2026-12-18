@@ -59,6 +59,9 @@
     <string name="apps_inherited_from">经由 %1$s</string>
     <string name="apps_inherit">继承</string>
     <string name="apps_inherit_note">启动它的程序所用的通道</string>
+    <string name="apps_inherits">继承</string>
+    <string name="apps_scope_main">主要</string>
+    <string name="apps_scope_everything">全部应用</string>
     <string name="apps_other_programs">其他程序</string>
     <string name="autostart_title">自动连接</string>
     <string name="auto_connect">开机时连接</string>
@@ -128,6 +131,8 @@
     <string name="apps_hint_byedpi">流量经由 ByeDPI</string>
     <string name="apps_hint_vpn">流量经由 VPN · 在通道菜单中点 › 选择服务器</string>
     <string name="apps_hint_block">ERKIN 连接期间无法访问网络</string>
+    <string name="apps_hint_inherit">启动它的程序所用的通道；没有这样的程序时使用新应用通道</string>
+    <string name="apps_hint_all_apps">筛选中的“全部应用”会列出 PATH 中的每个程序</string>
     <string name="apps_block_note">ERKIN 连接期间</string>
     <string name="apps_bypass_note">应用在隧道之外</string>
     <string name="apps_bypass_note_desktop">直接出站，先于规则</string>

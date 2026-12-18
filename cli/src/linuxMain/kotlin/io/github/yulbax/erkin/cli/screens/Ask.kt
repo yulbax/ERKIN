@@ -45,12 +45,22 @@ sealed interface Ask {
 
     class Confirm(val question: String, val onYes: () -> Unit) : Ask
 
-    class Choice(val title: String, val options: List<ChoiceOption>, val current: Int? = null) : Ask {
-        override val initialFocus: String? = current?.let(::choiceKey)
+    class Choice(val title: String, val sections: List<ChoiceSection>) : Ask {
+        constructor(title: String, options: List<ChoiceOption>, current: Int? = null) : this(title, listOf(ChoiceSection(null, options, current)))
+
+        private val starts: List<Int> = sections.runningFold(0) { start, section -> start + section.options.size }
+        val options: List<ChoiceOption> = sections.flatMap { it.options }
+        val marked: Set<Int> = sections.indices.mapNotNullTo(HashSet()) { index -> sections[index].current?.takeIf { it >= 0 }?.plus(starts[index]) }
+        override val initialFocus: String? =
+            sections.indices.lastOrNull { (sections[it].current ?: -1) >= 0 }?.let { starts[it] + checkNotNull(sections[it].current) }?.let(::choiceKey)
         var query: String by mutableStateOf("")
         val filtered: Boolean get() = options.size > FILTER_FROM
+
+        fun startOf(section: Int): Int = starts[section]
     }
 }
+
+class ChoiceSection(val title: String?, val options: List<ChoiceOption>, val current: Int? = null)
 
 class ChoiceOption(val label: String, val note: String? = null, val onPick: () -> Unit)
 
@@ -98,17 +108,24 @@ internal fun TuiFrame.askOverlay(ask: Ask, close: () -> Unit) {
                 option.onPick()
             }
             val rows: TuiFrame.() -> Unit = {
-                val items = ask.options.withIndex().filter { (_, option) -> !ask.filtered || filter.matches(option.label, option.note) }.map { (index, option) ->
-                    TableItem.Row(
-                        choiceKey(index),
-                        listOf(
-                            Cell(selectionSpans(index == ask.current)),
-                            Cell(option.label),
-                            option.note?.let { Cell(it, Look.Foreground(theme.onSurfaceVariant)) } ?: Cell.EMPTY
-                        ),
-                        onActivate = { pick(option) },
-                        onInput = pickerInput(filter)
-                    )
+                val searching = ask.filtered && ask.query.isNotEmpty()
+                val items = ask.sections.withIndex().flatMap { (number, section) ->
+                    val start = ask.startOf(number)
+                    val shown = section.options.withIndex().filter { (_, option) -> !ask.filtered || filter.matches(option.label, option.note) }
+                    val gap = if (number > 0 && !searching && shown.isNotEmpty()) listOf(TableItem.Header(section.title.orEmpty())) else emptyList()
+                    gap + shown.map { (offset, option) ->
+                        val index = start + offset
+                        TableItem.Row(
+                            choiceKey(index),
+                            listOf(
+                                Cell(selectionSpans(index in ask.marked)),
+                                Cell(option.label),
+                                option.note?.let { Cell(it, Look.Foreground(theme.onSurfaceVariant)) } ?: Cell.EMPTY
+                            ),
+                            onActivate = { pick(option) },
+                            onInput = pickerInput(filter)
+                        )
+                    }
                 }
                 val rows = if (ask.filtered) pickerListRows() else dialogListRows(otherRows = 0, withButtons = false)
                 table(CHOICE_LIST_KEY, CHOICE_COLUMNS, items, Look.maxHeight(rows), width = dialogRowWidth())

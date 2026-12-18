@@ -27,7 +27,11 @@ sealed interface AppFilter {
     fun matches(app: AppInfo): Boolean
 
     data class Channel(val type: ConnectionType) : AppFilter {
-        override fun matches(app: AppInfo): Boolean = app.connectionType == type
+        override fun matches(app: AppInfo): Boolean = app.connectionType == type && !app.inheritsFromLauncher
+    }
+
+    data object Inherits : AppFilter {
+        override fun matches(app: AppInfo): Boolean = app.inheritsFromLauncher
     }
 
     data class Server(val serverId: Long) : AppFilter {
@@ -36,9 +40,21 @@ sealed interface AppFilter {
 }
 
 enum class AppScope {
-    ALL, SYSTEM;
+    ALL, SYSTEM, MAIN, EVERYTHING;
 
-    operator fun contains(app: AppInfo): Boolean = app.listedUnderSystem == (this == SYSTEM)
+    operator fun contains(app: AppInfo): Boolean = when (this) {
+        ALL -> !app.listedUnderSystem
+        SYSTEM -> app.listedUnderSystem
+        MAIN, EVERYTHING -> true
+    }
+
+    companion object {
+        fun offered(systemApart: Boolean, everyProgram: Boolean): List<AppScope> = when {
+            systemApart -> listOf(ALL, SYSTEM)
+            everyProgram -> listOf(MAIN, EVERYTHING)
+            else -> emptyList()
+        }
+    }
 }
 
 fun ServerChoices.boundServers(apps: List<AppInfo>): List<Pair<Long, Int>> =

@@ -24,4 +24,8 @@ interface InstalledAppsSource {
     fun refresh()
 
     suspend fun programsMatching(query: String): List<InstalledApp> = emptyList()
+
+    val listsEveryProgram: Boolean get() = false
+
+    suspend fun everyProgram(): List<InstalledApp> = emptyList()
 }

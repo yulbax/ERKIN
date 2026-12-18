@@ -64,7 +64,7 @@ internal class ChannelChoice(val type: ConnectionType, val note: StringResource?
 
 internal class InheritChoice(val selected: Boolean, val onClick: () -> Unit)
 
-private val INHERIT_ICON = Icons.Filled.AccountTree
+internal val INHERIT_ICON = Icons.Filled.AccountTree
 
 private val BLOCK_CHOICE = ChannelChoice(ConnectionType.BLOCK, Res.string.apps_block_note)
 
@@ -174,6 +174,34 @@ internal fun ChannelButton(
                 text = server?.let { serverName(it.name) } ?: type.label(),
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+            )
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+internal fun InheritsButton(enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.widthIn(min = CHANNEL_WIDTH, max = CHANNEL_MAX_WIDTH).height(CHANNEL_HEIGHT).alpha(if (enabled) 1f else DISABLED_ALPHA)
+    ) {
+        Row(
+            modifier = Modifier.width(IntrinsicSize.Max).padding(start = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(INHERIT_ICON, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                text = stringResource(Res.string.apps_inherits),
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp)

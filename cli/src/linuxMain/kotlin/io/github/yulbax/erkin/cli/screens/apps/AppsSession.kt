@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.yulbax.erkin.cli.screens.Ask
 import io.github.yulbax.erkin.cli.screens.ChoiceOption
+import io.github.yulbax.erkin.ui.viewmodel.AppScope
+import io.github.yulbax.erkin.cli.screens.ChoiceSection
 import io.github.yulbax.erkin.cli.screens.Navigator
 import io.github.yulbax.erkin.cli.screens.SnackAction
 import io.github.yulbax.erkin.cli.screens.Snackbar
@@ -38,7 +40,8 @@ internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
     val marked: Set<String> get() = (viewModel.mode.value as? AppsMode.Selecting)?.packages.orEmpty()
 
     fun view() = AppsView(
-        apps = viewModel.apps.value,
+        apps = if (viewModel.scope.value == AppScope.EVERYTHING) viewModel.everything.value else viewModel.apps.value,
+        scope = viewModel.scope.value,
         visible = viewModel.visibleApps.value,
         programs = viewModel.pathPrograms.value,
         filter = viewModel.filter.value,
@@ -108,9 +111,11 @@ internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
 
     fun filter() {
         val view = view()
-        val counts = view.apps.groupingBy { it.connectionType }.eachCount()
+        val counts = view.apps.filterNot { it.inheritsFromLauncher }.groupingBy { it.connectionType }.eachCount()
+        val inheriting = view.apps.count { it.inheritsFromLauncher }
         val entries = buildList<Pair<AppFilter?, ChoiceOption>> {
             add(null to ChoiceOption(Tr(Text.apps_filter_all), view.apps.size.toString()) { viewModel.selectFilter(null) })
+            if (inheriting > 0) add(AppFilter.Inherits to ChoiceOption(Tr(Text.apps_inherits), inheriting.toString()) { viewModel.selectFilter(AppFilter.Inherits) })
             CHANNELS.forEach { type ->
                 val filter = AppFilter.Channel(type)
                 add(filter to ChoiceOption(Tr(type.label), (counts[type] ?: 0).toString()) { viewModel.selectFilter(filter) })
@@ -121,7 +126,16 @@ internal class AppsSession(val models: TuiModels, val navigator: Navigator) {
                 add(filter to ChoiceOption(serverName(server.name), count.toString()) { viewModel.selectFilter(filter) })
             }
         }
-        navigator.ask(Ask.Choice(Tr(Text.tui_filter_title), entries.map { it.second }, entries.indexOfFirst { it.first == view.filter }))
+        val filters = ChoiceSection(null, entries.map { it.second }, entries.indexOfFirst { it.first == view.filter })
+        val scopes = viewModel.scopes.takeIf { it.size > 1 }?.let { offered ->
+            val sizes = mapOf(AppScope.MAIN to viewModel.apps.value.size, AppScope.EVERYTHING to viewModel.everything.value.size)
+            ChoiceSection(
+                null,
+                offered.map { scope -> ChoiceOption(Tr(scope.label), sizes[scope]?.toString()) { viewModel.selectScope(scope) } },
+                offered.indexOf(view.scope)
+            )
+        }
+        navigator.ask(Ask.Choice(Tr(Text.tui_filter_title), listOfNotNull(scopes, filters)))
     }
 
     fun showRouting() {

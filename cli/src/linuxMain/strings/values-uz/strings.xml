@@ -20,7 +20,7 @@
     <string name="tui_quit_message">VPN uziladi. ERKIN yopilsinmi?</string>
     <string name="tui_key_filter">Filtr</string>
     <string name="tui_program_prompt">Dastur yo\'li</string>
-    <string name="tui_filter_title">Kanal bo\'yicha filtr</string>
+    <string name="tui_filter_title">Filtr</string>
     <string name="tui_delete_prompt">“%1$s” o‘chirilsinmi? Buni bekor qilib bo‘lmaydi.</string>
     <string name="tui_key_level">Daraja</string>
     <string name="tui_level_title">Minimal daraja</string>

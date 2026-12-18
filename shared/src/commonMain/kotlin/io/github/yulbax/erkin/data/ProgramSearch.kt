@@ -21,6 +21,11 @@ class ProgramSearch(private val host: HostFiles) {
             .toList()
     }
 
+    fun everything(): List<String> = host.path.distinct()
+        .flatMap { dir -> entries(dir).map { name -> "$dir/$name" } }
+        .mapNotNull(::program)
+        .distinct()
+
     private fun program(path: String): String? {
         val snap = SnapApps.appDirOf(path)
         if (snap != null) return path.takeIf { host.changedAt(snap) != null && host.isProgram(it) }

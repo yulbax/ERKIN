@@ -64,6 +64,25 @@ class AppChannelsTest {
     }
 
     @Test
+    fun everyAppAddsUnlistedProgramsThatFollowWhoeverStartsThem() {
+        val bash = App("/usr/bin/bash", "bash", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/usr/bin/bash")
+        val listed = appInfos(listOf(program("/usr/bin/bash"), program("/usr/lib/firefox/firefox")), listOf(bash), ConnectionType.DIRECT, inheritsChannels = true)
+        val everything = everyApp(
+            listed,
+            listOf(program("/usr/bin/bash"), program("/usr/bin/awk"), program("/usr/bin/ssh", owner = "/usr/bin/bash"), program("/usr/lib/firefox/firefox")),
+            listOf(bash),
+            ConnectionType.DIRECT,
+            inherits = true
+        )
+
+        assertEquals(listOf("awk", "bash", "firefox", "ssh"), everything.map { it.name })
+        assertEquals(listOf(true, false, false, false), everything.map { it.inheritsFromLauncher })
+        assertEquals(ConnectionType.VPN, everything.single { it.name == "ssh" }.connectionType)
+        assertEquals(listOf(AppFilter.Inherits), listOf(AppFilter.Inherits).filter { filter -> everything.any(filter::matches) })
+        assertEquals(emptyList<String>(), everything.filter(AppFilter.Channel(ConnectionType.DIRECT)::matches).map { it.name }.filter { it == "awk" })
+    }
+
+    @Test
     fun anOwnerOnTheDefaultChannelPassesTheDefaultDown() {
         val onDefault = terminal.copy(connectionType = ConnectionType.VPN)
         val shown = appInfos(listOf(program("/usr/bin/curl", owner = "/usr/bin/ghostty")), listOf(onDefault), ConnectionType.VPN).single()

@@ -8,6 +8,7 @@ import io.github.yulbax.erkin.cli.tui.TuiFrame
 import io.github.yulbax.erkin.cli.tui.dialog
 import io.github.yulbax.erkin.cli.tui.note
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
+import io.github.yulbax.erkin.ui.viewmodel.AppScope
 
 private val theme get() = Theme.current
 
@@ -33,5 +34,11 @@ private fun TuiFrame.routingOverlay(session: AppsSession) {
             text(Tr(type.label), Look.Bold, Look.Foreground(type.color()))
             note(Tr(type.hint), Look.Foreground(theme.onSurfaceVariant))
         }
+        val apps = session.models.apps
+        if (apps.inheritsChannels) {
+            text(Tr(Text.apps_inherits), Look.Bold)
+            note(Tr(Text.apps_hint_inherit), Look.Foreground(theme.onSurfaceVariant))
+        }
+        if (AppScope.EVERYTHING in apps.scopes) note(Tr(Text.apps_hint_all_apps), Look.Foreground(theme.onSurfaceVariant))
     }
 }

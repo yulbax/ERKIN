@@ -61,6 +61,9 @@
     <string name="apps_inherited_from">via %1$s</string>
     <string name="apps_inherit">Inherit</string>
     <string name="apps_inherit_note">The channel of the program that started it</string>
+    <string name="apps_inherits">Inherits</string>
+    <string name="apps_scope_main">Main</string>
+    <string name="apps_scope_everything">All apps</string>
     <string name="apps_other_programs">Other programs</string>
     <string name="autostart_title">Auto-connect</string>
     <string name="auto_connect">Connect on startup</string>
@@ -131,6 +134,8 @@
     <string name="apps_hint_vpn">traffic goes through the VPN · pick a server with › in the channel menu</string>
     <string name="connection_type_block">Block</string>
     <string name="apps_hint_block">no network access while ERKIN is connected</string>
+    <string name="apps_hint_inherit">the channel of the program that started it, or the new-apps channel when nothing with its own channel did</string>
+    <string name="apps_hint_all_apps">All apps in the filter lists every program on PATH</string>
     <string name="apps_block_note">While ERKIN is connected</string>
     <string name="apps_bypass_note">The app is outside the tunnel</string>
     <string name="apps_bypass_note_desktop">Straight out, ahead of the rules</string>

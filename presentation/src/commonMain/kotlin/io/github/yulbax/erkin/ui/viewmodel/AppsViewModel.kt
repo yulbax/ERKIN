@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -36,7 +37,8 @@ data class AppInfo(
     val serverId: Long? = null,
     val inheritedFrom: String? = null,
     val listedUnderSystem: Boolean = false,
-    val inherits: Boolean = false
+    val inherits: Boolean = false,
+    val inheritsFromLauncher: Boolean = false
 )
 
 class ChannelsBefore(val profile: ProfileId, val apps: List<AppInfo>) {
@@ -70,7 +72,17 @@ class AppsViewModel(
     val apps: StateFlow<List<AppInfo>> = appInfosOf(installedAppsRepository, profiles)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
-    private val _scope = MutableStateFlow(AppScope.ALL)
+    val scopes: List<AppScope> = AppScope.offered(supportsSystemAppsFilter, installedAppsRepository.listsEveryProgram)
+
+    val everything: StateFlow<List<AppInfo>> = combine(
+        flow { emit(installedAppsRepository.everyProgram()) },
+        apps,
+        profiles.knownApps,
+        profiles.active
+    ) { programs, listed, known, profile -> everyApp(listed, programs, known.withChannels(profile.channels), profile.newApps, profile.inherits) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+
+    private val _scope = MutableStateFlow(scopes.firstOrNull() ?: AppScope.ALL)
     val scope: StateFlow<AppScope> = _scope
 
     private val _filter = MutableStateFlow<AppFilter?>(null)
@@ -83,11 +95,12 @@ class AppsViewModel(
 
     val visibleApps: StateFlow<List<AppInfo>> = combine(
         apps,
+        everything,
         snapshotFlow { appSearch.query },
         scope,
-        filter,
-        ::filterApps
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+        filter
+    ) { listed, all, query, within, chosen -> filterApps(if (within == AppScope.EVERYTHING) all else listed, query, within, chosen) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     val pathPrograms: StateFlow<List<AppInfo>> = combine(
         appSearch.programs,
@@ -95,7 +108,7 @@ class AppsViewModel(
         profiles.active
     ) { programs, known, profile ->
         appInfos(programs, known.withChannels(profile.channels), profile.newApps, inheritsChannels = profile.inherits)
-    }.combine(scope) { programs, within -> programs.filter { it in within } }
+    }.combine(scope) { programs, within -> if (within == AppScope.EVERYTHING) emptyList() else programs.filter { it in within } }
         .combine(filter) { programs, chosen -> programs.filter { chosen?.matches(it) ?: true } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
@@ -163,7 +176,8 @@ class AppsViewModel(
     private fun changeSelection(change: suspend (ProfileId, List<AppInfo>) -> Unit): ChannelsBefore? {
         val profile = stored.current.value?.profile ?: return null
         val packages = (_mode.value as? AppsMode.Selecting)?.packages.orEmpty()
-        val selected = (apps.value + pathPrograms.value).filter { it.packageName in packages }
+        val listed = if (scope.value == AppScope.EVERYTHING) everything.value else apps.value
+        val selected = (listed + pathPrograms.value).filter { it.packageName in packages }
         stopSelecting()
         viewModelScope.launch {
             change(profile.id, selected)
@@ -190,6 +204,14 @@ internal fun appInfosOf(
     profiles: ProfileRepository
 ): Flow<List<AppInfo>> = combine(installed.installedApps, profiles.knownApps, profiles.active) { apps, known, profile ->
     appInfos(apps, known.withChannels(profile.channels), profile.newApps, supportsSystemAppsFilter, profile.inherits)
+}
+
+internal fun everyApp(listed: List<AppInfo>, programs: List<InstalledApp>, saved: List<App>, newApps: ConnectionType, inherits: Boolean): List<AppInfo> {
+    val shown = listed.flatMap { listOfNotNull(it.packageName, it.path) }.mapTo(HashSet()) { it.lowercase() }
+    val unlisted = programs.filterNot { program -> program.packageName.lowercase() in shown || program.path?.lowercase() in shown }
+    val extra = appInfos(unlisted, saved, newApps, inheritsChannels = inherits)
+        .map { it.copy(inheritsFromLauncher = it.inherits && it.inheritedFrom == null) }
+    return (listed + extra).sortedBy { it.name.lowercase() }
 }
 
 internal class AppLookup(apps: List<AppInfo>) {

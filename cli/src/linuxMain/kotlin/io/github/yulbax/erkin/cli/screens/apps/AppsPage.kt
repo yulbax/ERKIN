@@ -19,6 +19,7 @@ import io.github.yulbax.erkin.cli.tui.TableItem
 import io.github.yulbax.erkin.cli.tui.table
 import io.github.yulbax.erkin.cli.tui.HeaderNote
 import io.github.yulbax.erkin.cli.tui.PageHeader
+import io.github.yulbax.erkin.ui.viewmodel.AppScope
 import io.github.yulbax.erkin.cli.tui.pageMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
@@ -34,6 +35,7 @@ class AppsPage(private val models: TuiModels, navigator: Navigator) : Page {
             return PageHeader(
                 view.visible.size.takeIf { it > 0 }?.let { Tr(Text.tui_count_apps, it) },
                 listOfNotNull(
+                    HeaderNote("${Glyph.DOT} ${Tr(Text.apps_scope_everything)}").takeIf { view.scope == AppScope.EVERYTHING },
                     view.filter?.let { HeaderNote("${Glyph.DOT} ${it.caption(view.choices)}") },
                     HeaderNote(Tr(Text.servers_selected, view.marked.size)).takeIf { view.marked.isNotEmpty() }
                 )
@@ -41,7 +43,7 @@ class AppsPage(private val models: TuiModels, navigator: Navigator) : Page {
         }
 
     override val changes: Flow<Any?> = models.apps.let {
-        merge(it.apps, it.visibleApps, it.pathPrograms, it.filter, it.mode, it.serverChoices)
+        merge(it.apps, it.everything, it.visibleApps, it.pathPrograms, it.filter, it.scope, it.mode, it.serverChoices)
     }
 
     override val search: PageSearch get() = session.search

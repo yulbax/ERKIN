@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
+import androidx.compose.runtime.remember
+import io.github.yulbax.erkin.ui.viewmodel.AppScope
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -426,6 +428,28 @@ class DesktopRenderTest {
     }
 
     @Test
+    fun rendersEveryAppOnLinux() {
+        val linux = ProfileRepository(database, PlatformChannels(ConnectionType.DIRECT, inherits = true))
+        runBlocking {
+            linux.setChannels(linux.active().id, listOf(App("/usr/bin/bash", "bash", false, ConnectionType.VPN, path = "/usr/bin/bash")))
+        }
+        val source = LinuxPrograms(
+            listed = listOf(
+                InstalledApp("org.mozilla.firefox", "Firefox", isSystemApp = false, isLaunchable = true),
+                InstalledApp("/usr/bin/bash", "bash", isSystemApp = false, isLaunchable = true, path = "/usr/bin/bash")
+            ),
+            path = listOf("awk", "bash", "curl", "git", "ssh", "wget").map { InstalledApp("/usr/bin/$it", it, isSystemApp = false, isLaunchable = true, path = "/usr/bin/$it") }
+        )
+        listOf(AppScope.MAIN, AppScope.EVERYTHING).forEach { scope ->
+            render("apps-linux-${scope.name.lowercase()}", width = 420, height = 520) {
+                val viewModel = remember { AppsViewModel(source, get(), linux, get(), get(), get()) }
+                LaunchedEffect(Unit) { viewModel.selectScope(scope) }
+                Apps(viewModel)
+            }
+        }
+    }
+
+    @Test
     fun pickingAServerForASingleSelectedAppEndsSelection() = runBlocking {
         val viewModel = AppsViewModel(get(), get(), get(), get(), get(), get())
         val server = get<ServerRepository>().servers.first().first()
@@ -648,6 +672,16 @@ class DesktopRenderTest {
         override val build: String? = null
         override val byeDpiVersion: String = "17.3"
         override suspend fun coreVersion(): String = "1.13.16"
+    }
+
+    private class LinuxPrograms(listed: List<InstalledApp>, private val path: List<InstalledApp>) : InstalledAppsSource {
+        override val installedApps: StateFlow<List<InstalledApp>> = MutableStateFlow(listed)
+        override val isLoading: StateFlow<Boolean> = MutableStateFlow(false)
+        override val error: StateFlow<String?> = MutableStateFlow(null)
+        override val listsEveryProgram: Boolean = true
+        override suspend fun everyProgram(): List<InstalledApp> = path
+        override fun retry() = Unit
+        override fun refresh() = Unit
     }
 
     private class FakeInstalledApps(apps: List<InstalledApp>) : InstalledAppsSource {

@@ -20,6 +20,10 @@ class CliPrograms(private val language: () -> String) : HostPrograms, ProgramIds
 
     override fun matching(query: String): List<String> = search.matching(query)
 
+    override val listsEveryProgram: Boolean = true
+
+    override fun everything(): List<String> = search.everything()
+
     companion object {
         private const val SELF_EXECUTABLE = "/proc/self/exe"
 

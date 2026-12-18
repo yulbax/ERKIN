@@ -165,12 +165,16 @@ private fun AppRow(
         Spacer(modifier = Modifier.width(8.dp))
 
         Box {
-            ChannelButton(
-                type = app.connectionType,
-                server = choices.labelFor(app),
-                enabled = browsing,
-                onClick = { menuOpen = true }
-            )
+            if (app.inheritsFromLauncher) {
+                InheritsButton(enabled = browsing, onClick = { menuOpen = true })
+            } else {
+                ChannelButton(
+                    type = app.connectionType,
+                    server = choices.labelFor(app),
+                    enabled = browsing,
+                    onClick = { menuOpen = true }
+                )
+            }
             ChannelMenu(
                 channels = appChannelChoices,
                 expanded = menuOpen && browsing,

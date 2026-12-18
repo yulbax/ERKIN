@@ -20,7 +20,7 @@
     <string name="tui_quit_message">The VPN will disconnect. Quit ERKIN?</string>
     <string name="tui_key_filter">Filter</string>
     <string name="tui_program_prompt">Path to a program</string>
-    <string name="tui_filter_title">Filter by channel</string>
+    <string name="tui_filter_title">Filter</string>
     <string name="tui_delete_prompt">Delete “%1$s”? This cannot be undone.</string>
     <string name="tui_key_level">Level</string>
     <string name="tui_level_title">Minimum level</string>

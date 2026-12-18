@@ -20,7 +20,7 @@
     <string name="tui_quit_message">VPN вимкнеться. Вийти з ERKIN?</string>
     <string name="tui_key_filter">Фільтр</string>
     <string name="tui_program_prompt">Шлях до програми</string>
-    <string name="tui_filter_title">Фільтр за каналом</string>
+    <string name="tui_filter_title">Фільтр</string>
     <string name="tui_delete_prompt">Видалити «%1$s»? Це не можна скасувати.</string>
     <string name="tui_key_level">Рівень</string>
     <string name="tui_level_title">Мінімальний рівень</string>

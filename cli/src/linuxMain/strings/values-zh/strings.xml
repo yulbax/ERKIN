@@ -20,7 +20,7 @@
     <string name="tui_quit_message">VPN 将断开。退出 ERKIN？</string>
     <string name="tui_key_filter">筛选</string>
     <string name="tui_program_prompt">程序路径</string>
-    <string name="tui_filter_title">按通道筛选</string>
+    <string name="tui_filter_title">筛选</string>
     <string name="tui_delete_prompt">删除“%1$s”?此操作无法撤销。</string>
     <string name="tui_key_level">级别</string>
     <string name="tui_level_title">最低级别</string>
