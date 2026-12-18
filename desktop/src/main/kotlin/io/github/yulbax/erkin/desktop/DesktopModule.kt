@@ -183,7 +183,7 @@ val desktopModule = module {
         }
     }
     single<VpnLauncher> { DesktopVpnLauncher(get()) }
-    single { UpdateChecker(get(), get(), get()) }
+    single { UpdateChecker(get(), get<UpdatePlatform>(), get()) }
     single { UpdateDownloader(get()) }
     single<UpdatePlatform> { DesktopUpdatePlatform(get(), get()) }
 }
