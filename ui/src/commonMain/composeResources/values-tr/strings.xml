@@ -224,10 +224,15 @@
     <string name="add_server">Sunucu ekle</string>
     <string name="add_server_instructions">Bir paylaşım bağlantısı (vmess, vless, ss, trojan, hysteria2, tuic, anytls, socks5, https, amneziawg) veya abonelik adresi yapıştırın ya da bir yapılandırma dosyası seçin (WireGuard, AmneziaWG, OpenVPN).</string>
     <string name="from_file">Dosyadan</string>
+    <string name="qr_code">QR kodu</string>
+    <string name="paste">Yapıştır</string>
+    <string name="qr_not_found">QR kodu bulunamadı</string>
     <string name="link_or_subscription_url">Bağlantı veya abonelik adresi</string>
     <string name="add">Ekle</string>
     <string name="share_server_chooser">Sunucuyu paylaş</string>
     <string name="share_copied">Panoya kopyalandı</string>
+    <string name="share_copy">Kopyala</string>
+    <string name="share_qr_too_long">QR kodu için çok uzun. Kopyalayın ya da metin olarak gönderin.</string>
     <plurals name="set_apps_snackbar">
         <item quantity="one">%1$d uygulama %2$s olarak ayarlandı</item>
         <item quantity="other">%1$d uygulama %2$s olarak ayarlandı</item>

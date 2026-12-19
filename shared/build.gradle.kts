@@ -107,6 +107,7 @@ kotlin {
         }
         getByName("jvmCommonMain").dependencies {
             implementation(libs.ktor.client.android)
+            implementation(libs.zxing.core)
         }
         linuxMain.dependencies {
             implementation(libs.ktor.client.curl)

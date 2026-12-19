@@ -4,7 +4,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 
-class IncomingServer(val raw: String, val fileName: String?)
+sealed interface IncomingServer {
+    class File(val raw: String, val fileName: String?) : IncomingServer
+
+    class Link(val raw: String) : IncomingServer
+}
 
 class IncomingServers {
     private val pending = MutableStateFlow<IncomingServer?>(null)

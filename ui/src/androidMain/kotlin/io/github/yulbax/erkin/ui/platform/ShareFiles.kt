@@ -2,7 +2,10 @@ package io.github.yulbax.erkin.ui.platform
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
 import java.io.File
 import java.text.SimpleDateFormat
@@ -14,11 +17,20 @@ import kotlinx.coroutines.withContext
 
 internal object ShareFiles {
     private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1_000
+    private const val PNG = "png"
+    private const val FULL_QUALITY = 100
 
     suspend fun write(context: Context, prefix: String, extension: String, content: String): Uri =
         withContext(Dispatchers.IO) {
             val file = freshFile(context, prefix, extension)
             file.writeText(content)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }
+
+    suspend fun writeImage(context: Context, prefix: String, image: ImageBitmap): Uri =
+        withContext(Dispatchers.IO) {
+            val file = freshFile(context, prefix, PNG)
+            file.outputStream().use { image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, FULL_QUALITY, it) }
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }
 

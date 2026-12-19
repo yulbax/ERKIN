@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +71,6 @@ import io.github.yulbax.erkin.data.server.SubscriptionRefusal
 import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.ui.components.ScrollableColumn
 import io.github.yulbax.erkin.ui.components.RenameDialog
-import io.github.yulbax.erkin.ui.platform.rememberSharer
 import io.github.yulbax.erkin.ui.screens.chains.ChainDialog
 import io.github.yulbax.erkin.ui.platform.rememberLocalNetworkRequest
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
@@ -82,6 +82,7 @@ import io.github.yulbax.erkin.ui.viewmodel.ConnectionViewModel
 import io.github.yulbax.erkin.ui.viewmodel.ErkinUiState
 import io.github.yulbax.erkin.ui.viewmodel.ServersViewModel
 import io.github.yulbax.erkin.ui.viewmodel.LoginRequest
+import io.github.yulbax.erkin.ui.viewmodel.IncomingServer
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import org.koin.compose.koinInject
 import io.github.yulbax.erkin.data.server.ServerNode
@@ -118,16 +119,19 @@ fun ErkinScreen(
     val waitingLists by serversViewModel.waitingLists.collectAsStateWithLifecycle()
     val login by serversViewModel.login.collectAsStateWithLifecycle()
     val existingSubscription by serversViewModel.existingSubscription.collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf<AddRequest?>(null) }
     val incoming = koinInject<IncomingServers>()
     val incomingServer by incoming.next.collectAsStateWithLifecycle()
     LaunchedEffect(incomingServer) {
-        incoming.take()?.let { serversViewModel.add(it.raw, it.fileName) }
+        when (val server = incoming.take()) {
+            is IncomingServer.File -> serversViewModel.add(server.raw, server.fileName)
+            is IncomingServer.Link -> adding = AddRequest(groupId = null, text = server.raw)
+            null -> Unit
+        }
     }
     val chainChoices by chainsViewModel.serverChoices.collectAsStateWithLifecycle()
-    val sharer = rememberSharer()
-    val shareChooserTitle = stringResource(Res.string.share_server_chooser)
 
-    var adding by remember { mutableStateOf<AddRequest?>(null) }
+    var sharing by remember { mutableStateOf<ShareRequest?>(null) }
     var moving by remember { mutableStateOf<MoveRequest?>(null) }
     var editing by remember { mutableStateOf<ServerEntity?>(null) }
     var editingChain by remember { mutableStateOf<ServerEntity?>(null) }
@@ -208,7 +212,7 @@ fun ErkinScreen(
                 is ServerKind.Chain -> editingChain = server
             }
         },
-        onShare = { server -> sharer.shareText(server.link, shareChooserTitle) },
+        onShare = { server -> sharing = ShareRequest(server.name, server.link) },
         onDelete = { deleting = listOf(it) },
         groups = GroupActions(
             refreshing = servers.refreshing,
@@ -219,7 +223,7 @@ fun ErkinScreen(
             onRefresh = serversViewModel::refreshSubscription,
             onAdd = { adding = AddRequest(groupId = it) },
             onEdit = { editingGroupId = it },
-            onShare = { id -> shareText(servers, id)?.let { sharer.shareText(it, shareChooserTitle) } },
+            onShare = { id -> shareText(servers, id)?.let { sharing = ShareRequest(groupName(servers, id), it) } },
             onUngroup = serversViewModel::dissolveGroup,
             onDelete = { id -> deleting = servers.servers.filter { it.groupId == id } },
             onRulesEnabled = serversViewModel::setSubscriptionRulesEnabled
@@ -255,12 +259,19 @@ fun ErkinScreen(
         }
     }
 
+    sharing?.let { request ->
+        ShareDialog(title = serverName(request.name), text = request.text, onDismiss = { sharing = null })
+    }
+
     adding?.let { request ->
-        AddServerDialog(
-            onDismiss = { adding = null },
-            onReadFile = { file, onRead -> serversViewModel.readConfigFile(file::open, onRead) },
-            onAdd = { raw, fileName -> serversViewModel.add(raw, fileName, request.groupId); adding = null }
-        )
+        key(request) {
+            AddServerDialog(
+                initialText = request.text,
+                onDismiss = { adding = null },
+                onReadFile = { file, onRead -> serversViewModel.readConfigFile(file::open, onRead) },
+                onAdd = { raw, fileName -> serversViewModel.add(raw, fileName, request.groupId); adding = null }
+            )
+        }
     }
 
     moving?.let { request ->
@@ -432,9 +443,14 @@ fun ErkinScreen(
     }
 }
 
-private class AddRequest(val groupId: Long?)
+private class AddRequest(val groupId: Long?, val text: String = "")
+
+private class ShareRequest(val name: String, val text: String)
 
 private class MoveRequest(val ids: List<Long>, val done: () -> Unit)
+
+private fun groupName(servers: ServersUiState, groupId: Long): String =
+    servers.tree.root.filterIsInstance<ServerNode.Group>().firstOrNull { it.id == groupId }?.name.orEmpty()
 
 private fun shareText(servers: ServersUiState, groupId: Long): String? = when (val kind = servers.groups[groupId]?.kind) {
     is GroupKind.Subscription -> kind.url

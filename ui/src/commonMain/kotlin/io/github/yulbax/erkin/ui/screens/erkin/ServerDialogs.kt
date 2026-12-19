@@ -28,6 +28,17 @@ import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.platform.PickedFile
 import io.github.yulbax.erkin.ui.platform.rememberFilePicker
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
+import io.github.yulbax.erkin.ui.platform.rememberQrScan
+import io.github.yulbax.erkin.ui.platform.QrFile
+import io.github.yulbax.erkin.ui.platform.readQrFile
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import io.github.yulbax.erkin.ui.platform.rememberPaste
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 
 @Composable
 internal fun EditServerDialog(
@@ -107,24 +118,37 @@ internal fun EditSubscriptionDialog(
 
 @Composable
 internal fun AddServerDialog(
+    initialText: String,
     onDismiss: () -> Unit,
     onReadFile: (PickedFile, (String?) -> Unit) -> Unit,
     onAdd: (raw: String, fileName: String?) -> Unit
 ) {
-    var text by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf(initialText) }
     val showMessage = rememberShowMessage()
     val invalidFileMessage = stringResource(Res.string.import_invalid_file)
+    val qrNotFound = stringResource(Res.string.qr_not_found)
+    val onQrRead: (String?) -> Unit = { read -> if (read == null) showMessage(qrNotFound) else text = read }
+    val scope = rememberCoroutineScope()
     val pickFile = rememberFilePicker(listOf("text/plain", "*/*")) { file ->
-        onReadFile(file) { content ->
-            if (content == null) showMessage(invalidFileMessage) else onAdd(content.trim(), file.name)
+        scope.launch {
+            when (val qr = readQrFile(file)) {
+                is QrFile.Read -> onQrRead(qr.text)
+                QrFile.NotImage -> onReadFile(file) { content ->
+                    if (content == null) showMessage(invalidFileMessage) else onAdd(content.trim(), file.name)
+                }
+            }
         }
     }
+    val scanQr = rememberQrScan(onQrRead)
+    val paste = rememberPaste(onText = { text = it.trim() }, onQrRead = onQrRead)
 
     EditorDialog(
         title = stringResource(Res.string.add_server),
         onDismiss = onDismiss,
         confirm = DialogAction(stringResource(Res.string.add), enabled = text.isNotBlank()) { onAdd(text, null) },
-        startActions = { TextButton(onClick = pickFile) { Text(stringResource(Res.string.from_file)) } }
+        startActions = {
+            TextButton(onClick = pickFile) { Text(stringResource(Res.string.from_file)) }
+        }
     ) {
         Text(
             text = stringResource(Res.string.add_server_instructions),
@@ -139,6 +163,17 @@ internal fun AddServerDialog(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(stringResource(Res.string.link_or_subscription_url)) },
+                    trailingIcon = {
+                        if (text.isEmpty() && paste != null) {
+                            IconButton(onClick = paste) {
+                                Icon(Icons.Rounded.ContentPaste, stringResource(Res.string.paste))
+                            }
+                        } else {
+                            IconButton(onClick = scanQr) {
+                                Icon(Icons.Rounded.QrCodeScanner, stringResource(Res.string.qr_code))
+                            }
+                        }
+                    },
                     colors = transparentFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )

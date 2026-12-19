@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -71,9 +72,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun receive(intent: Intent?) {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
+        if (uri.scheme !in FILE_SCHEMES) {
+            incoming.offer(IncomingServer.Link(uri.toString()))
+            return
+        }
         lifecycleScope.launch {
             val opened = withContext(Dispatchers.IO) {
-                servers.readConfigFile { contentResolver.openInputStream(uri)?.asSource()?.buffered() }?.let { IncomingServer(it, displayName(uri)) }
+                servers.readConfigFile { contentResolver.openInputStream(uri)?.asSource()?.buffered() }?.let { IncomingServer.File(it, displayName(uri)) }
             }
             opened?.let(incoming::offer)
         }
@@ -85,4 +90,8 @@ class MainActivity : AppCompatActivity() {
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             }
         }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')
+
+    private companion object {
+        val FILE_SCHEMES = setOf(ContentResolver.SCHEME_CONTENT, ContentResolver.SCHEME_FILE)
+    }
 }

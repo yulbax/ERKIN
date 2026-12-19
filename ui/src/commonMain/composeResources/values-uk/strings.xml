@@ -228,10 +228,15 @@
     <string name="add_server">Додати сервер</string>
     <string name="add_server_instructions">Вставте посилання (vmess, vless, ss, trojan, hysteria2, tuic, anytls, socks5, https, amneziawg) або URL підписки чи виберіть файл конфігурації (WireGuard, AmneziaWG, OpenVPN).</string>
     <string name="from_file">З файлу</string>
+    <string name="qr_code">QR-код</string>
+    <string name="paste">Вставити</string>
+    <string name="qr_not_found">QR-код не знайдено</string>
     <string name="link_or_subscription_url">Посилання або URL підписки</string>
     <string name="add">Додати</string>
     <string name="share_server_chooser">Поділитися сервером</string>
     <string name="share_copied">Скопійовано в буфер обміну</string>
+    <string name="share_copy">Копіювати</string>
+    <string name="share_qr_too_long">Задовго для QR-коду. Скопіюйте або надішліть текстом.</string>
     <plurals name="set_apps_snackbar">
         <item quantity="one">Призначено %1$d застосунок на %2$s</item>
         <item quantity="few">Призначено %1$d застосунки на %2$s</item>

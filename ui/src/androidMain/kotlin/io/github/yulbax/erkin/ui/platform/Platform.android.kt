@@ -26,13 +26,21 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.graphics.createBitmap
 import androidx.core.os.LocaleListCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.Source
 import kotlinx.io.asSource
@@ -96,13 +104,27 @@ actual fun rememberSharer(): Sharer {
     return remember(context) { AndroidSharer(context) }
 }
 
+private const val IMAGE_PREFIX = "erkin-qr"
+private const val IMAGE_MIME_TYPE = "image/png"
+
 private class AndroidSharer(private val context: Context) : Sharer {
+    override val opensChooser: Boolean = true
+
     override fun shareText(text: String, title: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
         runCatching { context.startActivity(Intent.createChooser(intent, title)) }
+    }
+
+    override suspend fun shareImage(image: ImageBitmap, caption: String, title: String) {
+        val uri = ShareFiles.writeImage(context, IMAGE_PREFIX, image)
+        val intent = ShareFiles.intent(uri, IMAGE_MIME_TYPE).apply {
+            putExtra(Intent.EXTRA_TEXT, caption)
+            clipData = ClipData.newRawUri(null, uri)
+        }
+        runCatching { context.startActivity(Intent.createChooser(intent, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     override suspend fun shareFile(prefix: String, extension: String, mimeType: String, content: String, title: String) {
@@ -127,6 +149,43 @@ actual fun rememberCopyText(confirmation: String): (String) -> Unit {
             }
         }
     }
+}
+
+@Composable
+actual fun rememberPaste(onText: (String) -> Unit, onQrRead: (String?) -> Unit): (() -> Unit)? {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var kind by remember { mutableStateOf<ClipKind?>(null) }
+    DisposableEffect(clipboard) {
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { kind = clipboard.kind() }
+        clipboard?.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard?.removePrimaryClipChangedListener(listener) }
+    }
+    LaunchedEffect(clipboard, focused) {
+        if (focused) kind = clipboard.kind()
+    }
+    val shown = kind ?: return null
+    return {
+        val item = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        when (shown) {
+            ClipKind.TEXT -> item?.coerceToText(context)?.toString()?.let(onText)
+            ClipKind.IMAGE -> item?.uri?.let { uri ->
+                scope.launch { onQrRead(withContext(Dispatchers.IO) { readQr { context.contentResolver.openInputStream(uri) } }) }
+            }
+        }
+    }
+}
+
+private enum class ClipKind(val mimeType: String) {
+    TEXT("text/*"),
+    IMAGE("image/*")
+}
+
+private fun ClipboardManager?.kind(): ClipKind? {
+    val description = this?.primaryClipDescription ?: return null
+    return ClipKind.entries.firstOrNull { description.hasMimeType(it.mimeType) }
 }
 
 @Composable

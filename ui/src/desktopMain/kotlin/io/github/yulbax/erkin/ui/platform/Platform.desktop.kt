@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import java.util.prefs.Preferences
 import androidx.compose.runtime.produceState
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.Toolkit
+import java.awt.Image as AwtImage
 import java.awt.image.BufferedImage
 import java.util.concurrent.ConcurrentHashMap
 import org.jetbrains.skia.Rect
@@ -35,10 +37,17 @@ import org.jetbrains.skia.svg.SVGLengthUnit
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Data
+import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import io.github.yulbax.erkin.qr.QrCodeReader
+import io.github.yulbax.erkin.util.readBounded
+import io.github.yulbax.erkin.qr.QrCodeWriter
+import io.github.yulbax.erkin.qr.QrMatrix
 import kotlinx.coroutines.withContext
 import kotlinx.io.Source
 import kotlinx.io.asSource
@@ -74,12 +83,16 @@ actual fun rememberSharer(): Sharer {
 }
 
 private class DesktopSharer(private val copy: (String) -> Unit) : Sharer {
+    override val opensChooser: Boolean = false
+
     override fun shareText(text: String, title: String) = copy(text)
 
     override suspend fun shareFile(prefix: String, extension: String, mimeType: String, content: String, title: String) {
         val target = chooseFile(title, FileDialog.SAVE, "$prefix.$extension") ?: return
         withContext(Dispatchers.IO) { target.writeText(content) }
     }
+
+    override suspend fun shareImage(image: ImageBitmap, caption: String, title: String) = copy(caption)
 }
 
 @Composable
@@ -94,6 +107,32 @@ actual fun rememberCopyText(confirmation: String): (String) -> Unit {
 }
 
 @Composable
+actual fun rememberPaste(onText: (String) -> Unit, onQrRead: (String?) -> Unit): (() -> Unit)? {
+    val scope = rememberCoroutineScope()
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val kind = remember(focused) { ClipKind.entries.firstOrNull { clipboardHas(it.flavor) } } ?: return null
+    return {
+        when (kind) {
+            ClipKind.TEXT -> (clipboardData(kind.flavor) as? String)?.let(onText)
+            ClipKind.IMAGE -> (clipboardData(kind.flavor) as? AwtImage)?.let { image ->
+                scope.launch { onQrRead(withContext(Dispatchers.Default) { readQr(image) }) }
+            }
+        }
+    }
+}
+
+private enum class ClipKind(val flavor: DataFlavor) {
+    TEXT(DataFlavor.stringFlavor),
+    IMAGE(DataFlavor.imageFlavor)
+}
+
+private fun clipboardHas(flavor: DataFlavor): Boolean =
+    runCatching { Toolkit.getDefaultToolkit().systemClipboard.isDataFlavorAvailable(flavor) }.getOrDefault(false)
+
+private fun clipboardData(flavor: DataFlavor): Any? =
+    runCatching { Toolkit.getDefaultToolkit().systemClipboard.getData(flavor) }.getOrNull()
+
+@Composable
 actual fun rememberFilePicker(mimeTypes: List<String>, onPicked: (PickedFile) -> Unit): () -> Unit = {
     chooseFile(title = "", mode = FileDialog.LOAD, suggestedName = null)?.let { file ->
         onPicked(object : PickedFile {
@@ -102,6 +141,41 @@ actual fun rememberFilePicker(mimeTypes: List<String>, onPicked: (PickedFile) ->
             override fun open(): Source = file.inputStream().asSource().buffered()
         })
     }
+}
+
+actual fun encodeQr(text: String): QrMatrix? = QrCodeWriter.encode(text)
+
+@Composable
+actual fun rememberQrScan(onRead: (String?) -> Unit): () -> Unit {
+    val scope = rememberCoroutineScope()
+    return {
+        chooseFile(title = "", mode = FileDialog.LOAD, suggestedName = null)?.let { file ->
+            scope.launch { onRead((withContext(Dispatchers.IO) { readQrImage { file.inputStream().asSource().buffered() } } as? QrFile.Read)?.text) }
+        }
+    }
+}
+
+private fun readQr(image: AwtImage): String? = runCatching {
+    val width = image.getWidth(null)
+    val height = image.getHeight(null)
+    if (width <= 0 || height <= 0) return@runCatching null
+    val argb = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+    argb.createGraphics().apply { drawImage(image, 0, 0, null) }.dispose()
+    QrCodeReader.read(width, height, argb.getRGB(0, 0, width, height, null, 0, width))
+}.getOrNull()
+
+actual suspend fun readQrFile(file: PickedFile): QrFile = withContext(Dispatchers.IO) { readQrImage(file::open) }
+
+private fun readQrImage(open: () -> Source?): QrFile {
+    val image = runCatching {
+        open()?.use { Image.makeFromEncoded(it.readBounded(QrCodeReader.MAX_FILE_BYTES)) }
+    }.getOrNull() ?: return QrFile.NotImage
+    return QrFile.Read(runCatching {
+        val bitmap = image.toComposeImageBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.readPixels(pixels)
+        QrCodeReader.read(bitmap.width, bitmap.height, pixels)
+    }.getOrNull())
 }
 
 @Composable

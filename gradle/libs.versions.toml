@@ -41,6 +41,7 @@ kotlincryptoRandom = "0.6.0"
 ktor = "3.6.2"
 kmpProcess = "0.5.0"
 atomicfu = "0.33.0"
+zxing = "3.5.4"
 
 [libraries]
 androidx-compose-material3-v150alpha21 = { module = "androidx.compose.material3:material3", version.ref = "material3Version" }
@@ -104,6 +105,7 @@ androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.r
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomVersion" }
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 
 [plugins]

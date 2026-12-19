@@ -9,17 +9,28 @@ import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.io.Source
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
+import io.github.yulbax.erkin.qr.QrMatrix
 
 interface Sharer {
+    val opensChooser: Boolean
+
     fun shareText(text: String, title: String)
 
     suspend fun shareFile(prefix: String, extension: String, mimeType: String, content: String, title: String)
+
+    suspend fun shareImage(image: ImageBitmap, caption: String, title: String)
 }
 
 interface PickedFile {
     val name: String?
 
     fun open(): Source?
+}
+
+sealed interface QrFile {
+    data object NotImage : QrFile
+
+    class Read(val text: String?) : QrFile
 }
 
 val LocalMessages = compositionLocalOf<(String) -> Unit> { {} }
@@ -44,6 +55,16 @@ expect fun rememberCopyText(confirmation: String): (String) -> Unit
 
 @Composable
 expect fun rememberFilePicker(mimeTypes: List<String>, onPicked: (PickedFile) -> Unit): () -> Unit
+
+@Composable
+expect fun rememberQrScan(onRead: (String?) -> Unit): () -> Unit
+
+expect suspend fun readQrFile(file: PickedFile): QrFile
+
+@Composable
+expect fun rememberPaste(onText: (String) -> Unit, onQrRead: (String?) -> Unit): (() -> Unit)?
+
+expect fun encodeQr(text: String): QrMatrix?
 
 @Composable
 expect fun rememberSystemVpnSettings(): (() -> Unit)?

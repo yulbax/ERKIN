@@ -222,10 +222,15 @@
     <string name="add_server">添加服务器</string>
     <string name="add_server_instructions">粘贴分享链接（vmess、vless、ss、trojan、hysteria2、tuic、anytls、socks5、https、amneziawg）或订阅 URL，或选择配置文件（WireGuard、AmneziaWG、OpenVPN）。</string>
     <string name="from_file">从文件</string>
+    <string name="qr_code">二维码</string>
+    <string name="paste">粘贴</string>
+    <string name="qr_not_found">未找到二维码</string>
     <string name="link_or_subscription_url">链接或订阅 URL</string>
     <string name="add">添加</string>
     <string name="share_server_chooser">分享服务器</string>
     <string name="share_copied">已复制到剪贴板</string>
+    <string name="share_copy">复制</string>
+    <string name="share_qr_too_long">内容太长，无法生成二维码。请复制或以文本发送。</string>
     <plurals name="set_apps_snackbar">
         <item quantity="other">已将 %1$d 个应用设为 %2$s</item>
     </plurals>

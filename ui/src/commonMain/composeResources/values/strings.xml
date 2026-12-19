@@ -230,10 +230,15 @@
     <string name="add_server">Add server</string>
     <string name="add_server_instructions">Paste a share link (vmess, vless, ss, trojan, hysteria2, tuic, anytls, socks5, https, amneziawg) or a subscription URL, or pick a config file (WireGuard, AmneziaWG, OpenVPN).</string>
     <string name="from_file">From file</string>
+    <string name="qr_code">QR code</string>
+    <string name="paste">Paste</string>
+    <string name="qr_not_found">No QR code found</string>
     <string name="link_or_subscription_url">Link or subscription URL</string>
     <string name="add">Add</string>
     <string name="share_server_chooser">Share Server</string>
     <string name="share_copied">Copied to clipboard</string>
+    <string name="share_copy">Copy</string>
+    <string name="share_qr_too_long">Too long for a QR code. Copy it or send it instead.</string>
     <plurals name="set_apps_snackbar">
         <item quantity="one">Set %1$d app to %2$s</item>
         <item quantity="other">Set %1$d apps to %2$s</item>

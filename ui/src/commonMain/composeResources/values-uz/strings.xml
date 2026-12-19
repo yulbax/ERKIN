@@ -224,10 +224,15 @@
     <string name="add_server">Server qoʻshish</string>
     <string name="add_server_instructions">Ulashish havolasini (vmess, vless, ss, trojan, hysteria2, tuic, anytls, socks5, https, amneziawg) yoki obuna manzilini qoʻying yoxud konfiguratsiya faylini tanlang (WireGuard, AmneziaWG, OpenVPN).</string>
     <string name="from_file">Fayldan</string>
+    <string name="qr_code">QR kod</string>
+    <string name="paste">Qoʻyish</string>
+    <string name="qr_not_found">QR kod topilmadi</string>
     <string name="link_or_subscription_url">Havola yoki obuna manzili</string>
     <string name="add">Qoʻshish</string>
     <string name="share_server_chooser">Serverni ulashish</string>
     <string name="share_copied">Buferga nusxalandi</string>
+    <string name="share_copy">Nusxalash</string>
+    <string name="share_qr_too_long">QR kod uchun juda uzun. Nusxalang yoki matn sifatida yuboring.</string>
     <plurals name="set_apps_snackbar">
         <item quantity="one">%1$d ta ilova %2$s ga oʻrnatildi</item>
         <item quantity="other">%1$d ta ilova %2$s ga oʻrnatildi</item>
