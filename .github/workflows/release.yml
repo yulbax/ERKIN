@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CORE_CACHE_REV: "1"    # bump to force a fresh mihomo.aar, erkin-service and ciadpi.exe rebuild (busts the caches)
+  CORE_CACHE_REV: "1"    # bump to force a fresh mihomo.aar, erkin-service and ciadpi rebuild (busts the caches)
   GO_VERSION: "1.27.3"
   GRAALVM_VERSION: "25.5.5.0.3"
   NDK_VERSION: "28.0.13004108"
@@ -155,7 +155,7 @@ jobs:
           path: app/libs/mihomo.aar
           retention-days: 1
 
-  # ── Build erkin-service (Windows + Linux) and the patched ciadpi.exe, cached separately. ──
+  # ── Build erkin-service and ciadpi (Windows + Linux), cached separately. ──
   desktop-core:
     needs: check
     runs-on: ubuntu-latest
@@ -170,11 +170,15 @@ jobs:
             desktop/libs/linux/erkin-service
             desktop/libs/linux/mihomo-LICENSE.txt
           key: service-${{ env.CORE_CACHE_REV }}-${{ env.GO_VERSION }}-${{ needs.check.outputs.version }}-${{ hashFiles('core/mihomo/**', 'desktop/service/**', 'scripts/build-service.sh', 'scripts/mihomo-patched.sh') }}
+      - id: pins
+        run: echo "byedpi=$(sed -n 's/^erkin\.byeDpiCommit=//p' gradle.properties | head -n1)" >> "$GITHUB_OUTPUT"
       - id: ciadpi-cache
         uses: actions/cache@v4
         with:
-          path: desktop/libs/windows/ciadpi.exe
-          key: ciadpi-${{ env.CORE_CACHE_REV }}-${{ hashFiles('scripts/build-ciadpi.sh', 'scripts/byedpi-windows-protect.patch') }}
+          path: |
+            desktop/libs/windows/ciadpi.exe
+            desktop/libs/linux/ciadpi
+          key: ciadpi-${{ env.CORE_CACHE_REV }}-${{ steps.pins.outputs.byedpi }}-${{ env.ZIG_VERSION }}-${{ hashFiles('scripts/build-ciadpi.sh', 'scripts/byedpi-windows-protect.patch') }}
       - if: steps.service-cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
@@ -183,7 +187,11 @@ jobs:
       - name: Build erkin-service
         if: steps.service-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-service.sh
-      - name: Build patched ciadpi.exe
+      - if: steps.ciadpi-cache.outputs.cache-hit != 'true'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Build ciadpi
         if: steps.ciadpi-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -q
@@ -414,7 +422,7 @@ jobs:
             cli/libs/linux-x64/liberkin-core.h
             cli/libs/linux-x64/libciadpi-blob.a
             cli/libs/linux-x64/mihomo-LICENSE.txt
-          key: cli-core-${{ env.CORE_CACHE_REV }}-${{ env.GO_VERSION }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle.properties', 'core/mihomo/**', 'desktop/service/**', 'scripts/build-cli-core.sh', 'scripts/mihomo-patched.sh') }}
+          key: cli-core-${{ env.CORE_CACHE_REV }}-${{ env.GO_VERSION }}-${{ env.ZIG_VERSION }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle.properties', 'core/mihomo/**', 'desktop/service/**', 'scripts/build-cli-core.sh', 'scripts/build-ciadpi.sh', 'scripts/mihomo-patched.sh') }}
       - id: opentui-cache
         uses: actions/cache@v4
         with:
@@ -431,13 +439,13 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
-      - name: Build the CLI core
-        if: steps.core-cache.outputs.cache-hit != 'true'
-        run: bash scripts/build-cli-core.sh
-      - if: steps.opentui-cache.outputs.cache-hit != 'true'
+      - if: steps.core-cache.outputs.cache-hit != 'true' || steps.opentui-cache.outputs.cache-hit != 'true'
         uses: mlugg/setup-zig@v2
         with:
           version: ${{ env.ZIG_VERSION }}
+      - name: Build the CLI core
+        if: steps.core-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-cli-core.sh
       - name: Build OpenTUI
         if: steps.opentui-cache.outputs.cache-hit != 'true'
         run: JOBS="$(nproc)" bash scripts/build-opentui.sh

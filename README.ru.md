@@ -198,7 +198,7 @@ bash scripts/build-mihomo.sh
 
 ```bash
 TARGETS=windows bash scripts/build-service.sh   # → desktop/libs/windows/erkin-service.exe
-bash scripts/build-ciadpi.sh                    # → desktop/libs/windows/ciadpi.exe
+TARGETS=windows bash scripts/build-ciadpi.sh    # → desktop/libs/windows/ciadpi.exe
 ```
 
 Установщик и переносимый архив собираются только в Windows, с инструментами сборки Visual Studio
@@ -210,8 +210,8 @@ C++ и Windows SDK:
 
 ### Linux
 
-Один скрипт собирает службу и приложение и устанавливает Flatpak для текущего пользователя. Нужны
-`flatpak-builder` и репозиторий Flathub:
+Один скрипт собирает службу, статический ciadpi и приложение и устанавливает Flatpak для текущего
+пользователя. Нужны Zig, `flatpak-builder` и репозиторий Flathub:
 
 ```bash
 bash scripts/build-flatpak.sh

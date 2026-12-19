@@ -14,6 +14,7 @@ NFPM="${NFPM:-$(command -v nfpm || echo "$(go env GOPATH 2>/dev/null)/bin/nfpm")
 
 if [ "${SKIP_CORE:-0}" != "1" ]; then
   TARGETS=linux bash "$REPO_ROOT/scripts/build-service.sh"
+  TARGETS=linux bash "$REPO_ROOT/scripts/build-ciadpi.sh"
 fi
 (cd "$REPO_ROOT" && ./gradlew -Perkin.desktopOnly :desktop:prepareLinuxBinaries :desktop:createReleaseDistributable)
 

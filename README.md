@@ -206,7 +206,7 @@ The tunnel runs in a small background service, `erkin-service.exe`, built from t
 
 ```bash
 TARGETS=windows bash scripts/build-service.sh   # → desktop/libs/windows/erkin-service.exe
-bash scripts/build-ciadpi.sh                    # → desktop/libs/windows/ciadpi.exe
+TARGETS=windows bash scripts/build-ciadpi.sh    # → desktop/libs/windows/ciadpi.exe
 ```
 
 The installer and the portable zip must be built on Windows with the Visual Studio C++ build
@@ -218,8 +218,8 @@ tools and the Windows SDK:
 
 ### Linux
 
-One script builds the service and the app and installs the Flatpak for the current user. It
-needs `flatpak-builder` and the Flathub remote:
+One script builds the service, a static ciadpi and the app and installs the Flatpak for the
+current user. It needs Zig, `flatpak-builder` and the Flathub remote:
 
 ```bash
 bash scripts/build-flatpak.sh

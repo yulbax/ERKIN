@@ -150,7 +150,7 @@ val generatedBuildDir = layout.buildDirectory.dir("generated/cliBuild")
 
 val generateCliBuild = tasks.register("generateCliBuild") {
     val version = providers.gradleProperty("erkin.cliVersionName")
-    val byeDpiVersion = providers.gradleProperty("erkin.byeDpiVersion")
+    val byeDpiVersion = providers.gradleProperty("erkin.byeDpiCommit").map { it.take(7) }
     val outputDir = generatedBuildDir
     inputs.property("version", version)
     inputs.property("byeDpiVersion", byeDpiVersion)

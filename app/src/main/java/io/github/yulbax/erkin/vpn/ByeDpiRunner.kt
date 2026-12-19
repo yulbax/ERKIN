@@ -5,8 +5,6 @@ import io.github.yulbax.erkin.util.AppLog
 import io.github.yulbax.erkin.vpn.core.ByeDpiProcess
 import java.io.File
 
-const val BYEDPI_VERSION = "17.3"
-
 class ByeDpiRunner(
     private val packageName: String,
     private val binary: File,

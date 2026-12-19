@@ -1,6 +1,3 @@
-import java.net.URI
-import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -11,7 +8,7 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("erkin.versionName").get()
-val byeDpiVersion = providers.gradleProperty("erkin.byeDpiVersion").get()
+val byeDpiVersion = providers.gradleProperty("erkin.byeDpiCommit").get().take(7)
 val testing = providers.gradleProperty("erkin.testing").map(String::toBoolean).getOrElse(false)
 val buildHash = runCatching {
     providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.get().trim()
@@ -106,77 +103,28 @@ object WindowsSdk {
     }
 }
 
-data class ByeDpiArchive(val name: String, val sha256: String, val entry: String)
-
-fun registerBundledBinaries(
-    os: String,
-    executableSuffix: String,
-    byeDpiArchive: ByeDpiArchive?
-) = tasks.register("prepare${os.replaceFirstChar { it.uppercase() }}Binaries") {
+fun registerBundledBinaries(os: String, executableSuffix: String) = tasks.register("prepare${os.replaceFirstChar { it.uppercase() }}Binaries") {
     group = "distribution"
-    description = "Bundles erkin-service built by scripts/build-service.sh and byedpi for $os."
-    val ciadpiName = "ciadpi$executableSuffix"
-    val coreNames = listOf("erkin-service$executableSuffix", "mihomo-LICENSE.txt") +
-        if (byeDpiArchive == null) listOf(ciadpiName) else emptyList()
+    description = "Bundles erkin-service built by scripts/build-service.sh and ciadpi built by scripts/build-ciadpi.sh for $os."
+    val coreNames = listOf("erkin-service$executableSuffix", "ciadpi$executableSuffix", "mihomo-LICENSE.txt")
     val coreFiles = coreNames.map { layout.projectDirectory.dir("libs/$os").file(it).asFile }
     val outputDir = bundledResourcesDir.map { it.dir(os) }
-    val archiveName = byeDpiArchive?.name
-    val archiveSha256 = byeDpiArchive?.sha256
-    val archiveEntry = byeDpiArchive?.entry
-    val archiveUrl = archiveName?.let { "https://github.com/hufrea/byedpi/releases/download/v0.$byeDpiVersion/$it" }
-    inputs.property("byeDpiArchive", listOfNotNull(archiveUrl, archiveSha256, archiveEntry).joinToString(" "))
     inputs.files(coreFiles).withPropertyName("core").optional()
     outputs.dir(outputDir)
     doLast {
-        fun untarEntry(archive: ByteArray, name: String): ByteArray? {
-            val tar = GZIPInputStream(archive.inputStream()).use { it.readBytes() }
-            var offset = 0
-            while (offset + 512 <= tar.size) {
-                val header = tar.copyOfRange(offset, offset + 512)
-                val entryName = header.copyOfRange(0, 100).decodeToString().trimEnd('\u0000')
-                if (entryName.isEmpty()) return null
-                val size = header.copyOfRange(124, 136).decodeToString().trim('\u0000', ' ').toLong(8).toInt()
-                val data = offset + 512
-                if (entryName.removePrefix("./") == name) return tar.copyOfRange(data, data + size)
-                offset = data + (size + 511) / 512 * 512
-            }
-            return null
-        }
-
         val missing = coreFiles.filterNot { it.isFile }
         check(missing.isEmpty()) {
             "Missing ${missing.joinToString { it.name }} in desktop/libs/$os. " +
-                "Run TARGETS=$os scripts/build-service.sh" +
-                (if (archiveName == null) " and scripts/build-ciadpi.sh" else "") + " first."
+                "Run TARGETS=$os scripts/build-service.sh and TARGETS=$os scripts/build-ciadpi.sh first."
         }
         val target = outputDir.get().asFile.apply { mkdirs() }
         coreFiles.forEach { it.copyTo(File(target, it.name), overwrite = true).setExecutable(true) }
-        if (archiveUrl == null || archiveSha256 == null || archiveEntry == null) return@doLast
-        val bytes = URI(archiveUrl).toURL().openStream().use { it.readBytes() }
-        val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        check(actual == archiveSha256) { "Checksum mismatch for $archiveUrl: $actual" }
-        File(target, ciadpiName).apply {
-            writeBytes(checkNotNull(untarEntry(bytes, archiveEntry)) { "Missing $archiveEntry in $archiveUrl" })
-            setExecutable(true)
-        }
     }
 }
 
-val prepareWindowsBinaries = registerBundledBinaries(
-    os = "windows",
-    executableSuffix = ".exe",
-    byeDpiArchive = null
-)
+val prepareWindowsBinaries = registerBundledBinaries(os = "windows", executableSuffix = ".exe")
 
-val prepareLinuxBinaries = registerBundledBinaries(
-    os = "linux",
-    executableSuffix = "",
-    byeDpiArchive = ByeDpiArchive(
-        name = "byedpi-$byeDpiVersion-x86_64.tar.gz",
-        sha256 = providers.gradleProperty("erkin.byeDpiLinuxX64Sha256").get(),
-        entry = "ciadpi-x86_64"
-    )
-)
+val prepareLinuxBinaries = registerBundledBinaries(os = "linux", executableSuffix = "")
 
 val prepareBundledFonts = tasks.register<Sync>("prepareBundledFonts") {
     from(project.file("fonts"))

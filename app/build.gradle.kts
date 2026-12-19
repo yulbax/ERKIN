@@ -66,6 +66,11 @@ android {
             byeDpiHealthProbeUrl.asBuildConfigString()
         )
         buildConfigField("String", "BUILD_HASH", buildHash.asBuildConfigString())
+        buildConfigField(
+            "String",
+            "BYEDPI_VERSION",
+            providers.gradleProperty("erkin.byeDpiCommit").get().take(7).asBuildConfigString()
+        )
         buildConfigField("boolean", "TESTING", testing.toString())
         buildConfigField(
             "String[]",

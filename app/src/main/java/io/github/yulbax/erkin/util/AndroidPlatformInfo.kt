@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.util
 import android.content.Context
 import io.github.yulbax.erkin.BuildConfig
 import io.github.yulbax.erkin.data.server.ServerRepository
-import io.github.yulbax.erkin.vpn.BYEDPI_VERSION
 import io.github.yulbax.erkin.vpn.ErkinVpnService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +39,7 @@ class AndroidVersionInfo(private val context: Context) : VersionInfo {
 
     override val build: String? = BuildConfig.BUILD_HASH.ifBlank { null }
 
-    override val byeDpiVersion: String = BYEDPI_VERSION
+    override val byeDpiVersion: String = BuildConfig.BYEDPI_VERSION
 
     override suspend fun coreVersion(): String? = withContext(Dispatchers.IO) {
         runCatching { Mihomocore.version() }.getOrNull()

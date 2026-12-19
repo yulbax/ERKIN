@@ -16,7 +16,7 @@
      
      #ifndef TCP_MAXRT
      #define TCP_MAXRT 5
-@@ -686,3 +695,44 @@
+@@ -871,3 +880,44 @@
      return 0;
  }
  #endif
@@ -63,9 +63,9 @@
 +#endif
 --- a/extend.h
 +++ b/extend.h
-@@ -22,7 +22,7 @@
-     
- static bool check_l34(struct desync_params *dp, int st, const union sockaddr_u *dst);
+@@ -26,7 +26,7 @@
+ 
+ int on_timeout(struct poolhd *pool, struct eval *val);
  
 -#ifdef __linux__
 +#if defined(__linux__) || defined(_WIN32)
@@ -74,8 +74,8 @@
  #define protect(fd, path) 0
 --- a/main.c
 +++ b/main.c
-@@ -186,6 +186,8 @@
-     {"await-int",     1, 0, 'W'}, //
+@@ -189,6 +189,8 @@
+     {"await-int",     1, 0, 'z'}, //
      #ifdef __linux__
      {"drop-sack",     0, 0, 'Y'},
 +    #endif
@@ -83,10 +83,10 @@
      {"protect-path",  1, 0, 'P'}, //
      #endif
      {"ipset",         1, 0, 'j'},
-@@ -1180,7 +1182,7 @@
-                 dp->custom_dst = 1;
+@@ -1302,7 +1304,7 @@
+             params.delay_conn = 1;
              break;
- 
+         
 -        #ifdef __linux__
 +        #if defined(__linux__) || defined(_WIN32)
          case 'P':
