@@ -14,15 +14,17 @@ Her uygulama bir kanal kullanır:
 - Menüde VPN'in altındaki Sunucu satırı, uygulamaya ana sunucu yerine kendi sunucusunu veya zincirini verir.
 - Listenin üstündeki filtreler her kanaldaki uygulama sayısını gösterir ve listeyi süzer. Kanallardan sonra uygulamaların bağlı olduğu sunucular ve zincirler gelir.
 - Birden fazla uygulamayı aynı anda değiştirmek için bir uygulamaya uzun basın veya arama alanındaki seçim düğmesine dokunun, uygulamaları işaretleyin ve bir kanal ya da sunucu seçin. Geri alınabilir.
-- Yeni uygulamaların kanalı Ayarlar → Uygulamalar'da belirlenir. ru, vk ve yandex uygulamaları Bypass ile başlar. Sonradan değiştirirseniz listede zaten olan uygulamalar gösterdikleri kanalda kalır: yeni kanalı yalnızca sonradan çıkanlar alır.
+- Yeni uygulamaların kanalı Ayarlar → Uygulamalar'da belirlenir. ru, vk ve yandex uygulamaları Bypass ile başlar. Sonradan değiştirirseniz listede zaten olan uygulamalar gösterdikleri kanalda kalır: yeni kanalı yalnızca sonradan çıkanlar alır. Linux’ta durum farklıdır: bu, kendi kanalı olmayan tüm programların da kanalıdır ve değiştirmek hepsini birden taşır.
 - Kurallar kanaldan önce gelir: bir kurala uyan bağlantı, kuralın gösterdiği yere gider. Ayrıntılar Kurallar ve bağlantılar makalesinde.
 - Block genel kurallardan önce gelir: engellenen uygulamaya ağı yalnızca kendi kuralları açar.
 
 ## Linux’ta programlar
 
-Linux’ta başka bir programın başlattığı program, masaüstünün başlattığı programın kanalını kullanır. Direct’e ayarlı bir terminalden başlatılan her şey, örneğin curl, git, bir Python betiği ya da tarayıcı, kendi kanalı ne olursa olsun doğrudan çıkar. Programın kendi kanalı, masaüstünden başlatıldığında geçerlidir. Bir program başka bir programdan çalışırken liste, gerçekte kullandığı kanalı ve kanalı aldığı programı gösterir.
+Linux’ta kendi kanalı olmayan bir program kanalını devralır: kendisini başlatan ve kendi kanalı olan en yakın programın kanalından, böyle bir program yoksa yeni uygulamaların kanalından gider. Bu yüzden Direct’e ayarlı bir terminalden başlatılan her şey, örneğin curl, git ya da bir Python betiği, doğrudan çıkar; masaüstünden başlatılan bir uygulama ise yeni uygulamaların kanalından gider. Kendi kanalı olan bir program, onu kim başlatırsa başlatsın kanalını korur. Bir program başka bir programdan çalışırken liste, gerçekte kullandığı kanalı ve kanalı aldığı programı gösterir. Kanal menüsündeki Devral, programın kendi kanalını kaldırır.
 
-Bu yüzden her kanal için ayrı bir terminal kullanmak pratiktir: örneğin ByeDPI’da foot, VPN’de kitty. Bir komut, başlatıldığı terminalin kanalından gider. Zaten açık olan bir tarayıcı kendi kanalında kalır, çünkü terminaldeki komut adresi yalnızca çalışan pencereye iletir.
+Listenin üstündeki ilk çip Ana ile Tüm uygulamalar arasında geçiş yapar. Ana; menüdeki uygulamaları, Flatpak ve snap uygulamalarını, masaüstünden başlatılan programları ve kendi kanalı olan tüm programları içerir. Tüm uygulamalar, $PATH’teki her programı ekler: kendi kanalı olmayanların düğmesinde Devralır yazar ve bunlar ayrı bir çipte sayılır. Arama, $PATH’teki programları her iki listede de bulur.
+
+Bu yüzden her kanal için ayrı bir terminal kullanmak pratiktir: örneğin ByeDPI’da foot, VPN’de kitty. Kendi kanalı olmayan bir komut, başlatıldığı terminalin kanalından gider. Zaten açık olan bir tarayıcı kendi kanalında kalır, çünkü terminaldeki komut adresi yalnızca çalışan pencereye iletir.
 
 ## Zincirler
 

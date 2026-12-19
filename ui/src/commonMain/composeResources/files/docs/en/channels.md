@@ -14,15 +14,17 @@ Every app uses one channel:
 - In the menu, the Server row under VPN gives the app its own server or chain instead of the main one.
 - The chips above the list count the apps in each channel and filter the list. After the channels come the servers and chains that apps are bound to.
 - To change several apps at once, long-press an app or tap the select button in the search field, check the apps and pick a channel or server. It can be undone.
-- The channel for new apps is set in Settings → Applications. ru, vk and yandex apps start in Bypass. Changing it later leaves the apps already in the list on the channel they showed: only apps that appear afterwards take the new one.
+- The channel for new apps is set in Settings → Applications. ru, vk and yandex apps start in Bypass. Changing it later leaves the apps already in the list on the channel they showed: only apps that appear afterwards take the new one. On Linux it works differently: this is also the channel of every program without a channel of its own, and changing it moves them all at once.
 - Rules win over the channel: a connection that matches a rule goes where the rule says. See Rules and connections.
 - Block wins over shared rules: only the app's own rules open the network to a blocked app.
 
 ## Programs on Linux
 
-On Linux a program started by another program uses the channel of the program the desktop started. Everything run from a terminal set to Direct, such as curl, git, a Python script or a browser, goes straight out, whatever its own channel. A program's own channel applies when it is started from the desktop. While a program runs from another one, the list shows the channel it really uses and the program it takes it from.
+On Linux a program without a channel of its own inherits one: it goes through the channel of the nearest program that started it and has a channel of its own, or through the channel for new apps when none has. So everything run from a terminal set to Direct, such as curl, git or a Python script, goes straight out, while an app started from the desktop goes through the channel for new apps. A program with a channel of its own keeps it whoever starts it. While a program runs from another one, the list shows the channel it really uses and the program it takes it from. Inherit in the channel menu takes a program's own channel away.
 
-This makes one terminal per channel a quick switch: for example foot on ByeDPI and kitty on VPN, and a command goes through the channel of the terminal it was started in. A browser that is already open stays in its channel, because a command from the terminal only hands the address to the running window.
+The first chip above the list switches between Main and All apps. Main holds the apps from the menu, Flatpak and snap, the programs started from the desktop and every program with a channel of its own. All apps adds every program on $PATH: those without a channel of their own show Inherits on the button and are counted on a chip of their own. Search finds programs on $PATH in both lists.
+
+This makes one terminal per channel a quick switch: for example foot on ByeDPI and kitty on VPN, and a command without a channel of its own goes through the channel of the terminal it was started in. A browser that is already open stays in its channel, because a command from the terminal only hands the address to the running window.
 
 ## Chains
 
