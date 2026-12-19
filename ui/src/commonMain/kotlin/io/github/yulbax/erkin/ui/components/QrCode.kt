@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOutBack
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.drawWithCache
@@ -9,12 +13,14 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.hypot
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -27,6 +33,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import io.github.yulbax.erkin.qr.QrMatrix
@@ -52,10 +59,12 @@ fun QrCode(matrix: QrMatrix, modifier: Modifier = Modifier) {
 @Composable
 internal fun QrCode(layout: QrLayout, style: QrStyle, modifier: Modifier = Modifier) {
     val backdrop = QrBackdrop.behind(MaterialTheme.colorScheme.surface)
+    val appear = remember(layout) { Animatable(0f) }
+    LaunchedEffect(appear) { appear.animateTo(1f, tween(APPEAR_MILLIS, easing = LinearEasing)) }
     Box(
         modifier.aspectRatio(1f).drawWithCache {
             val picture = QrPicture(layout, style, backdrop, size, this, layoutDirection)
-            onDrawBehind { picture.draw(this) }
+            onDrawBehind { picture.draw(this, appear.value) }
         }
     )
 }
@@ -88,7 +97,7 @@ internal fun qrImage(layout: QrLayout, style: QrStyle, title: String, titleStyle
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(IMAGE_SIDE.toFloat(), height.toFloat())) {
         drawRect(Color.White)
         translate(IMAGE_PADDING.toFloat(), IMAGE_PADDING.toFloat()) {
-            QrPicture(layout, style, QrBackdrop.ON_LIGHT, Size(codeSide.toFloat(), codeSide.toFloat()), this, layoutDirection).draw(this)
+            QrPicture(layout, style, QrBackdrop.ON_LIGHT, Size(codeSide.toFloat(), codeSide.toFloat()), this, layoutDirection).draw(this, progress = 1f)
         }
         text?.let {
             drawText(it, topLeft = Offset((IMAGE_SIDE - it.size.width) / 2f, (IMAGE_PADDING + codeSide + IMAGE_TITLE_GAP).toFloat()))
@@ -111,7 +120,9 @@ private class QrPicture(
     private val module = side / layout.size
     private val inset = (size.minDimension - side) / 2
     private val noiseSide = module * NOISE_SIDE
-    private val noise = CardEdge(cardPath, Offset(size.width / 2, size.height / 2)).let { edge ->
+    private val center = Offset(size.width / 2, size.height / 2)
+    private val reach = hypot(size.width, size.height) / 2
+    private val noise = CardEdge(cardPath, center).let { edge ->
         layout.noise.mapNotNull { speck ->
             val point = speck.cell.center(module) + Offset(inset, inset)
             val fade = edge.fade(point, side / 2)
@@ -120,33 +131,56 @@ private class QrPicture(
         }
     }
 
-    fun draw(scope: DrawScope) = with(scope) {
+    fun draw(scope: DrawScope, progress: Float) = with(scope) {
+        val wave = Wave(center, reach, progress)
+        val codeWave = Wave(center - Offset(inset, inset), reach, progress)
         drawOutline(cardOutline, backdrop.card)
         clipPath(cardPath) {
             noise.forEach { (point, color) ->
-                drawRoundRect(
-                    color = color,
-                    topLeft = point - Offset(noiseSide / 2, noiseSide / 2),
-                    size = Size(noiseSide, noiseSide),
-                    cornerRadius = CornerRadius(noiseSide * NOISE_CORNER)
-                )
+                val grow = wave.grow(point)
+                if (grow > 0f) {
+                    val speckSide = noiseSide * grow
+                    drawRoundRect(
+                        color = color,
+                        topLeft = point - Offset(speckSide / 2, speckSide / 2),
+                        size = Size(speckSide, speckSide),
+                        cornerRadius = CornerRadius(speckSide * NOISE_CORNER)
+                    )
+                }
             }
         }
         translate(inset, inset) {
-            layout.texture.forEach { cell -> drawCircle(backdrop.texture, module * TEXTURE_RADIUS, cell.center(module)) }
-            layout.bars.forEach { bar -> drawBar(bar, module) }
+            layout.texture.forEach { cell ->
+                val point = cell.center(module)
+                val grow = codeWave.grow(point)
+                if (grow > 0f) drawCircle(backdrop.texture, module * TEXTURE_RADIUS * grow, point)
+            }
+            layout.bars.forEach { bar -> drawBar(bar, module, codeWave) }
             layout.dots.forEach { dot ->
                 val color = dot.tone.color
-                when (val accent = dot.accent) {
-                    null -> drawCircle(color, module * DOT_RADIUS, dot.cell.center(module))
+                val point = dot.cell.center(module)
+                val grow = codeWave.grow(point)
+                if (grow > 0f) when (val accent = dot.accent) {
+                    null -> drawCircle(color, module * DOT_RADIUS * grow, point)
                     else -> {
-                        val accentSide = module * ACCENT_SIDE
-                        drawShape(style.accents[accent % style.accents.size], dot.cell.center(module) - Offset(accentSide / 2, accentSide / 2), Size(accentSide, accentSide), color)
+                        val accentSide = module * ACCENT_SIDE * grow
+                        val turn = if (accent % 2 == 0) ACCENT_TURN else -ACCENT_TURN
+                        rotate(turn * (1 - grow), point) {
+                            drawShape(style.accents[accent % style.accents.size], point - Offset(accentSide / 2, accentSide / 2), Size(accentSide, accentSide), color)
+                        }
                     }
                 }
             }
-            layout.finders.forEach { corner -> drawFinder(corner, module, style.eye) }
+            layout.finders.forEach { corner -> drawFinder(corner, module, style.eye, codeWave) }
         }
+    }
+}
+
+private class Wave(private val center: Offset, private val reach: Float, private val progress: Float) {
+    fun grow(point: Offset): Float {
+        val delay = (point - center).getDistance() / reach * WAVE_SPREAD
+        val own = ((progress - delay) / (1 - WAVE_SPREAD)).coerceIn(0f, 1f)
+        return EaseOutBack.transform(own)
     }
 }
 
@@ -184,24 +218,32 @@ private class CardEdge(outline: Path, private val center: Offset) {
     }
 }
 
-private fun DrawScope.drawBar(bar: QrLayout.Bar, module: Float) {
+private fun DrawScope.drawBar(bar: QrLayout.Bar, module: Float, wave: Wave) {
+    val full = bar.length * module
+    val center = Offset(bar.cell.x * module, bar.cell.y * module) + if (bar.horizontal) Offset(full / 2, module / 2) else Offset(module / 2, full / 2)
+    val grow = wave.grow(center)
+    if (grow <= 0f) return
     val inset = module * BAR_INSET
-    val length = bar.length * module - 2 * inset
-    val thickness = module - 2 * inset
-    val origin = Offset(bar.cell.x * module + inset, bar.cell.y * module + inset)
+    val length = (full - 2 * inset) * grow
+    val thickness = (module - 2 * inset) * grow
+    val size = if (bar.horizontal) Size(length, thickness) else Size(thickness, length)
     drawRoundRect(
         color = bar.tone.color,
-        topLeft = origin,
-        size = if (bar.horizontal) Size(length, thickness) else Size(thickness, length),
+        topLeft = center - Offset(size.width / 2, size.height / 2),
+        size = size,
         cornerRadius = CornerRadius(thickness / 2)
     )
 }
 
-private fun DrawScope.drawFinder(corner: QrLayout.Cell, module: Float, eye: Shape) {
+private fun DrawScope.drawFinder(corner: QrLayout.Cell, module: Float, eye: Shape, wave: Wave) {
     val center = Offset((corner.x + 3.5f) * module, (corner.y + 3.5f) * module)
-    drawCircle(QrColors.DARK, radius = 3f * module, center = center, style = Stroke(width = module))
-    val side = module * EYE_SIDE
-    drawShape(eye, center - Offset(side / 2, side / 2), Size(side, side), QrColors.DARK)
+    val grow = wave.grow(center)
+    if (grow <= 0f) return
+    drawCircle(QrColors.DARK, radius = 3f * module * grow, center = center, style = Stroke(width = module * grow))
+    val side = module * EYE_SIDE * grow
+    rotate(EYE_TURN * (1 - grow), center) {
+        drawShape(eye, center - Offset(side / 2, side / 2), Size(side, side), QrColors.DARK)
+    }
 }
 
 private fun DrawScope.drawShape(shape: Shape, topLeft: Offset, size: Size, color: Color) {
@@ -210,6 +252,10 @@ private fun DrawScope.drawShape(shape: Shape, topLeft: Offset, size: Size, color
 }
 
 private const val CODE_SHARE = 0.72f
+private const val APPEAR_MILLIS = 700
+private const val WAVE_SPREAD = 0.6f
+private const val ACCENT_TURN = 90f
+private const val EYE_TURN = 120f
 private const val IMAGE_SIDE = 1024
 private const val IMAGE_PADDING = 64
 private const val IMAGE_TITLE_GAP = 32

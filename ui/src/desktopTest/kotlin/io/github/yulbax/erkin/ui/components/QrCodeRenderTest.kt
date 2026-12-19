@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 private const val FONT_FRAMES = 10
+private const val APPEAR_FRAMES = 20
 private const val FRAME_NANOS = 100_000_000L
 
 class QrCodeRenderTest {
@@ -82,7 +83,8 @@ class QrCodeRenderTest {
             }
         }
         try {
-            val image = scene.render()
+            repeat(APPEAR_FRAMES - 1) { scene.render(it * FRAME_NANOS) }
+            val image = scene.render((APPEAR_FRAMES - 1) * FRAME_NANOS)
             File(outputDir, "$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
             val bitmap = image.toComposeImageBitmap()
             val pixels = IntArray(side * side)
