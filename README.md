@@ -42,8 +42,7 @@ Get the latest APKs, the Windows installer and the Linux builds from
     and fish. `erkin` opens the interface, `erkin run` connects without it. Needs NetworkManager or root (`sudo erkin`).
     Without glibc 2.17 or newer, as on Alpine, the installer adds the one from the archive.
 
-The Android app and the installed Windows app check GitHub for new versions and update
-themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
+The Flatpak is updated by Flatpak from the ERKIN repository.
 
 ## Features
 
@@ -75,12 +74,14 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
 - **Connections.** See where every app goes while connected — traffic per channel, the
   addresses each app opened and the channel or rule that routed them — and turn an address
   into a rule for that app.
-- **Desktop.** On Windows and Linux apps are matched by their program, and programs
+- **Desktop.** On Windows and Linux apps are matched by their program. On Windows programs
   without a channel of their own use the channel for new apps — the VPN on a new install.
-- **Channels follow the launcher on Linux.** A program started by another program takes
-  the channel of the program the desktop started, so everything run from a terminal goes
-  through its channel. This breaks when a program is started by a background service
-  rather than by you, as in GNOME Terminal, whose windows all share one process.
+- **Inherited channels on Linux.** A program without a channel of its own goes through the
+  channel of the nearest program that started it and has one, or through the channel for new
+  apps, so everything run from a terminal goes through the terminal's channel. A program with
+  a channel of its own keeps it whoever starts it. All apps lists every program on `$PATH`
+  next to the apps from the menu. Inheriting breaks when a program is started by a background
+  service rather than by you, as in GNOME Terminal, whose windows all share one process.
 
 ### Servers
 
@@ -94,8 +95,12 @@ themselves. The Flatpak is updated by Flatpak from the ERKIN repository.
 - **Import formats.** Share links, including ones with spaces in names or HTML-escaped
   parameters, pasted lists of links, base64 subscriptions, Clash/mihomo YAML, sing-box and
   Xray JSON configs, SIP008, WireGuard and AmneziaWG config files, Amnezia `vpn://` and
-  `amneziawg://` links, and OpenVPN `.ovpn` files or `ovpn://` links. On Android a `.ovpn`
-  file opens straight in ERKIN, and an OpenVPN server that needs a login asks for it.
+  `amneziawg://` links, and OpenVPN `.ovpn` files or `ovpn://` links. On Android `.ovpn`
+  files and share links such as `vless://` or `hy2://`, for example from a QR code scanned by
+  the phone camera, open straight in ERKIN, and an OpenVPN server that needs a login asks for it.
+- **QR codes.** Share a server or subscription as a QR code, on Android as a picture with the
+  link as its caption, or copy the link. Add one from a QR code photographed with the camera on
+  Android, from an image file or from a picture in the clipboard.
 - **Subscriptions and groups.** Servers added together form a group; a subscription keeps
   its group up to date and shows its traffic, expiry date, last update and the provider's
   announcement and links. Each group remembers its server, and servers can move between groups.
