@@ -104,6 +104,14 @@
 
     <UIRef Id="JpUI"/>
 
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch $(var.JpAppName)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="ErkinLaunch" Directory="INSTALLDIR" Execute="immediate" Impersonate="yes" Return="asyncNoWait"
+      ExeCommand='"[INSTALLDIR]ERKIN.exe"' />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="ErkinLaunch" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed</Publish>
+    </UI>
+
     <CustomAction Id="ErkinInstallService" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="check"
       ExeCommand='"[INSTALLDIR]app\resources\erkin-service.exe" install' />
     <CustomAction Id="ErkinStopService" Directory="INSTALLDIR" Execute="deferred" Impersonate="no" Return="check"
