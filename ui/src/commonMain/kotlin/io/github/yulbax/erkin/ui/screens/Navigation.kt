@@ -38,6 +38,7 @@ import io.github.yulbax.erkin.ui.screens.docs.DocArticle
 import io.github.yulbax.erkin.ui.screens.docs.DocPage
 import io.github.yulbax.erkin.ui.screens.docs.Docs
 import io.github.yulbax.erkin.ui.screens.erkin.ErkinScreen
+import io.github.yulbax.erkin.ui.screens.erkin.VpnServersEntry
 import io.github.yulbax.erkin.ui.screens.profiles.Profiles
 import io.github.yulbax.erkin.ui.screens.rules.RuleSets
 import io.github.yulbax.erkin.ui.screens.rules.Rules
@@ -203,6 +204,7 @@ fun ErkinNavHost(
     navController: NavHostController,
     appsViewModel: AppsViewModel,
     updates: UpdateViewModel,
+    vpnServers: VpnServersEntry,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -215,7 +217,8 @@ fun ErkinNavHost(
         composable(Screen.Main.route) {
             ErkinScreen(
                 onNavigateToApps = { navController.navigateToScreen(Screen.Apps) },
-                onNavigateToByeDpi = { navController.navigateToScreen(Screen.ByeDpi) }
+                onNavigateToByeDpi = { navController.navigateToScreen(Screen.ByeDpi) },
+                vpnServers = vpnServers
             )
         }
         composable(Screen.Apps.route) { Apps(viewModel = appsViewModel) }

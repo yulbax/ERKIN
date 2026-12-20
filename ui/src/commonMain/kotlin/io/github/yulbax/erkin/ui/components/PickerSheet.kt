@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animate
@@ -85,11 +86,11 @@ fun PickerSheet(
 }
 
 @Composable
-fun PickerList(state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+fun PickerList(state: LazyListState = rememberLazyListState(), spacing: Dp = ROW_SPACING, content: LazyListScope.() -> Unit) {
     ScrollableLazyColumn(
         state = state,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
         content = content
     )
 }
@@ -208,6 +209,7 @@ private fun CollapsingBox(header: CollapsingHeader, content: @Composable () -> U
 }
 
 private val COLLAPSE_BLUR = 8.dp
+internal val ROW_SPACING = 2.dp
 private val SEARCH_HEIGHT = 48.dp
 private val SEARCH_GAP = 8.dp
 private val MIN_LIST_HEIGHT = 180.dp

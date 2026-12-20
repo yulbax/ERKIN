@@ -115,6 +115,7 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
     val error by viewModel.error.collectAsStateWithLifecycle()
     val appsHintSeen by viewModel.appsHintSeen.collectAsStateWithLifecycle()
     val choices by viewModel.serverChoices.collectAsStateWithLifecycle()
+    val revealing by viewModel.revealing.collectAsStateWithLifecycle()
     var picking by remember { mutableStateOf<ServerPickTarget?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -188,6 +189,8 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                                 programs = programs,
                                 mode = mode,
                                 choices = choices,
+                                revealing = revealing,
+                                onRevealed = viewModel::onRevealed,
                                 onConnectionTypeChange = viewModel::setConnectionType,
                                 onInherit = viewModel::inherit.takeIf { viewModel.inheritsChannels },
                                 onChooseServer = { app -> picking = ServerPickTarget.App(app) },

@@ -248,7 +248,14 @@
     <string name="apps_server_unreachable_cd">سرور پاسخ نمی‌دهد</string>
     <string name="apps_server_unreachable">پاسخ نمی‌دهد</string>
     <string name="servers_unreachable_message">سرور برخی برنامه‌ها یا قوانین پاسخ نمی‌دهد</string>
-    <string name="servers_use_main">سرور اصلی</string>
+    <string name="vpn_servers_title">سرورهای متصل</string>
+    <string name="vpn_servers_all_respond">همه سرورها پاسخ می‌دهند</string>
+    <string name="vpn_servers_some_respond">%1$d از %2$d پاسخ می‌دهند</string>
+    <string name="vpn_server_main">اصلی</string>
+    <string name="vpn_servers_assigned">اختصاص‌یافته</string>
+    <string name="vpn_server_replace">تعویض سرور</string>
+    <string name="vpn_server_instead">به‌جای «%1$s»</string>
+    <string name="servers_show">نمایش</string>
     <string name="clear_search_cd">پاک کردن جستجو</string>
     <string name="loading_apps">در حال بارگذاری برنامه‌ها…</string>
     <string name="error_loading_apps">خطا در بارگذاری برنامه‌ها</string>

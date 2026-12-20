@@ -190,7 +190,7 @@ internal fun ServerRowLayout(
 }
 
 @Composable
-private fun LeadingIcon(icon: RowIcon, size: Dp, gap: Dp) {
+internal fun LeadingIcon(icon: RowIcon, size: Dp, gap: Dp) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
         SourceIcon(icon.source, contentDescription = stringResource(icon.description), modifier = Modifier.size(size))
     }
@@ -264,9 +264,14 @@ internal fun splitButtonColors() = ButtonColors(
 )
 
 @Composable
-private fun ResultSuffix(result: ProbeResult?, testing: Boolean) {
+internal fun ResultSuffix(
+    result: ProbeResult?,
+    testing: Boolean,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    separated: Boolean = true
+) {
     if (!testing && result == null) return
-    Text(
+    if (separated) Text(
         " · ",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -277,7 +282,7 @@ private fun ResultSuffix(result: ProbeResult?, testing: Boolean) {
         Text(
             text = result.label(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = color
         )
     }
 }

@@ -191,13 +191,42 @@ class ProfileRepositoryTest {
         rules.add(home, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, server.id)
         val work = requireNotNull(profiles.create(home, "Work"))
 
-        profiles.useMainServer(work, insteadOf = listOf(server.id))
+        profiles.replaceServer(work, from = server.id, to = null)
 
         assertEquals(Channel(ConnectionType.VPN), profile(work).channels["org.bank"])
         assertEquals(listOf(null), profile(work).rules.map { it.serverId })
         assertEquals(Channel(ConnectionType.VPN, server.id), profile(home).channels["org.bank"])
         assertEquals(listOf(server.id), profile(home).rules.map { it.serverId })
         assertEquals(MainRoute.Server(server.id), profile(work).main)
+    }
+
+    @Test
+    fun replacingAServerMovesItsAppsAndRulesInTheGivenProfileOnly() = runBlocking {
+        val old = server("old")
+        val new = server("new")
+        val home = active()
+        database.assign(bank(ConnectionType.VPN, old.id))
+        rules.add(home, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, old.id)
+        rules.add(home, RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN)
+        val work = requireNotNull(profiles.create(home, "Work"))
+
+        profiles.replaceServer(work, from = old.id, to = new.id)
+
+        assertEquals(Channel(ConnectionType.VPN, new.id), profile(work).channels["org.bank"])
+        assertEquals(listOf(new.id, null), profile(work).rules.map { it.serverId })
+        assertEquals(Channel(ConnectionType.VPN, old.id), profile(home).channels["org.bank"])
+        assertEquals(listOf(old.id, null), profile(home).rules.map { it.serverId })
+    }
+
+    @Test
+    fun aServerIsNotReplacedWithOneThatIsGone() = runBlocking {
+        val old = server("old")
+        val home = active()
+        database.assign(bank(ConnectionType.VPN, old.id))
+
+        profiles.replaceServer(home, from = old.id, to = 999)
+
+        assertEquals(Channel(ConnectionType.VPN, old.id), profile(home).channels["org.bank"])
     }
 
     @Test

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -58,15 +59,17 @@ import io.github.yulbax.erkin.ui.components.UpdatePrompt
 import io.github.yulbax.erkin.ui.platform.LocalMessages
 import io.github.yulbax.erkin.ui.platform.drawerSwipeToOpen
 import io.github.yulbax.erkin.ui.screens.apps.AppsSelectionBar
+import io.github.yulbax.erkin.ui.screens.erkin.VpnServersEntry
+import io.github.yulbax.erkin.ui.screens.erkin.VpnServersSheet
 import io.github.yulbax.erkin.ui.theme.readableOn
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.UpdateViewModel
+import io.github.yulbax.erkin.ui.viewmodel.VpnServersViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
-import io.github.yulbax.erkin.data.profile.ProfileRepository
 import androidx.compose.material3.SnackbarResult
 import org.koin.compose.koinInject
 import kotlinx.coroutines.flow.map
@@ -101,7 +104,11 @@ fun MainScreen(
     val showMessage: (String) -> Unit = { message ->
         scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Long) }
     }
-    UnreachableServersMessage(snackbarHostState)
+    val vpnServers: VpnServersViewModel = koinViewModel()
+    val serversInUse by vpnServers.inUse.collectAsStateWithLifecycle()
+    val serverChoices by vpnServers.choices.collectAsStateWithLifecycle()
+    var vpnServersOpen by rememberSaveable { mutableStateOf(false) }
+    UnreachableServersMessage(snackbarHostState, onShow = { vpnServersOpen = true })
 
     val incoming = koinInject<IncomingServers>()
     val incomingServer by incoming.next.collectAsStateWithLifecycle()
@@ -251,9 +258,21 @@ fun MainScreen(
                     navController = navController,
                     appsViewModel = appsViewModel,
                     updates = updates,
+                    vpnServers = VpnServersEntry(
+                        anyDown = serversInUse.anyDown(serverChoices),
+                        onOpen = { vpnServersOpen = true }.takeIf { serversInUse.bound.isNotEmpty() }
+                    ),
                     modifier = Modifier.padding(innerPadding)
                 )
             }
+            if (vpnServersOpen) VpnServersSheet(
+                viewModel = vpnServers,
+                onDismiss = { vpnServersOpen = false },
+                onOpenApp = { packageName ->
+                    appsViewModel.reveal(packageName)
+                    navController.navigateToScreen(Screen.Apps)
+                }
+            )
             UpdatePrompt(updates)
         }
     }
@@ -298,20 +317,19 @@ private fun DrawerItem(screen: Screen, selected: Boolean, onClick: () -> Unit) {
 private const val REPOSITORY_URL = "https://github.com/yulbax/ERKIN"
 
 @Composable
-private fun UnreachableServersMessage(snackbarHostState: SnackbarHostState) {
+private fun UnreachableServersMessage(snackbarHostState: SnackbarHostState, onShow: () -> Unit) {
     val states = koinInject<VpnStateRepository>()
-    val profiles = koinInject<ProfileRepository>()
     val message = stringResource(Res.string.servers_unreachable_message)
-    val useMain = stringResource(Res.string.servers_use_main)
-    LaunchedEffect(states, message, useMain) {
+    val show = stringResource(Res.string.servers_show)
+    val currentOnShow by rememberUpdatedState(onShow)
+    LaunchedEffect(states, message, show) {
         states.stats
             .map { it.unreachableServers }
             .distinctUntilChanged { old, new -> old.isNotEmpty() == new.isNotEmpty() }
             .filter { it.isNotEmpty() }
-            .collectLatest { down ->
-                val profile = profiles.active().id
-                val result = snackbarHostState.showSnackbar(message, actionLabel = useMain, duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) profiles.useMainServer(profile, insteadOf = down)
+            .collectLatest {
+                val result = snackbarHostState.showSnackbar(message, actionLabel = show, duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) currentOnShow()
             }
     }
 }

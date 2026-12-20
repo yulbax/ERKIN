@@ -8,6 +8,8 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.InstalledApp
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.SettingsRepository
+import io.github.yulbax.erkin.data.isExecutablePath
+import io.github.yulbax.erkin.data.profile.Channel
 import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.withChannels
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -39,7 +42,9 @@ data class AppInfo(
     val listedUnderSystem: Boolean = false,
     val inherits: Boolean = false,
     val inheritsFromLauncher: Boolean = false
-)
+) {
+    val channel: Channel get() = Channel(connectionType, serverId)
+}
 
 class ChannelsBefore(val profile: ProfileId, val apps: List<AppInfo>) {
     val size: Int get() = apps.size
@@ -111,6 +116,33 @@ class AppsViewModel(
     }.combine(scope) { programs, within -> if (within == AppScope.EVERYTHING) emptyList() else programs.filter { it in within } }
         .combine(filter) { programs, chosen -> programs.filter { chosen?.matches(it) ?: true } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
+
+    private val _revealing = MutableStateFlow<String?>(null)
+    val revealing: StateFlow<String?> = _revealing
+
+    fun reveal(packageName: String) {
+        viewModelScope.launch {
+            val scope = scopeListing(packageName)
+            if (scope == null && !isExecutablePath(packageName)) return@launch
+            stopSelecting()
+            selectScope(scope ?: _scope.value)
+            appSearch.search(if (scope == null) packageName else "")
+            _revealing.value = packageName
+        }
+    }
+
+    fun onRevealed() {
+        _revealing.value = null
+    }
+
+    private suspend fun scopeListing(packageName: String): AppScope? {
+        val listed = apps.first { it.isNotEmpty() }.firstOrNull { it.packageName == packageName }
+        return when {
+            listed != null -> scopes.firstOrNull { listed in it } ?: AppScope.ALL
+            AppScope.EVERYTHING !in scopes -> null
+            else -> AppScope.EVERYTHING.takeIf { everything.first { it.isNotEmpty() }.any { it.packageName == packageName } }
+        }
+    }
 
     fun selectFilter(filter: AppFilter?) {
         _filter.value = filter

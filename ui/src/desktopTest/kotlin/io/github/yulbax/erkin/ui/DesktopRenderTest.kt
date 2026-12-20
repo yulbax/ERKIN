@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import io.github.yulbax.erkin.ui.viewmodel.AppsViewModel
 import androidx.compose.runtime.remember
 import io.github.yulbax.erkin.ui.viewmodel.AppScope
+import io.github.yulbax.erkin.ui.viewmodel.AppFilter
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,6 +117,10 @@ import io.github.yulbax.erkin.vpn.ServerChecks
 import io.github.yulbax.erkin.vpn.ServerLatencyProbe
 import io.github.yulbax.erkin.vpn.VpnCommandBus
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import io.github.yulbax.erkin.vpn.ExitCountry
+import io.github.yulbax.erkin.vpn.core.ProbeFailure
+import io.github.yulbax.erkin.vpn.core.ProbeResult
+import io.github.yulbax.erkin.ui.screens.erkin.VpnServersSheet
 import io.github.yulbax.erkin.ui.screens.connections.Connections
 import io.github.yulbax.erkin.ui.screens.connections.AppConnections
 import io.github.yulbax.erkin.vpn.VpnState
@@ -342,6 +347,44 @@ class DesktopRenderTest {
     }
 
     @Test
+    fun rendersTheVpnServersInUse() {
+        val servers = get<ServerRepository>()
+        val states = get<VpnStateRepository>()
+        val results = get<ProbeResults>()
+        val stored = runBlocking {
+            servers.add("hysteria2://pass@example.net:443#Helsinki", null, AddTarget.Main(""))
+            servers.servers.first()
+        }
+        val (main, trojan, helsinki) = listOf("Amsterdam", "Frankfurt", "Helsinki").map { name -> stored.single { it.name == name } }
+        runBlocking {
+            get<ProfileRepository>().setChannels(
+                active(),
+                listOf(
+                    App("telegram.exe", "Telegram", false, ConnectionType.VPN, serverId = trojan.id),
+                    App("discord.exe", "Discord", false, ConnectionType.VPN, serverId = trojan.id),
+                    App("chrome.exe", "Google Chrome", false, ConnectionType.VPN)
+                )
+            )
+            get<RoutingRuleRepository>().add(active(), RuleMatch.DOMAIN_SUFFIX, "example.net", RuleTarget.VPN, helsinki.id)
+        }
+        results.update {
+            mapOf(
+                main.id to ProbeResult.Answered(86),
+                trojan.id to ProbeResult.NoAnswer(ProbeFailure.TIMED_OUT),
+                helsinki.id to ProbeResult.Answered(132)
+            )
+        }
+        states.update(VpnState.Connected(86))
+        states.updateStats { it.copy(vpnActive = true, vpnUp = true, vpnLatencyMs = 86, vpnCountry = ExitCountry.Known("NL"), unreachableServers = setOf(trojan.id)) }
+        for (dark in listOf(true, false)) {
+            val theme = if (dark) "dark" else "light"
+            render("vpn-server-down-$theme", width = 411, height = 860, dark = dark) { MainScreen() }
+            render("vpn-servers-$theme", width = 411, height = 860, dark = dark) { VpnServersSheet(koinViewModel(), onDismiss = {}, onOpenApp = {}) }
+        }
+        render("vpn-servers-landscape", width = 891, height = 411) { VpnServersSheet(koinViewModel(), onDismiss = {}, onOpenApp = {}) }
+    }
+
+    @Test
     fun rendersServerGroups() {
         val repository = get<ServerRepository>()
         val group = runBlocking {
@@ -483,6 +526,24 @@ class DesktopRenderTest {
         val restored = profiles.profiles.first { all -> all.first { it.id == home }.channels["discord.exe"]?.type == ConnectionType.BYEDPI }
         assertEquals(ConnectionType.DIRECT, restored.first { it.id == work }.channels["discord.exe"]?.type)
         collector.cancel()
+    }
+
+    @Test
+    fun revealingAnAppClearsTheFilterThatHidesIt() = runBlocking {
+        val viewModel = AppsViewModel(get(), get(), get(), get(), get(), get())
+        viewModel.selectFilter(AppFilter.Channel(ConnectionType.BLOCK))
+        viewModel.appSearch.search("chrome")
+        viewModel.startSelecting("chrome.exe")
+
+        viewModel.reveal("missing.exe")
+        viewModel.reveal("telegram.exe")
+
+        assertEquals("telegram.exe", viewModel.revealing.first { it != null })
+        assertEquals(null, viewModel.filter.value)
+        assertEquals("", viewModel.appSearch.query)
+        assertEquals(AppsMode.Browsing, viewModel.mode.value)
+        viewModel.onRevealed()
+        assertEquals(null, viewModel.revealing.value)
     }
 
     @Test

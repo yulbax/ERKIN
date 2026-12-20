@@ -90,11 +90,11 @@ interface ProfileDao {
     @Query("UPDATE app_routes SET connectionType = :to, serverId = NULL WHERE profileId = :profileId AND connectionType = :from")
     suspend fun reassign(profileId: Long, from: ConnectionType, to: ConnectionType)
 
-    @Query("UPDATE app_routes SET serverId = NULL WHERE profileId = :profileId AND serverId IN (:serverIds)")
-    suspend fun unbindRoutes(profileId: Long, serverIds: List<Long>)
+    @Query("UPDATE app_routes SET serverId = :to WHERE profileId = :profileId AND serverId = :from")
+    suspend fun rebindRoutes(profileId: Long, from: Long, to: Long?)
 
-    @Query("UPDATE routing_rules SET serverId = NULL WHERE profileId = :profileId AND serverId IN (:serverIds)")
-    suspend fun unbindRules(profileId: Long, serverIds: List<Long>)
+    @Query("UPDATE routing_rules SET serverId = :to WHERE profileId = :profileId AND serverId = :from")
+    suspend fun rebindRules(profileId: Long, from: Long, to: Long?)
 
     @Query(
         "INSERT INTO app_routes (profileId, packageName, connectionType, serverId) " +

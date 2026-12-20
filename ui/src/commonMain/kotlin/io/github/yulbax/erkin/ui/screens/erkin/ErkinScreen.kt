@@ -108,6 +108,7 @@ import io.github.yulbax.erkin.ui.platform.localNetworkAllowed
 fun ErkinScreen(
     onNavigateToApps: () -> Unit = {},
     onNavigateToByeDpi: () -> Unit = {},
+    vpnServers: VpnServersEntry = VpnServersEntry(),
     viewModel: ConnectionViewModel = koinViewModel(),
     serversViewModel: ServersViewModel = koinViewModel(),
     chainsViewModel: ChainsViewModel = koinViewModel()
@@ -199,6 +200,7 @@ fun ErkinScreen(
         localServers = unreachableLocalServers.map { serverName(it.name) },
         onAllowLocalNetwork = allowLocalNetwork,
         onByedpiClick = onNavigateToByeDpi,
+        vpnServers = vpnServers,
         onAddServerClick = { adding = AddRequest(groupId = null) },
         onTest = serversViewModel::test,
         onStopTest = serversViewModel::stopTest,
@@ -443,6 +445,8 @@ fun ErkinScreen(
     }
 }
 
+class VpnServersEntry(val anyDown: Boolean = false, val onOpen: (() -> Unit)? = null)
+
 private class AddRequest(val groupId: Long?, val text: String = "")
 
 private class ShareRequest(val name: String, val text: String)
@@ -478,6 +482,7 @@ internal class ErkinScreenContent(
     val localServers: List<String>,
     val onAllowLocalNetwork: () -> Unit,
     val onByedpiClick: () -> Unit,
+    val vpnServers: VpnServersEntry,
     val onAddServerClick: () -> Unit,
     val onTest: (servers: List<Long>) -> Deferred<List<Long>?>,
     val onStopTest: () -> Unit,
@@ -658,6 +663,8 @@ private fun ChannelsRow(c: ErkinScreenContent, cardBelow: Boolean = false) {
             country = c.stats.vpnCountry,
             wholeGroup = c.servers.tree.wholeGroup != null,
             groupHealth = c.stats.groupHealth,
+            serverDown = c.vpnServers.anyDown,
+            onClick = c.vpnServers.onOpen?.takeIf { c.stats.vpnActive },
             shape = if (cardBelow) RoundedCornerShape(topStart = corner) else RoundedCornerShape(bottomStart = corner),
             topInset = topInset,
             bottomInset = bottomInset,

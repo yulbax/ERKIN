@@ -17,8 +17,10 @@ sealed interface MainRoute {
 }
 
 data class Channel(val type: ConnectionType, val serverId: Long? = null) {
+    val boundServerId: Long? get() = serverId.takeIf { type == ConnectionType.VPN }
+
     fun isOwn(newApps: ConnectionType, inherits: Boolean): Boolean =
-        inherits || type != newApps || (type == ConnectionType.VPN && serverId != null)
+        inherits || type != newApps || boundServerId != null
 }
 
 data class Profile(

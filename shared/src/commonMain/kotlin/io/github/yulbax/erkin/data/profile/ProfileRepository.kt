@@ -115,11 +115,11 @@ class ProfileRepository(
     suspend fun updateNetwork(id: ProfileId, transform: (NetworkOptions) -> NetworkOptions) =
         updateSettings(id) { it.withNetwork(transform(it.network())) }
 
-    suspend fun useMainServer(id: ProfileId, insteadOf: Collection<Long>) {
-        if (insteadOf.isEmpty()) return
+    suspend fun replaceServer(id: ProfileId, from: Long, to: Long?) {
         database.transaction {
-            dao.unbindRoutes(id.value, insteadOf.toList())
-            dao.unbindRules(id.value, insteadOf.toList())
+            if (to != null && database.serverDao().existing(listOf(to)).isEmpty()) return@transaction
+            dao.rebindRoutes(id.value, from, to)
+            dao.rebindRules(id.value, from, to)
         }
     }
 

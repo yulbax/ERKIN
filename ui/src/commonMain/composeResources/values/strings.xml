@@ -254,7 +254,14 @@
     <string name="apps_server_unreachable_cd">Server not responding</string>
     <string name="apps_server_unreachable">Not responding</string>
     <string name="servers_unreachable_message">Some apps or rules use a server that is not responding</string>
-    <string name="servers_use_main">Use main</string>
+    <string name="vpn_servers_title">Connected servers</string>
+    <string name="vpn_servers_all_respond">All servers respond</string>
+    <string name="vpn_servers_some_respond">%1$d of %2$d respond</string>
+    <string name="vpn_server_main">Main</string>
+    <string name="vpn_servers_assigned">Assigned</string>
+    <string name="vpn_server_replace">Replace server</string>
+    <string name="vpn_server_instead">Instead of “%1$s”</string>
+    <string name="servers_show">Show</string>
     <string name="clear_search_cd">Clear search</string>
     <string name="loading_apps">Loading apps…</string>
     <string name="error_loading_apps">Error loading apps</string>

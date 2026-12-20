@@ -254,7 +254,14 @@
     <string name="apps_server_unreachable_cd">Сервер не відповідає</string>
     <string name="apps_server_unreachable">Не відповідає</string>
     <string name="servers_unreachable_message">Сервер деяких застосунків або правил не відповідає</string>
-    <string name="servers_use_main">На основний</string>
+    <string name="vpn_servers_title">Підключені сервери</string>
+    <string name="vpn_servers_all_respond">Усі сервери відповідають</string>
+    <string name="vpn_servers_some_respond">%1$d із %2$d відповідають</string>
+    <string name="vpn_server_main">Основний</string>
+    <string name="vpn_servers_assigned">Закріплені</string>
+    <string name="vpn_server_replace">Замінити сервер</string>
+    <string name="vpn_server_instead">Замість «%1$s»</string>
+    <string name="servers_show">Показати</string>
     <string name="clear_search_cd">Очистити пошук</string>
     <string name="loading_apps">Завантаження застосунків…</string>
     <string name="error_loading_apps">Помилка завантаження застосунків</string>

@@ -15,6 +15,7 @@ import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SettingsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.SiteListsViewModel
 import io.github.yulbax.erkin.ui.viewmodel.UpdateViewModel
+import io.github.yulbax.erkin.ui.viewmodel.VpnServersViewModel
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -33,4 +34,5 @@ val uiModule = module {
     viewModelOf(::SettingsViewModel)
     viewModelOf(::SiteListsViewModel)
     viewModelOf(::UpdateViewModel)
+    viewModelOf(::VpnServersViewModel)
 }

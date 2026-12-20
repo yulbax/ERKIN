@@ -70,7 +70,7 @@ class ServerChoices(
 
     fun label(channel: ConnectionType, serverId: Long?): ServerLabel? =
         (current(channel, serverId) as? CurrentServer.Bound)?.let { bound ->
-            labels[bound.serverId]?.copy(unreachable = bound.serverId in unreachable)
+            labels[bound.serverId]?.copy(unreachable = responds(bound.serverId) == false)
         }
 
     fun labelFor(app: AppInfo): ServerLabel? = label(app.connectionType, app.serverId)
@@ -80,7 +80,7 @@ class ServerChoices(
             is ProxyRef.Server -> server.id
             is ProxyRef.Hop -> hopServer(server) ?: return null
         }
-        return labels[id]?.copy(unreachable = id in unreachable)
+        return labels[id]?.copy(unreachable = responds(id) == false)
     }
 
     private fun hopServer(hop: ProxyRef.Hop): Long? {
@@ -93,6 +93,12 @@ class ServerChoices(
     fun group(id: Long): ServerNode.Group? = tree.group(id)
 
     fun resultOf(id: Long): ProbeResult? = results[id]
+
+    fun responds(id: Long): Boolean? = when {
+        results[id] is ProbeResult.Answered -> true
+        id in unreachable -> false
+        else -> null
+    }
 
     fun linksOnly(): ServerChoices = ServerChoices(tree.only { it.isLink }, unreachable, results)
 

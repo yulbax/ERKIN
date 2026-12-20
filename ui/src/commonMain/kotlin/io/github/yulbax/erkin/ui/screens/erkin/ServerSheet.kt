@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.ui.screens.erkin
 import io.github.yulbax.erkin.ui.components.serverName
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -33,6 +34,7 @@ import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
 import io.github.yulbax.erkin.ui.viewmodel.PickerLead
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.data.server.ServerNode
+import io.github.yulbax.erkin.ui.viewmodel.ServerPickerPage
 import io.github.yulbax.erkin.ui.viewmodel.ServerPickerRow
 import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.ui.viewmodel.serverPickerPage
@@ -98,30 +100,34 @@ private fun PickSheet(folder: ServerFolder, choices: ServerChoices, mode: Server
         }
     ) { shown, close ->
         PickerList(state = rememberLazyListState(initialFirstVisibleItemIndex = shown.firstShownRow)) {
-            items(shown.rows, key = { it.key }) { row ->
-                when (row) {
-                    is ServerPickerRow.Main -> LeadChoice(stringResource(Res.string.app_server_main, mainName(row)), row.checked) {
-                        close { mode.onPick(null) }
-                    }
-                    is ServerPickerRow.ByeDpi -> LeadChoice(stringResource(Res.string.chain_byedpi), row.checked) {
-                        close { mode.onPick(null) }
-                    }
-                    is ServerPickerRow.Group -> GroupChoice(row) { browsed = ServerFolder.Group(row.id) }
-                    is ServerPickerRow.Server -> ServerRowLayout(
-                        title = serverName(row.name),
-                        subtitle = row.group.orEmpty(),
-                        details = row.protocol,
-                        isSelected = row.checked,
-                        mode = RowMode.Normal,
-                        result = row.result,
-                        testing = row.testing,
-                        isBest = false,
-                        onClick = { close { mode.onPick(row.id) } },
-                        onLongClick = {},
-                        menu = {}
-                    )
-                }
-            }
+            serverPickerRows(
+                page = shown,
+                onPick = { id -> close { mode.onPick(id) } },
+                onOpenGroup = { browsed = ServerFolder.Group(it) }
+            )
+        }
+    }
+}
+
+internal fun LazyListScope.serverPickerRows(page: ServerPickerPage, onPick: (Long?) -> Unit, onOpenGroup: (Long) -> Unit) {
+    items(page.rows, key = { it.key }) { row ->
+        when (row) {
+            is ServerPickerRow.Main -> LeadChoice(stringResource(Res.string.app_server_main, mainName(row)), row.checked) { onPick(null) }
+            is ServerPickerRow.ByeDpi -> LeadChoice(stringResource(Res.string.chain_byedpi), row.checked) { onPick(null) }
+            is ServerPickerRow.Group -> GroupChoice(row) { onOpenGroup(row.id) }
+            is ServerPickerRow.Server -> ServerRowLayout(
+                title = serverName(row.name),
+                subtitle = row.group.orEmpty(),
+                details = row.protocol,
+                isSelected = row.checked,
+                mode = RowMode.Normal,
+                result = row.result,
+                testing = row.testing,
+                isBest = false,
+                onClick = { onPick(row.id) },
+                onLongClick = {},
+                menu = {}
+            )
         }
     }
 }

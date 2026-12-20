@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.apps
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,20 +26,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.components.AppIcon
+import io.github.yulbax.erkin.ui.components.ListHeader
 import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
 import io.github.yulbax.erkin.ui.platform.HoverHint
 import io.github.yulbax.erkin.ui.platform.revealInFolder
@@ -48,7 +52,10 @@ import io.github.yulbax.erkin.ui.viewmodel.AppInfo
 import io.github.yulbax.erkin.ui.viewmodel.AppRowMode
 import io.github.yulbax.erkin.ui.viewmodel.AppsMode
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun AppsList(
@@ -56,6 +63,8 @@ internal fun AppsList(
     programs: List<AppInfo>,
     mode: AppsMode,
     choices: ServerChoices,
+    revealing: String?,
+    onRevealed: () -> Unit,
     onConnectionTypeChange: (AppInfo, ConnectionType) -> Unit,
     onInherit: ((AppInfo) -> Unit)?,
     onChooseServer: (AppInfo) -> Unit,
@@ -63,6 +72,18 @@ internal fun AppsList(
     onStartSelecting: (String) -> Unit
 ) {
     val listState = rememberLazyListState()
+    var highlighted by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(revealing, apps, programs) {
+        val index = revealing?.let { rowIndexOf(it, apps, programs) } ?: return@LaunchedEffect
+        val height = snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+        listState.scrollToItem(index, scrollOffset = -height / REVEALED_FROM_TOP)
+        highlighted = revealing
+        onRevealed()
+    }
+    LaunchedEffect(highlighted) {
+        delay(HIGHLIGHT)
+        highlighted = null
+    }
     ScrollableLazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -82,6 +103,7 @@ internal fun AppsList(
                     app = app,
                     mode = mode.rowMode(app.packageName),
                     choices = choices,
+                    highlighted = app.packageName == highlighted,
                     onConnectionTypeChange = { type -> onConnectionTypeChange(app, type) },
                     onInherit = onInherit?.let { inherit -> { inherit(app) } },
                     onChooseServer = { onChooseServer(app) },
@@ -99,16 +121,20 @@ internal fun AppsList(
     }
 }
 
+private fun rowIndexOf(packageName: String, apps: List<AppInfo>, programs: List<AppInfo>): Int? {
+    val listed = apps.indexOfFirst { it.packageName == packageName }
+    if (listed >= 0) return listed
+    return programs.indexOfFirst { it.packageName == packageName }.takeIf { it >= 0 }?.let { apps.size + 1 + it }
+}
+
 private const val PROGRAMS_HEADER = "path_programs_header"
+private const val REVEALED_FROM_TOP = 3
+private val HIGHLIGHT = 1_500.milliseconds
+private const val HIGHLIGHT_FADE_MS = 400
 
 @Composable
 internal fun ProgramsHeader() {
-    Text(
-        text = stringResource(Res.string.apps_other_programs),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-    )
+    ListHeader(stringResource(Res.string.apps_other_programs), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -117,6 +143,7 @@ private fun AppRow(
     app: AppInfo,
     mode: AppRowMode,
     choices: ServerChoices,
+    highlighted: Boolean,
     onConnectionTypeChange: (ConnectionType) -> Unit,
     onInherit: (() -> Unit)?,
     onChooseServer: () -> Unit,
@@ -126,11 +153,12 @@ private fun AppRow(
     var menuOpen by remember { mutableStateOf(false) }
     val browsing = mode == AppRowMode.Browsing
     val checked = mode == AppRowMode.Selecting(checked = true)
+    val highlight by animateFloatAsState(if (highlighted) 1f else 0f, tween(HIGHLIGHT_FADE_MS))
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (checked) 1f else highlight))
             .combinedClickable(
                 onClick = if (browsing) ({ menuOpen = true }) else onToggle,
                 onLongClick = if (browsing) onStartSelecting else onToggle

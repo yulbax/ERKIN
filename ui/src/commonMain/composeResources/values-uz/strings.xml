@@ -248,7 +248,14 @@
     <string name="apps_server_unreachable_cd">Server javob bermayapti</string>
     <string name="apps_server_unreachable">Javob bermayapti</string>
     <string name="servers_unreachable_message">Baʼzi ilovalar yoki qoidalar serveri javob bermayapti</string>
-    <string name="servers_use_main">Asosiyga</string>
+    <string name="vpn_servers_title">Ulangan serverlar</string>
+    <string name="vpn_servers_all_respond">Barcha serverlar javob bermoqda</string>
+    <string name="vpn_servers_some_respond">%2$d tadan %1$d tasi javob bermoqda</string>
+    <string name="vpn_server_main">Asosiy</string>
+    <string name="vpn_servers_assigned">Biriktirilgan</string>
+    <string name="vpn_server_replace">Serverni almashtirish</string>
+    <string name="vpn_server_instead">“%1$s” oʻrniga</string>
+    <string name="servers_show">Koʻrsatish</string>
     <string name="clear_search_cd">Qidiruvni tozalash</string>
     <string name="loading_apps">Ilovalar yuklanmoqda…</string>
     <string name="error_loading_apps">Ilovalarni yuklab boʻlmadi</string>

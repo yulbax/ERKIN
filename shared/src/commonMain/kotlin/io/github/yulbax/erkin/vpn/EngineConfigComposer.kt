@@ -5,6 +5,7 @@ import io.github.yulbax.erkin.data.RoutedApps
 import io.github.yulbax.erkin.data.carriesTraffic
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.MainServer
+import io.github.yulbax.erkin.data.server.ServerBindings
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.data.server.ServerKind
@@ -122,12 +123,11 @@ object EngineConfigComposer {
         val mains = members?.map { proxiesFor(it, inputs.servers) }
             ?: listOfNotNull(selected?.let { proxiesFor(it, inputs.servers) })
         val active = mains.flatten()
-        val boundIds = channels.values.filter { it.type == ConnectionType.VPN }.mapNotNull { it.serverId } +
-            rules.filter { it.target == RuleTarget.VPN }.mapNotNull { it.serverId }
-        val bound = boundServers(boundIds, selected?.takeIf { balancer == null }, hasServers, inputs.servers)
+        val bindings = ServerBindings.of(inputs.main, channels, rules) { it.serverId }
+        val bound = if (hasServers) proxiesOf(bindings.serverIds, inputs.servers) else emptyMap()
         val proxies = (active + bound.values.flatten()).distinctBy { it.tag }
         val vpnTargets = channels.mapNotNull { (app, channel) ->
-            channel.serverId?.takeIf { it in bound }?.let { app to ProxyTag.of(it) }
+            channel.boundServerId?.takeIf { it in bound }?.let { app to ProxyTag.of(it) }
         }.toMap()
 
         return AppliedConfig(
@@ -211,20 +211,10 @@ object EngineConfigComposer {
         )
     }
 
-    private fun boundServers(
-        serverIds: List<Long>,
-        main: ServerEntity?,
-        hasServers: Boolean,
-        servers: List<ServerEntity>
-    ): Map<Long, List<EngineProxy>> {
-        if (!hasServers) return emptyMap()
-        return serverIds.asSequence()
-            .filter { it != main?.id }
-            .distinct()
-            .mapNotNull { id -> servers.firstOrNull { it.id == id } }
+    private fun proxiesOf(serverIds: Set<Long>, servers: List<ServerEntity>): Map<Long, List<EngineProxy>> =
+        serverIds.mapNotNull { id -> servers.firstOrNull { it.id == id } }
             .mapNotNull { server -> runCatching { proxiesFor(server, servers) }.getOrNull()?.let { server.id to it } }
             .toMap()
-    }
 
     fun proxiesFor(selected: ServerEntity, servers: List<ServerEntity>): List<EngineProxy> =
         when (val kind = selected.kind) {

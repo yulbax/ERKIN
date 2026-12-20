@@ -248,7 +248,14 @@
     <string name="apps_server_unreachable_cd">Sunucu yanıt vermiyor</string>
     <string name="apps_server_unreachable">Yanıt vermiyor</string>
     <string name="servers_unreachable_message">Bazı uygulamaların veya kuralların sunucusu yanıt vermiyor</string>
-    <string name="servers_use_main">Ana sunucu</string>
+    <string name="vpn_servers_title">Bağlı sunucular</string>
+    <string name="vpn_servers_all_respond">Tüm sunucular yanıt veriyor</string>
+    <string name="vpn_servers_some_respond">%2$d sunucudan %1$d tanesi yanıt veriyor</string>
+    <string name="vpn_server_main">Ana</string>
+    <string name="vpn_servers_assigned">Atanmış</string>
+    <string name="vpn_server_replace">Sunucuyu değiştir</string>
+    <string name="vpn_server_instead">“%1$s” yerine</string>
+    <string name="servers_show">Göster</string>
     <string name="clear_search_cd">Aramayı temizle</string>
     <string name="loading_apps">Uygulamalar yükleniyor…</string>
     <string name="error_loading_apps">Uygulamalar yüklenemedi</string>

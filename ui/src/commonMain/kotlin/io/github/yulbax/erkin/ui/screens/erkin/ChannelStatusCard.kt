@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +29,7 @@ import io.github.yulbax.erkin.ui.components.ConnectionTypeIcon
 import io.github.yulbax.erkin.ui.components.CountryFlag
 import io.github.yulbax.erkin.ui.components.label
 import io.github.yulbax.erkin.ui.res.*
+import io.github.yulbax.erkin.ui.screens.apps.warningColor
 import io.github.yulbax.erkin.ui.theme.LocalDarkTheme
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import org.jetbrains.compose.resources.stringResource
@@ -59,6 +63,7 @@ internal fun ChannelStatusCard(
     checking: Boolean = false,
     wholeGroup: Boolean = false,
     groupHealth: GroupHealth? = null,
+    serverDown: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -99,7 +104,10 @@ internal fun ChannelStatusCard(
                     !active -> Status(stringResource(if (hasApps) Res.string.channel_status_off else Res.string.channel_status_no_apps), muted)
                     tone == ChannelTone.BLOCKED -> Status("$reachable/$total", muted)
                     !up -> WaveDots(color = muted)
-                    wholeGroup -> groupHealth?.let { Status("${it.alive}/${it.total}", muted) } ?: WaveDots(color = muted)
+                    wholeGroup -> {
+                        groupHealth?.let { Status("${it.alive}/${it.total}", muted) } ?: WaveDots(color = muted)
+                        if (serverDown) ServerDownIcon()
+                    }
                     type == ConnectionType.VPN && country == ExitCountry.Pending && !waitedForCountry -> WaveDots(color = muted)
                     type == ConnectionType.BYEDPI -> when {
                         total > 0 -> Status("$reachable/$total", muted)
@@ -108,12 +116,25 @@ internal fun ChannelStatusCard(
                     }
                     else -> {
                         Status(ProbeResult.Answered(latencyMs).label(), muted)
-                        if (country is ExitCountry.Known) CountryFlag(country.code, fontSize = 18.sp, framed = false)
+                        when {
+                            serverDown -> ServerDownIcon()
+                            country is ExitCountry.Known -> CountryFlag(country.code, fontSize = 18.sp, framed = false)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ServerDownIcon() {
+    Icon(
+        Icons.Filled.Warning,
+        contentDescription = stringResource(Res.string.servers_unreachable_message),
+        tint = warningColor(LocalDarkTheme.current),
+        modifier = Modifier.size(18.dp)
+    )
 }
 
 @Composable

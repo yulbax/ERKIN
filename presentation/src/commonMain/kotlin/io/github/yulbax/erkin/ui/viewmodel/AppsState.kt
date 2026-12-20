@@ -35,7 +35,7 @@ sealed interface AppFilter {
     }
 
     data class Server(val serverId: Long) : AppFilter {
-        override fun matches(app: AppInfo): Boolean = app.connectionType == ConnectionType.VPN && app.serverId == serverId
+        override fun matches(app: AppInfo): Boolean = app.channel.boundServerId == serverId
     }
 }
 

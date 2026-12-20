@@ -349,7 +349,7 @@ private fun RuleRow(
 }
 
 @Composable
-private fun RoutingRuleEntity.displayValue(listState: RuleListState?, catalog: Catalog): String {
+internal fun RoutingRuleEntity.displayValue(listState: RuleListState?, catalog: Catalog): String {
     val match = RuleMatch.fromWire(type) ?: return value
     return ruleValueName(match, value, listState, catalog)
 }
