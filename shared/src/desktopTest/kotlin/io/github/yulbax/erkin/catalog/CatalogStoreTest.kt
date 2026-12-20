@@ -6,7 +6,7 @@ import io.github.yulbax.erkin.vpn.DownloadRoute
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import org.junit.After
@@ -44,7 +44,7 @@ class CatalogStoreTest {
     }
 
     @Test
-    fun aDownloadedCatalogIsCheckedOnceADayAndKeptWhenUnchanged() = runBlocking {
+    fun aDownloadedCatalogIsCheckedEverySixHoursAndKeptWhenUnchanged() = runBlocking {
         val store = store(catalogNamed("Built-in"))
         assertEquals("Built-in", store.catalog.value.groupName())
 
@@ -53,10 +53,28 @@ class CatalogStoreTest {
         assertFalse(store.refreshIfDue())
         assertEquals(1, requests.get())
 
-        now += 2.days.inWholeMilliseconds
+        now += 5.hours.inWholeMilliseconds
+        assertFalse(store.refreshIfDue())
+        assertEquals(1, requests.get())
+        now += 1.hours.inWholeMilliseconds
         assertFalse(store.refreshIfDue())
         assertEquals(2, requests.get())
         assertEquals("Remote", store(catalogNamed("Built-in")).catalog.value.groupName())
+    }
+
+    @Test
+    fun everyLaunchAsksForTheCatalogUntilItAnswers() = runBlocking {
+        store(catalogNamed("Built-in")).refreshIfDue()
+        val launched = store(catalogNamed("Built-in"))
+        body = "<html>blocked</html>"
+
+        assertFalse(launched.refreshIfDue())
+        assertEquals("Remote", launched.catalog.value.groupName())
+        body = catalogNamed("Newer remote")
+        assertTrue(launched.refreshIfDue())
+        assertEquals("Newer remote", launched.catalog.value.groupName())
+        assertFalse(launched.refreshIfDue())
+        assertEquals(3, requests.get())
     }
 
     @Test
@@ -77,7 +95,7 @@ class CatalogStoreTest {
     }
 
     @Test
-    fun aForcedRefreshDownloadsBeforeTheDayIsOverAndReportsFailures() = runBlocking {
+    fun aForcedRefreshDownloadsBeforeItIsDueAndReportsFailures() = runBlocking {
         val store = store(catalogNamed("Built-in"))
         store.refreshIfDue()
         body = catalogNamed("Newer remote")

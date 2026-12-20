@@ -64,7 +64,8 @@ The Flatpak is updated by Flatpak from the ERKIN repository.
   to bottom.
 - **Rule presets.** Ready sets for services, AI, games, ads, telemetry, Russian sites and
   utilities. Sets, ByeDPI site lists and strategies come from the
-  [ERKIN rules](https://github.com/yulbax/ERKIN-rules) catalog, checked once a day.
+  [ERKIN rules](https://github.com/yulbax/ERKIN-rules) catalog, checked at every start and every
+  six hours.
 - **Traffic waits for the rules.** While rule lists and geo databases are still downloading on
   connect, only ERKIN's own downloads pass; everything else is held until the rules are in place.
 - **Profiles.** A profile holds the app channels, rules, ByeDPI strategy, DNS and network

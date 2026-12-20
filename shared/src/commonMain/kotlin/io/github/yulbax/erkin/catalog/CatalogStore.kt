@@ -21,7 +21,7 @@ import kotlinx.io.writeString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import org.kotlincrypto.hash.sha2.SHA256
 
 enum class CatalogRefresh { CHANGED, UNCHANGED, FAILED }
@@ -40,6 +40,7 @@ class CatalogStore(
     private val metaFile = Path(directory, META_FILE)
     private val staged = Path(directory, "$FILE$PART_SUFFIX")
     private val refreshing = Mutex()
+    private var checkedAt: Long? = null
     private val state = MutableStateFlow(stored()?.takeUnless(::isOlderThanBuiltIn) ?: builtInCatalog)
 
     val catalog: StateFlow<Catalog> = state.asStateFlow()
@@ -51,9 +52,10 @@ class CatalogStore(
     private suspend fun refresh(force: Boolean): CatalogRefresh = refreshing.withLock {
         withContext(Dispatchers.IO) {
             val meta = meta()?.takeIf { it.snapshot == snapshot && SystemFileSystem.exists(file) }
-            if (!force && meta != null && nowMs() - meta.checkedAt < REFRESH_AFTER.inWholeMilliseconds) return@withContext CatalogRefresh.UNCHANGED
+            val fresh = checkedAt?.let { nowMs() - it < REFRESH_AFTER.inWholeMilliseconds } == true
+            if (!force && fresh) return@withContext CatalogRefresh.UNCHANGED
             try {
-                download(meta)
+                download(meta).also { if (it != CatalogRefresh.FAILED) checkedAt = nowMs() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -66,10 +68,7 @@ class CatalogStore(
     private suspend fun download(meta: CatalogMeta?): CatalogRefresh {
         SystemFileSystem.createDirectories(directory)
         return when (val result = FileDownload.save(route, url, staged, CatalogCodec.MAX_BYTES, meta?.etag)) {
-            Downloaded.Unchanged -> {
-                write(metaFile, json.encodeToString(CatalogMeta.serializer(), CatalogMeta(snapshot, meta?.etag, nowMs())))
-                CatalogRefresh.UNCHANGED
-            }
+            Downloaded.Unchanged -> CatalogRefresh.UNCHANGED
             is Downloaded.Saved -> {
                 val parsed = CatalogCodec.decode(read(staged))
                 if (parsed == null) {
@@ -78,7 +77,7 @@ class CatalogStore(
                     return CatalogRefresh.FAILED
                 }
                 SystemFileSystem.atomicMove(staged, file)
-                write(metaFile, json.encodeToString(CatalogMeta.serializer(), CatalogMeta(snapshot, result.etag, nowMs())))
+                write(metaFile, json.encodeToString(CatalogMeta.serializer(), CatalogMeta(snapshot, result.etag)))
                 if (isOlderThanBuiltIn(parsed)) {
                     log.w(TAG, "downloaded catalog revision ${parsed.revision} is older than the built-in ${builtInCatalog.revision}, keeping the current one")
                     return CatalogRefresh.UNCHANGED
@@ -106,7 +105,7 @@ class CatalogStore(
     }
 
     @Serializable
-    private data class CatalogMeta(val snapshot: String, val etag: String? = null, val checkedAt: Long = 0)
+    private data class CatalogMeta(val snapshot: String, val etag: String? = null)
 
     companion object {
         const val DIRECTORY = "catalog"
@@ -116,7 +115,7 @@ class CatalogStore(
         private const val PART_SUFFIX = ".part"
         private const val SNAPSHOT_BYTES = 8
         private const val TAG = "Catalog"
-        private val REFRESH_AFTER = 1.days
+        private val REFRESH_AFTER = 6.hours
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
