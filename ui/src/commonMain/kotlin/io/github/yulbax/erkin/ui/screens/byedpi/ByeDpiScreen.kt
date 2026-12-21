@@ -4,6 +4,7 @@ import io.github.yulbax.erkin.ui.components.FloatingVisibility
 import io.github.yulbax.erkin.ui.components.expandedSheetState
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.rememberSelection
 import io.github.yulbax.erkin.ui.components.DestructiveConfirmDialog
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -327,10 +328,12 @@ private fun StrategyRow(
     onPin: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val focus = rememberNestedFocus()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .then(focus.ownerModifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -369,7 +372,7 @@ private fun StrategyRow(
         if (selecting) {
             Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
         } else {
-            StrategyMenu(card, idle, onDetails, onTest, onEdit, onPin, onDelete)
+            Box(focus.insideModifier) { StrategyMenu(card, idle, onDetails, onTest, onEdit, onPin, onDelete) }
         }
     }
 }

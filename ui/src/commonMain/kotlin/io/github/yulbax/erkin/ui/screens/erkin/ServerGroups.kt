@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.ui.screens.erkin
 
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.serverName
 import io.github.yulbax.erkin.ui.components.formatBytes
 import androidx.compose.foundation.background
@@ -245,15 +246,16 @@ internal fun FittingSubscriptionCard(details: SubscriptionDetails, onOpenDetails
 @Composable
 private fun SubscriptionCard(details: SubscriptionDetails, expanded: Boolean, onClick: () -> Unit) {
     val expandable = details.expandable
+    val focus = rememberNestedFocus()
     Surface(
         onClick = onClick,
         enabled = expandable,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).then(focus.ownerModifier)
     ) {
         Column(
-            Modifier.animateContentSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = if (expandable) 4.dp else 16.dp),
+            focus.insideModifier.animateContentSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = if (expandable) 4.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             (if (expanded || !expandable) details.full else details.compact).forEach { it() }

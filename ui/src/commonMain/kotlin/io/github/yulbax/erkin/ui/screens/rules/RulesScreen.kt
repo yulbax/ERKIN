@@ -1,6 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.rules
 
 import io.github.yulbax.erkin.ui.components.GroupListItem
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.rememberSelection
 import io.github.yulbax.erkin.ui.components.DestructiveConfirmDialog
 import androidx.compose.animation.core.animateDpAsState
@@ -275,9 +276,11 @@ private fun RuleRow(
     val match = RuleMatch.fromWire(rule.type)
     val target = RuleTarget.fromWire(rule.target)
     var menuOpen by remember { mutableStateOf(false) }
+    val focus = rememberNestedFocus()
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(focus.ownerModifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -320,7 +323,7 @@ private fun RuleRow(
         if (selecting) {
             Checkbox(checked = checked, onCheckedChange = null)
         } else if (target != null) {
-            Box {
+            Box(focus.insideModifier) {
                 ChannelButton(
                     type = target.channel,
                     server = choices.label(target.channel, rule.serverId),

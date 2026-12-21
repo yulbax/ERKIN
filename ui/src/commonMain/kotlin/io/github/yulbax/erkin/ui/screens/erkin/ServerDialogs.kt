@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.res.*
@@ -140,6 +141,7 @@ internal fun AddServerDialog(
         }
     }
     val scanQr = rememberQrScan(onQrRead)
+    val focus = rememberNestedFocus()
     val paste = rememberPaste(onText = { text = it.trim() }, onQrRead = onQrRead)
 
     EditorDialog(
@@ -165,17 +167,17 @@ internal fun AddServerDialog(
                     label = { Text(stringResource(Res.string.link_or_subscription_url)) },
                     trailingIcon = {
                         if (text.isEmpty() && paste != null) {
-                            IconButton(onClick = paste) {
+                            IconButton(onClick = paste, modifier = focus.insideModifier) {
                                 Icon(Icons.Rounded.ContentPaste, stringResource(Res.string.paste))
                             }
                         } else {
-                            IconButton(onClick = scanQr) {
+                            IconButton(onClick = scanQr, modifier = focus.insideModifier) {
                                 Icon(Icons.Rounded.QrCodeScanner, stringResource(Res.string.qr_code))
                             }
                         }
                     },
                     colors = transparentFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().then(focus.ownerModifier)
                 )
             }
         )

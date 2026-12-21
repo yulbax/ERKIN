@@ -109,10 +109,7 @@ class InstalledAppsRepository(
 
     private suspend fun fullSync(): Boolean {
         val packageManager = appContext.packageManager
-        val launchablePackages = packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-            0
-        ).mapNotNull { it.activityInfo?.packageName }.toSet()
+        val launchablePackages = packageManager.launchablePackages()
         val systemList = packageManager.getInstalledApplications(0)
         if (systemList.none { it.packageName == appContext.packageName }) {
             log.w(TAG, "the system hid the app list (${systemList.size} apps returned)")
@@ -135,13 +132,7 @@ class InstalledAppsRepository(
         val packageManager = appContext.packageManager
         val installed = runCatching {
             val info = packageManager.getApplicationInfo(packageName, 0)
-            val isLaunchable = packageManager.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_LAUNCHER)
-                    .setPackage(packageName),
-                0
-            ).any { it.activityInfo?.packageName == packageName }
-            info.toInstalledApp(packageManager, isLaunchable)
+            info.toInstalledApp(packageManager, packageName in packageManager.launchablePackages(packageName))
         }.getOrNull() ?: return
 
         val channel = profiles.active().channels[packageName]
@@ -162,6 +153,12 @@ class InstalledAppsRepository(
         profiles.learn(installed)
     }
 
+    private fun PackageManager.launchablePackages(packageName: String? = null): Set<String> =
+        LAUNCHER_CATEGORIES
+            .flatMap { queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it).setPackage(packageName), 0) }
+            .mapNotNull { it.activityInfo?.packageName }
+            .toSet()
+
     private fun ApplicationInfo.toInstalledApp(
         packageManager: PackageManager,
         isLaunchable: Boolean
@@ -175,5 +172,6 @@ class InstalledAppsRepository(
 
     private companion object {
         const val TAG = "Apps"
+        val LAUNCHER_CATEGORIES = listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER)
     }
 }

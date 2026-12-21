@@ -35,6 +35,7 @@ fun AppSearchBar(
     trailing: @Composable () -> Unit = {}
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val focus = rememberNestedFocus()
     val colors = TextFieldDefaults.colors(
         focusedContainerColor = containerColor,
         unfocusedContainerColor = containerColor,
@@ -53,7 +54,7 @@ fun AppSearchBar(
         ),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         interactionSource = interactionSource,
-        modifier = modifier
+        modifier = modifier.then(focus.ownerModifier)
     ) { innerTextField ->
         TextFieldDefaults.DecorationBox(
             value = query,
@@ -65,7 +66,7 @@ fun AppSearchBar(
             placeholder = { Text(placeholder) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
-                Row {
+                Row(focus.insideModifier) {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { onQueryChange("") }) {
                             Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.clear_search_cd))

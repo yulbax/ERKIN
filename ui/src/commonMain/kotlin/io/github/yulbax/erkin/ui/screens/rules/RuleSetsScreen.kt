@@ -49,6 +49,7 @@ import io.github.yulbax.erkin.rulelist.RuleListException
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.components.GroupCard
 import io.github.yulbax.erkin.ui.components.RenameDialog
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.transparentFieldColors
 import io.github.yulbax.erkin.ui.platform.rememberShowMessage
 import io.github.yulbax.erkin.ui.res.*
@@ -244,24 +245,28 @@ private fun LibraryRow(
     onUpdate: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val focus = rememberNestedFocus()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
+            .then(focus.ownerModifier)
             .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RowText(name, subtitle, subtitleColor, Modifier.weight(1f))
-        if (downloading) {
-            Progress()
-        } else {
-            IconButton(onClick = onUpdate) {
-                Icon(Icons.Default.Refresh, contentDescription = stringResource(Res.string.rule_list_update))
+        Row(focus.insideModifier) {
+            if (downloading) {
+                Progress()
+            } else {
+                IconButton(onClick = onUpdate) {
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(Res.string.rule_list_update))
+                }
             }
-        }
-        IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = stringResource(Res.string.delete))
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(Res.string.delete))
+            }
         }
     }
 }

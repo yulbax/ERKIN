@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -82,6 +83,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
@@ -99,6 +106,8 @@ fun MainScreen(
     val onSubPage = currentScreen in subPages
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val menuButton = remember { FocusRequester() }
+    ReturnFocusFromDrawer(drawerState, menuButton)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val showMessage: (String) -> Unit = { message ->
@@ -133,7 +142,7 @@ fun MainScreen(
                 scope.launch { drawerState.close() }
                 navController.navigateToScreen(screen)
             }
-            ModalDrawerSheet {
+            ModalDrawerSheet(drawerState) {
                 BoxWithConstraints {
                     ScrollableColumn(
                         contentModifier = Modifier.heightIn(min = maxHeight)
@@ -209,7 +218,7 @@ fun MainScreen(
                                     )
                                 }
                             } else {
-                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                IconButton(onClick = { scope.launch { drawerState.open() } }, modifier = Modifier.focusRequester(menuButton)) {
                                     Icon(
                                         imageVector = Icons.Filled.Menu,
                                         contentDescription = stringResource(Res.string.open_menu_cd)
@@ -302,6 +311,17 @@ private fun UpdateButton(version: String, onClick: () -> Unit) {
 }
 
 private val UPDATE_GLOW = 6.dp
+
+@Composable
+private fun ReturnFocusFromDrawer(drawerState: DrawerState, menuButton: FocusRequester) {
+    val inputMode = LocalInputModeManager.current
+    LaunchedEffect(drawerState, menuButton, inputMode) {
+        snapshotFlow { drawerState.isClosed }
+            .drop(1)
+            .filter { it && inputMode.inputMode == InputMode.Keyboard }
+            .collect { menuButton.requestFocus() }
+    }
+}
 
 @Composable
 private fun DrawerItem(screen: Screen, selected: Boolean, onClick: () -> Unit) {

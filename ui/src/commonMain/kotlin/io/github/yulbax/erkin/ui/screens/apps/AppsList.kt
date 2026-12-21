@@ -43,6 +43,7 @@ import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.ui.components.AppIcon
 import io.github.yulbax.erkin.ui.components.ListHeader
 import io.github.yulbax.erkin.ui.components.ScrollableLazyColumn
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.platform.HoverHint
 import io.github.yulbax.erkin.ui.platform.revealInFolder
 import io.github.yulbax.erkin.ui.res.Res
@@ -151,6 +152,7 @@ private fun AppRow(
     onStartSelecting: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val focus = rememberNestedFocus()
     val browsing = mode == AppRowMode.Browsing
     val checked = mode == AppRowMode.Selecting(checked = true)
     val highlight by animateFloatAsState(if (highlighted) 1f else 0f, tween(HIGHLIGHT_FADE_MS))
@@ -159,6 +161,7 @@ private fun AppRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (checked) 1f else highlight))
+            .then(focus.ownerModifier)
             .combinedClickable(
                 onClick = if (browsing) ({ menuOpen = true }) else onToggle,
                 onLongClick = if (browsing) onStartSelecting else onToggle
@@ -192,7 +195,7 @@ private fun AppRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        Box {
+        Box(focus.insideModifier) {
             if (app.inheritsFromLauncher) {
                 InheritsButton(enabled = browsing, onClick = { menuOpen = true })
             } else {

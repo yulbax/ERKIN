@@ -71,6 +71,7 @@ import io.github.yulbax.erkin.ui.components.PickerList
 import io.github.yulbax.erkin.ui.components.PickerSheet
 import io.github.yulbax.erkin.ui.components.ROW_SPACING
 import io.github.yulbax.erkin.ui.components.color
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.serverName
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.screens.rules.displayValue
@@ -260,6 +261,7 @@ private fun ServerInUseRow(
         true -> result?.color() ?: StatusGreen
         false -> result?.color() ?: MaterialTheme.colorScheme.error
     }
+    val focus = rememberNestedFocus()
     Surface(
         shape = ROW_SHAPE,
         color = if (responds == false) statusColor.copy(alpha = FAILED_TINT) else Color.Transparent,
@@ -267,13 +269,13 @@ private fun ServerInUseRow(
             .padding(bottom = ROW_SPACING)
             .fillMaxWidth()
             .clip(ROW_SHAPE)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) focus.ownerModifier.clickable(onClick = onClick) else Modifier)
     ) {
         Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(STATUS_DOT).clip(CircleShape).background(statusColor))
             Spacer(Modifier.width(STATUS_GAP))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { content(statusColor) }
-            action()
+            Box(focus.insideModifier) { action() }
         }
     }
 }

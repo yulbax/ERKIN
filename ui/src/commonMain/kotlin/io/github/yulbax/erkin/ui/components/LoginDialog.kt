@@ -54,6 +54,7 @@ fun LoginDialog(
 @Composable
 fun LoginFields(login: OpenVpnLogin, onChange: (OpenVpnLogin) -> Unit) {
     var shown by remember { mutableStateOf(false) }
+    val focus = rememberNestedFocus()
     GroupCard(
         itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         items = listOf(
@@ -77,7 +78,7 @@ fun LoginFields(login: OpenVpnLogin, onChange: (OpenVpnLogin) -> Unit) {
                     visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
-                        IconButton(onClick = { shown = !shown }) {
+                        IconButton(onClick = { shown = !shown }, modifier = focus.insideModifier) {
                             Icon(
                                 if (shown) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = stringResource(if (shown) Res.string.login_hide_password else Res.string.login_show_password)
@@ -85,7 +86,7 @@ fun LoginFields(login: OpenVpnLogin, onChange: (OpenVpnLogin) -> Unit) {
                         }
                     },
                     colors = transparentFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().then(focus.ownerModifier)
                 )
             }
         )

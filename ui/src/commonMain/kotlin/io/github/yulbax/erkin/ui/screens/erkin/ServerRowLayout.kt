@@ -54,6 +54,7 @@ import io.github.yulbax.erkin.ui.components.SELECTION_MARK_START
 import io.github.yulbax.erkin.ui.components.SELECTION_MARK_WIDTH
 import io.github.yulbax.erkin.ui.components.SelectionMark
 import io.github.yulbax.erkin.ui.components.SourceIcon
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.ui.components.color
 import io.github.yulbax.erkin.ui.components.label
@@ -118,6 +119,7 @@ internal fun ServerRowLayout(
     val pingColor = result?.color()
     val shape = RoundedCornerShape(18.dp)
     val marquee = if (isSelected) Modifier.overflowMarquee() else Modifier
+    val focus = rememberNestedFocus()
     Surface(
         shape = shape,
         color = when {
@@ -129,6 +131,7 @@ internal fun ServerRowLayout(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
+            .then(focus.ownerModifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics { selected = isSelected }
     ) {
@@ -180,7 +183,7 @@ internal fun ServerRowLayout(
                     }
                 }
                 when (mode) {
-                    RowMode.Normal -> menu()
+                    RowMode.Normal -> Row(focus.insideModifier, verticalAlignment = Alignment.CenterVertically, content = menu)
                     is RowMode.Selecting -> mode.handle()
                 }
             }
