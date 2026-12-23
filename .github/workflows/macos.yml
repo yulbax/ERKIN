@@ -1,0 +1,113 @@
+name: macOS
+
+on:
+  push:
+    branches: [ macos-test ]
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.3"
+  GOTOOLCHAIN: "local"
+  ANDROID_COMPILE_SDK: "37.0"
+  BIN_DIR: desktop/libs/macos-arm64
+  SERVICE_DIR: /Library/Application Support/ERKIN Service
+  SERVICE_TARGET: system/io.github.yulbax.erkin.service
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: desktop/service/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Android platform for KMP configuration
+        run: sdkmanager --channel=3 "platforms;android-${ANDROID_COMPILE_SDK}"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: GNU patch
+        run: |
+          brew install gpatch
+          echo "$(brew --prefix gpatch)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gpatch)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Build erkin-service
+        run: TARGETS=macos-arm64 MACOSX_DEPLOYMENT_TARGET=12.0 bash scripts/build-service.sh
+      - name: Build ciadpi
+        run: TARGETS=macos-arm64 MACOS_CC="clang -mmacosx-version-min=12.0" bash scripts/build-ciadpi.sh
+      - name: DMG
+        run: ./gradlew -Perkin.desktopOnly :desktop:packageDmg --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: desktop/build/compose/binaries/main/dmg/*.dmg
+          retention-days: 14
+
+      - name: Desktop tests
+        if: ${{ !cancelled() }}
+        run: ERKIN_TEST_BIN_DIR="$PWD/$BIN_DIR" ./gradlew -Perkin.desktopOnly :desktop:test --no-daemon --continue
+
+      - name: Install the launchd service
+        id: service
+        if: ${{ !cancelled() }}
+        run: |
+          sudo "$BIN_DIR/erkin-service" install
+          ls -la "$SERVICE_DIR"
+          sudo launchctl print "$SERVICE_TARGET" | head -n 40
+      - name: The tunnel routes each app to its channel
+        if: ${{ !cancelled() && steps.service.outcome == 'success' }}
+        run: |
+          ERKIN_TEST_TUN=1 ./gradlew -Perkin.desktopOnly :desktop:test --tests '*MacTunnelTest' --rerun --no-daemon
+          ! grep -q '<skipped' desktop/build/test-results/test/TEST-io.github.yulbax.erkin.desktop.MacTunnelTest.xml
+      - name: The service sleeps when idle and wakes on connect
+        if: ${{ !cancelled() && steps.service.outcome == 'success' }}
+        run: |
+          sleep 15
+          ! pgrep -x erkin-service
+          printf '{"id":1,"op":"hello"}\n' | (cat; sleep 5) | nc -U "$SERVICE_DIR/erkin.sock" | tee hello.json
+          grep -q '"ok":true' hello.json
+      - name: Launch the app from the DMG
+        if: ${{ !cancelled() }}
+        run: |
+          mount="$(hdiutil attach -nobrowse desktop/build/compose/binaries/main/dmg/*.dmg | awk -F'\t' '/\/Volumes\// { print $NF }')"
+          cp -R "$mount/ERKIN.app" /Applications/
+          hdiutil detach "$mount"
+          codesign --verify --deep --strict --verbose=2 /Applications/ERKIN.app || true
+          ls -la /Applications/ERKIN.app/Contents/app/resources
+          /Applications/ERKIN.app/Contents/MacOS/ERKIN > app.log 2>&1 &
+          sleep 30
+          screencapture -x screenshot.png
+          cat app.log
+          pgrep -f /Applications/ERKIN.app/Contents/MacOS/ERKIN
+      - name: Logs
+        if: ${{ !cancelled() }}
+        run: |
+          tail -n 80 "$HOME/Library/Application Support/ERKIN/"*.log || true
+          sudo cat "$SERVICE_DIR/service.log" || true
+          sudo tail -n 100 "$SERVICE_DIR/core.log" || true
+      - name: Uninstall the launchd service
+        if: ${{ !cancelled() && steps.service.outcome == 'success' }}
+        run: |
+          pkill -f /Applications/ERKIN.app/Contents/MacOS/ERKIN || true
+          sudo /Library/PrivilegedHelperTools/erkin-service/erkin-service uninstall
+          ! sudo launchctl print "$SERVICE_TARGET" >/dev/null 2>&1
+          [ ! -e /Library/LaunchDaemons/io.github.yulbax.erkin.service.plist ]
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-checks
+          path: |
+            screenshot.png
+            app.log
+            desktop/build/reports/tests
+          retention-days: 7

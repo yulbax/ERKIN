@@ -43,6 +43,7 @@ import io.github.yulbax.erkin.util.VpnLauncher
 import io.github.yulbax.erkin.vpn.BackgroundRefresher
 import io.github.yulbax.erkin.vpn.VpnController
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import io.github.yulbax.erkin.vpn.mihomo.DesktopOs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +53,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import org.jetbrains.skia.Image
 import org.koin.core.context.startKoin
+import java.awt.Desktop
+import java.awt.desktop.AppReopenedListener
 import kotlin.concurrent.thread
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -69,6 +72,9 @@ fun main() {
         showStartupMessage(StartupMessage.DATA_TOO_NEW)
         instance.release()
         return
+    }
+    if (desktopSystem.desktopOs == DesktopOs.MACOS) {
+        Desktop.getDesktop().addAppEventListener(AppReopenedListener { activations.trySend(Unit) })
     }
     val upgrading = DesktopPaths.database.isFile
 

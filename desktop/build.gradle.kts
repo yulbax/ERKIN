@@ -14,7 +14,14 @@ val buildHash = runCatching {
     providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.get().trim()
 }.getOrDefault("")
 
-val hostOs = if (System.getProperty("os.name").startsWith("Windows")) "windows" else "linux"
+val hostOs = System.getProperty("os.name").let { name ->
+    when {
+        name.startsWith("Windows") -> "windows"
+        name.startsWith("Mac") -> "macos"
+        else -> "linux"
+    }
+}
+val macArch = if (System.getProperty("os.arch") == "aarch64") "arm64" else "amd64"
 val desktopOs = providers.gradleProperty("erkin.desktopOs").getOrElse(hostOs)
 
 val portableMarker = "app/portable"
@@ -103,7 +110,7 @@ object WindowsSdk {
     }
 }
 
-fun registerBundledBinaries(os: String, executableSuffix: String) = tasks.register("prepare${os.replaceFirstChar { it.uppercase() }}Binaries") {
+fun registerBundledBinaries(os: String, executableSuffix: String) = tasks.register("prepare${os.split('-').joinToString("") { it.replaceFirstChar(Char::uppercase) }}Binaries") {
     group = "distribution"
     description = "Bundles erkin-service built by scripts/build-service.sh and ciadpi built by scripts/build-ciadpi.sh for $os."
     val coreNames = listOf("erkin-service$executableSuffix", "ciadpi$executableSuffix", "mihomo-LICENSE.txt")
@@ -126,6 +133,8 @@ val prepareWindowsBinaries = registerBundledBinaries(os = "windows", executableS
 
 val prepareLinuxBinaries = registerBundledBinaries(os = "linux", executableSuffix = "")
 
+val prepareMacosBinaries = registerBundledBinaries(os = "macos-$macArch", executableSuffix = "")
+
 val prepareBundledFonts = tasks.register<Sync>("prepareBundledFonts") {
     from(project.file("fonts"))
     into(bundledResourcesDir.map { it.dir("common/fonts") })
@@ -145,7 +154,7 @@ compose.desktop {
         }
 
         nativeDistributions {
-            targetFormats(TargetFormat.Msi)
+            targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "ERKIN"
             packageVersion = appVersion
             vendor = "yulbax"
@@ -161,12 +170,31 @@ compose.desktop {
                 perUserInstall = false
                 upgradeUuid = "85e5f814-d069-44e8-9991-526d02154e62"
             }
+
+            macOS {
+                iconFile.set(project.file("icons/erkin.icns"))
+                bundleID = "io.github.yulbax.erkin"
+                dockName = "ERKIN"
+                minimumSystemVersion = "12.0"
+            }
         }
     }
 }
 
-if (System.getProperty("os.name").startsWith("Linux")) {
+if (hostOs == "linux") {
     tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(prepareLinuxBinaries) }
+}
+
+if (hostOs == "macos") {
+    tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(prepareMacosBinaries) }
+    val resources = layout.buildDirectory.dir("compose/binaries/main/app/ERKIN.app/Contents/app/resources")
+    tasks.matching { it.name == "createDistributable" }.configureEach {
+        doLast {
+            listOf("erkin-service", "ciadpi").map { resources.get().file(it).asFile }.forEach { binary ->
+                check(binary.setExecutable(true, false)) { "Could not make $binary executable" }
+            }
+        }
+    }
 }
 
 if (System.getProperty("os.name").startsWith("Windows")) {
@@ -305,7 +333,7 @@ enum class NativeTarget(
     LINUX(
         id = "linux",
         executableSuffix = "",
-        distributionAppPath = "lib/app",
+        distributionAppPath = "ERKIN/lib/app",
         nativeImageLauncher = "native-image",
         sqliteEntry = "natives/linux_x64/libsqliteJni.so",
         graalvmFiles = listOf("lib/libjawt.so" to "", "lib/libjawt.so" to "lib"),
@@ -314,7 +342,7 @@ enum class NativeTarget(
     WINDOWS(
         id = "windows",
         executableSuffix = ".exe",
-        distributionAppPath = "app",
+        distributionAppPath = "ERKIN/app",
         nativeImageLauncher = "native-image.cmd",
         sqliteEntry = "natives/windows_x64/sqliteJni.dll",
         graalvmFiles = listOf("bin/jawt.dll" to "bin", "lib/fontconfig.bfc" to "lib"),
@@ -323,6 +351,15 @@ enum class NativeTarget(
             "-H:NativeLinkerOption=/SUBSYSTEM:WINDOWS",
             "-H:NativeLinkerOption=/ENTRY:mainCRTStartup"
         )
+    ),
+    MACOS(
+        id = "macos",
+        executableSuffix = "",
+        distributionAppPath = "ERKIN.app/Contents/app",
+        nativeImageLauncher = "native-image",
+        sqliteEntry = "natives/osx_arm64/libsqliteJni.dylib",
+        graalvmFiles = listOf("lib/libjawt.dylib" to "lib"),
+        extraArguments = emptyList()
     );
 
     val javaExecutable get() = "bin/java$executableSuffix"
@@ -330,7 +367,7 @@ enum class NativeTarget(
 
 val nativeTarget = NativeTarget.entries.first { it.id == desktopOs }
 val graalvmHome = providers.gradleProperty("erkin.graalvm").orElse(providers.environmentVariable("GRAALVM_HOME"))
-val distributionLibDir = layout.buildDirectory.dir("compose/binaries/main/app/ERKIN/${nativeTarget.distributionAppPath}")
+val distributionLibDir = layout.buildDirectory.dir("compose/binaries/main/app/${nativeTarget.distributionAppPath}")
 val distributionJars = fileTree(distributionLibDir) { include("*.jar") }
 val nativeConfigDir = layout.projectDirectory.dir("native/$desktopOs")
 val nativeImageDir = layout.buildDirectory.dir("native/image")
