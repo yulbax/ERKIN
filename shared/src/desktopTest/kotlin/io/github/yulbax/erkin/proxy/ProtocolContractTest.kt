@@ -303,6 +303,11 @@ class ProtocolContractTest {
                     "?congestion_control=bbr&udp_relay_mode=native&alpn=h3&sni=tu.example.net#Tallinn"
             ),
             ProxyProtocol.ANYTLS to listOf("anytls://secret@at.example.org:443/?sni=at.example.org&insecure=1#Riga"),
+            ProxyProtocol.NAIVE to listOf(
+                "naive+https://alice:secret@nv.example.org:443?padding=true#Porto",
+                "naive+quic://alice:secret@nv.example.org:8443?sni=cdn.example.org&insecure-concurrency=2" +
+                    "&extra-headers=X-One%3A%20a%0D%0AX-Two%3A%20b&uot=1&udp-over-tcp-version=2#Braga"
+            ),
             ProxyProtocol.SOCKS5 to listOf(
                 "socks5://alice:secret@203.0.113.7:1080#Vilnius",
                 "socks://" + Base64.getEncoder().encodeToString("alice:secret".toByteArray()) + "@203.0.113.8:1080#Minsk"

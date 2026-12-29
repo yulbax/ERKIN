@@ -12,8 +12,6 @@ import kotlinx.serialization.json.putJsonObject
 
 object Shadowsocks : LinkHandler {
     private const val DEFAULT_PORT = 8388
-    private const val UDP_OVER_TCP = "udp-over-tcp"
-    private const val UDP_OVER_TCP_VERSION = "udp-over-tcp-version"
 
     override val coreType = "ss"
     override val schemes: List<String> = listOf("ss")
@@ -44,10 +42,7 @@ object Shadowsocks : LinkHandler {
             put("cipher", method)
             put("password", password)
             link.query["plugin"]?.takeIf { it.isNotEmpty() }?.let { putPlugin(it) }
-            if (link.query.enabled("uot") || link.query.enabled(UDP_OVER_TCP)) {
-                put(UDP_OVER_TCP, true)
-                link.query[UDP_OVER_TCP_VERSION]?.toIntOrNull()?.let { put(UDP_OVER_TCP_VERSION, it) }
-            }
+            udpOverTcp(link.query)
         }
         return ParsedLink(link.name ?: host, descriptor)
     }

@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.proxy.protocol
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 import io.github.yulbax.erkin.proxy.ShareLink
+import io.github.yulbax.erkin.util.redactSensitiveData
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -40,6 +41,30 @@ class NewProtocolsTest {
         assertEquals("secret", proxy.text("password"))
         assertEquals("cdn.example.org", proxy.text("sni"))
         assertEquals("chrome", proxy.text("client-fingerprint"))
+    }
+
+    @Test
+    fun naiveCarriesUdpOnlyWhenTheServerTakesItOverTcp() {
+        val plain = parse("naive+https://alice:s%40cret@nv.example.org#N", ProxyProtocol.NAIVE)
+        assertEquals("https", plain.text("protocol"))
+        assertEquals("443", plain.text("port"))
+        assertEquals("alice", plain.text("username"))
+        assertEquals("s@cret", plain.text("password"))
+        assertEquals("false", plain.text("udp"))
+        assertNull(plain["udp-over-tcp"])
+
+        val quic = parse("naive+quic://alice:secret@nv.example.org:8443?uot=1&extra-headers=X-One%3A%20a#N", ProxyProtocol.NAIVE)
+        assertEquals("quic", quic.text("protocol"))
+        assertEquals("true", quic.text("udp"))
+        assertEquals("true", quic.text("udp-over-tcp"))
+        assertEquals("X-One: a", quic.text("extra-headers"))
+    }
+
+    @Test
+    fun naiveLinksAreHiddenInLogs() {
+        listOf("naive+https", "naive+quic").forEach { scheme ->
+            assertFalse(redactSensitiveData("failed: $scheme://alice:secret@nv.example.org#N").contains("secret"))
+        }
     }
 
     @Test

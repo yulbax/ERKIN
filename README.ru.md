@@ -84,8 +84,8 @@ Flatpak обновляется средствами Flatpak из репозит�
 ### Серверы
 
 - **Протоколы.** VLESS, VMess, Trojan, Shadowsocks (с obfs и v2ray-plugin, UDP over TCP),
-  ShadowsocksR, Hysteria, Hysteria2 (с port hopping), TUIC, AnyTLS, mieru, SSH, прокси SOCKS5,
-  HTTP и HTTPS, WireGuard, AmneziaWG и OpenVPN. Серверы Snell, sudoku, MASQUE, TrustTunnel,
+  ShadowsocksR, Hysteria, Hysteria2 (с port hopping), TUIC, AnyTLS, Naive, mieru, SSH, прокси
+  SOCKS5, HTTP и HTTPS, WireGuard, AmneziaWG и OpenVPN. Серверы Snell, sudoku, MASQUE, TrustTunnel,
   ShadowQUIC и GOST relay добавляются через подписки Clash/mihomo.
 - **Транспорты.** TCP, WebSocket, gRPC, HTTP/2, HTTPUpgrade и XHTTP, с TLS / Reality и
   настраиваемым отпечатком uTLS.

@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.proxy
 
+import io.github.yulbax.erkin.proxy.protocol.NaiveTransport
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -13,6 +14,7 @@ private enum class SingBoxType(val wire: String) {
     HYSTERIA("hysteria"),
     TUIC("tuic"),
     ANYTLS("anytls"),
+    NAIVE("naive"),
     SOCKS("socks"),
     HTTP("http"),
     SSH("ssh"),
@@ -101,6 +103,16 @@ internal object SingBoxJsonReader : FormatReader {
                 name = name
             )
             SingBoxType.ANYTLS -> shareLinkText("anytls", host, port, user = item.text("password"), query = quicQuery, name = name)
+            SingBoxType.NAIVE -> shareLinkText(
+                (if (item.bool("quic")) NaiveTransport.QUIC else NaiveTransport.HTTPS).scheme,
+                host, port, item.text("username"), item.text("password"),
+                query = mapOf(
+                    "sni" to tls?.text("server_name"),
+                    "insecure-concurrency" to item.int("insecure_concurrency")?.toString(),
+                    "extra-headers" to naiveHeaders(item)
+                ) + udpOverTcp(item).query(),
+                name = name
+            )
             SingBoxType.SOCKS -> shareLinkText("socks5", host, port, item.text("username"), item.text("password"), name = name)
             SingBoxType.HTTP -> shareLinkText(
                 if (tls.isEnabled()) "https" else "http", host, port, item.text("username"), item.text("password"), name = name
@@ -131,6 +143,10 @@ internal object SingBoxJsonReader : FormatReader {
             mtu = item.int("mtu"),
             name = name
         )
+    }
+
+    private fun naiveHeaders(item: JsonObject): String? = item.obj("extra_headers")?.let { headers ->
+        headers.keys.flatMap { name -> headers.texts(name).map { "$name: $it" } }.joinToString("\r\n")
     }
 
     private fun JsonObject?.isEnabled(): Boolean = this?.bool("enabled") == true

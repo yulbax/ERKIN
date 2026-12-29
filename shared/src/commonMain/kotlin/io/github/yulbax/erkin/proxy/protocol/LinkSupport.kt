@@ -142,6 +142,17 @@ internal fun Map<String, String>.enabled(key: String): Boolean = this[key]?.lowe
 
 internal fun Map<String, String>.insecure(): Boolean = INSECURE_KEYS.any(::enabled)
 
+private const val UDP_OVER_TCP = "udp-over-tcp"
+private const val UDP_OVER_TCP_VERSION = "udp-over-tcp-version"
+
+internal fun Map<String, String>.wantsUdpOverTcp(): Boolean = enabled("uot") || enabled(UDP_OVER_TCP)
+
+internal fun JsonObjectBuilder.udpOverTcp(query: Map<String, String>) {
+    if (!query.wantsUdpOverTcp()) return
+    put(UDP_OVER_TCP, true)
+    query[UDP_OVER_TCP_VERSION]?.toIntOrNull()?.let { put(UDP_OVER_TCP_VERSION, it) }
+}
+
 @OptIn(ExperimentalEncodingApi::class)
 internal fun decodeBase64Lenient(input: String): String? {
     val normalized = input.trim()

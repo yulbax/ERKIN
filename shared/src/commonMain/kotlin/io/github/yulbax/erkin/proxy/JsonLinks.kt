@@ -143,6 +143,11 @@ internal fun vmessLink(name: String?, host: String, port: Int, id: String, alter
 
 internal data class UdpOverTcp(val version: Int?)
 
+internal fun UdpOverTcp?.query(): Map<String, String?> = mapOf(
+    "uot" to this?.let { "1" },
+    "udp-over-tcp-version" to this?.version?.toString()
+)
+
 internal fun shadowsocksLink(
     host: String,
     port: Int,
@@ -155,11 +160,7 @@ internal fun shadowsocksLink(
 ): String {
     val credentials = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode("$method:$password".encodeToByteArray())
     val pluginSpec = listOfNotNull(plugin, pluginOpts).filter { it.isNotEmpty() }.joinToString(";")
-    val query = mapOf(
-        "plugin" to pluginSpec,
-        "uot" to udpOverTcp?.let { "1" },
-        "udp-over-tcp-version" to udpOverTcp?.version?.toString()
-    )
+    val query = mapOf("plugin" to pluginSpec) + udpOverTcp.query()
     return shareLinkText("ss", host, port, user = credentials, query = query, name = name)
 }
 

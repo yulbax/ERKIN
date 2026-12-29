@@ -86,8 +86,8 @@ The Flatpak is updated by Flatpak from the ERKIN repository.
 ### Servers
 
 - **Protocols.** VLESS, VMess, Trojan, Shadowsocks (with obfs and v2ray-plugin,
-  UDP over TCP), ShadowsocksR, Hysteria, Hysteria2 (with port hopping), TUIC, AnyTLS, mieru,
-  SSH, SOCKS5, HTTP and HTTPS proxies, WireGuard, AmneziaWG and OpenVPN. Snell, sudoku,
+  UDP over TCP), ShadowsocksR, Hysteria, Hysteria2 (with port hopping), TUIC, AnyTLS, Naive,
+  mieru, SSH, SOCKS5, HTTP and HTTPS proxies, WireGuard, AmneziaWG and OpenVPN. Snell, sudoku,
   MASQUE, TrustTunnel, ShadowQUIC and GOST relay servers come in through Clash/mihomo
   subscriptions.
 - **Transports.** TCP, WebSocket, gRPC, HTTP/2, HTTPUpgrade and XHTTP, with TLS /

@@ -228,7 +228,7 @@
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="add_server">Add server</string>
-    <string name="add_server_instructions">Paste a share link (vmess, vless, ss, trojan, hysteria2, tuic, anytls, socks5, https, amneziawg) or a subscription URL, or pick a config file (WireGuard, AmneziaWG, OpenVPN).</string>
+    <string name="add_server_instructions">Paste a share link (vmess, vless, ss, trojan, hysteria2, tuic, anytls, naive, socks5, https, amneziawg) or a subscription URL, or pick a config file (WireGuard, AmneziaWG, OpenVPN).</string>
     <string name="from_file">From file</string>
     <string name="qr_code">QR code</string>
     <string name="paste">Paste</string>

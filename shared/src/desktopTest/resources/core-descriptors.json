@@ -256,6 +256,35 @@
         }
     },
     {
+        "wire": "naive",
+        "proxy": {
+            "type": "naive",
+            "server": "nv.example.org",
+            "port": 443,
+            "udp": false,
+            "username": "alice",
+            "password": "secret",
+            "protocol": "https"
+        }
+    },
+    {
+        "wire": "naive",
+        "proxy": {
+            "type": "naive",
+            "server": "nv.example.org",
+            "port": 8443,
+            "udp": true,
+            "username": "alice",
+            "password": "secret",
+            "protocol": "quic",
+            "sni": "cdn.example.org",
+            "insecure-concurrency": 2,
+            "extra-headers": "X-One: a\r\nX-Two: b",
+            "udp-over-tcp": true,
+            "udp-over-tcp-version": 2
+        }
+    },
+    {
         "wire": "openvpn",
         "proxy": {
             "type": "openvpn",

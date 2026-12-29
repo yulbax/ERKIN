@@ -3,7 +3,7 @@ package io.github.yulbax.erkin.util
 import io.github.yulbax.erkin.proxy.ProxyProtocol
 
 private val SENSITIVE_URI = Regex(
-    "(?i)\\b(https?|${ProxyProtocol.allSchemes.joinToString("|")})://[^\\s)\\]}]+"
+    "(?i)\\b(https?|${ProxyProtocol.allSchemes.joinToString("|", transform = Regex::escape)})://[^\\s)\\]}]+"
 )
 private val SENSITIVE_JSON_FIELD = Regex(
     """(?i)("(?:password|uuid|token|authorization|private_key)"\s*:\s*")(?:\\.|[^"\\])*(")"""

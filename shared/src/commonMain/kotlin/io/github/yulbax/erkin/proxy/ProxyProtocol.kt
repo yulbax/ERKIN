@@ -7,6 +7,7 @@ import io.github.yulbax.erkin.proxy.protocol.Https
 import io.github.yulbax.erkin.proxy.protocol.Hysteria
 import io.github.yulbax.erkin.proxy.protocol.Hysteria2
 import io.github.yulbax.erkin.proxy.protocol.Mieru
+import io.github.yulbax.erkin.proxy.protocol.Naive
 import io.github.yulbax.erkin.proxy.protocol.OpenVpn
 import io.github.yulbax.erkin.proxy.protocol.Shadowsocks
 import io.github.yulbax.erkin.proxy.protocol.Socks
@@ -36,6 +37,7 @@ enum class ProxyProtocol(val wire: String, val handler: ProtocolHandler) {
     WIREGUARD("wireguard", WireGuard),
     TUIC("tuic", Tuic),
     ANYTLS("anytls", AnyTls),
+    NAIVE("naive", Naive),
     SOCKS5("socks5", Socks),
     HTTPS("https", Https),
     HTTP("http", Http),

@@ -26,6 +26,16 @@ class JsonSubscriptionsTest {
     }
 
     @Test
+    fun readsSingBoxNaiveServers() {
+        val body = """{"outbounds":[{"type":"naive","tag":"N","server":"n.example.com","server_port":443,"username":"u","password":"p",
+            "quic":true,"insecure_concurrency":2,"udp_over_tcp":true,"extra_headers":{"X-One":"a","X-Two":["b"]},
+            "tls":{"enabled":true,"server_name":"cdn.example.com"}}]}"""
+        val link = "naive+quic://u:p@n.example.com:443?sni=cdn.example.com&insecure-concurrency=2&extra-headers=X-One%3A%20a%0D%0AX-Two%3A%20b&uot=1#N"
+
+        assertEquals(LinkParser.parse(link)?.proxy, SubscriptionParser.parseBody(body).single().proxy)
+    }
+
+    @Test
     fun readsSingBoxOutboundArrays() {
         val body = """[{"type":"socks","tag":"S","server":"s.example.com","server_port":1080,"username":"u","password":"p"},
             {"type":"http","tag":"H","server":"h.example.com","server_port":443,"tls":{"enabled":true}}]"""
