@@ -97,6 +97,29 @@ class MihomoConfigBuilderTest {
     }
 
     @Test
+    fun udpOfARouteToAServerWithoutUdpIsBlockedInsteadOfLeavingTheVpn() {
+        val naive = EngineProxy("p1", """{"type":"naive","server":"a.example","port":443,"udp":false}""")
+        val engine = EngineConfig(
+            listOf(naive), "p1", listOf("org.dpi"), listOf("org.vpn"), listOf("org.dpi", "org.vpn"), 1081, NetworkOptions(),
+            rules = listOf(plain(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN))),
+            newApps = ConnectionType.VPN
+        )
+        assertEquals(
+            listOf(
+                "IN-NAME,probe-in,p1",
+                "DOMAIN,a.example,p1",
+                "DOMAIN,a.example,REJECT",
+                "PROCESS-NAME,org.dpi,byedpi",
+                "PROCESS-NAME,org.vpn,p1",
+                "PROCESS-NAME,org.vpn,REJECT",
+                "MATCH,p1",
+                "MATCH,REJECT"
+            ),
+            Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject.allRules()
+        )
+    }
+
+    @Test
     fun blockedAppsAreRejectedBeforeUserRules() {
         val engine = engine(
             listOf(vless), "p1", emptyList(), listOf("org.vpn"),
@@ -758,9 +781,17 @@ class MihomoConfigBuilderTest {
 
     private fun plain(rule: RoutingRule) = AppliedRule(rule, listOf(RulePart.Plain(rule.match, rule.value)))
 
-    private fun JsonObject.rules(): List<String> = getValue("rules").jsonArray.map { it.jsonPrimitive.content }
+    private fun JsonObject.allRules(): List<String> = getValue("rules").jsonArray.map { it.jsonPrimitive.content }
+
+    private fun JsonObject.rules(): List<String> = allRules().let { all ->
+        all.filterIndexed { index, rule -> index == 0 || rule != udpFallbackOf(all[index - 1]) }
+    }
+
+    private fun udpFallbackOf(rule: String): String? =
+        SERVER_TARGET.find(rule)?.takeUnless { rule.startsWith("IN-NAME") }?.let { rule.replaceRange(it.range, ",REJECT") }
 
     private companion object {
+        val SERVER_TARGET = Regex(",[pg]\\d+(?=,no-resolve$|$)")
         val PROBE = ProbeInbound(2080, "u", "p")
         val AWG_IPV4_ONLY = """
             [Interface]

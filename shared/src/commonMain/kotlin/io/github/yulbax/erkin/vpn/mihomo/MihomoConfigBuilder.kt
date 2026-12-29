@@ -95,6 +95,7 @@ object MihomoConfigBuilder {
     private const val RULE_LIST_FORMAT = "mrs"
     private const val BALANCER_CHECK_INTERVAL_S = 60
     private const val FASTEST_TOLERANCE_MS = 50
+    private val SERVERLESS_TARGETS = setOf(DIRECT, REJECT, BYEDPI_PROXY)
     private val BLOCK_QUIC_RULE = "AND,((NETWORK,UDP),(DST-PORT,443)),$REJECT"
     private val LOCAL_DOMAINS = listOf("+.lan", "+.local", "+.localdomain", "+.home.arpa", "+.internal", "localhost")
     private val CONNECTIVITY_CHECK_DOMAINS = listOf("+.msftncsi.com", "+.msftconnecttest.com")
@@ -290,7 +291,7 @@ object MihomoConfigBuilder {
                             SubscriptionTarget.BLOCK -> REJECT
                         }
                         val condition = rule.conditionWith { SubscriptionRules.providerName(applied.groupId, it) }
-                        add((listOf(condition, target) + rule.options).joinToString(SubscriptionRule.TOKEN_SEPARATOR))
+                        addRoute(condition, target, rule.options)
                     }
                 }
                 if (desktop != null) {
@@ -307,7 +308,7 @@ object MihomoConfigBuilder {
                     processRules(PROCESS_NAME, vpnPackages, platform, vpnTargetOf)
                     processRules(PROCESS_NAME, engine.directPackages, platform) { DIRECT }
                 }
-                add("MATCH,$defaultTarget")
+                addRoute("MATCH", defaultTarget)
             }
         }
         return json.encodeToString(JsonObject.serializer(), config)
@@ -320,6 +321,13 @@ object MihomoConfigBuilder {
         put("path", RuleLists.path(url, kind))
     }
 
+    private fun JsonArrayBuilder.addRoute(condition: String, target: String, options: List<String> = emptyList()) {
+        val udpFallback = REJECT.takeIf { target !in SERVERLESS_TARGETS }
+        listOfNotNull(target, udpFallback).forEach { outbound ->
+            add((listOf(condition, outbound) + options).joinToString(SubscriptionRule.TOKEN_SEPARATOR))
+        }
+    }
+
     private fun JsonArrayBuilder.addRule(
         applied: AppliedRule,
         target: String,
@@ -328,9 +336,9 @@ object MihomoConfigBuilder {
         val app = applied.rule.app
         applied.conditions.forEach { condition ->
             if (app == null) {
-                add("$condition,$target")
+                addRoute(condition, target)
             } else {
-                add("AND,(${appCondition(app, platform)},($condition)),$target")
+                addRoute("AND,(${appCondition(app, platform)},($condition))", target)
             }
         }
     }
@@ -382,7 +390,7 @@ object MihomoConfigBuilder {
     ) {
         apps.forEach { app ->
             val kind = if (WILDCARD in app && type == PROCESS_PATH) PROCESS_PATH_WILDCARD else type
-            platform.processIds(app).forEach { add("$kind,$it,${target(app)}") }
+            platform.processIds(app).forEach { addRoute("$kind,$it", target(app)) }
         }
     }
 
