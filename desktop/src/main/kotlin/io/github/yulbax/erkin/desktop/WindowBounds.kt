@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
@@ -51,7 +52,7 @@ data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int)
 }
 
 object WindowMemory {
-    private val DEFAULT_SIZE = DpSize(440.dp, 860.dp)
+    val DEFAULT_SIZE = DpSize(960.dp, 700.dp)
     private const val SAVE_DELAY_MS = 500L
 
     private val file: File = DesktopPaths.windowFile
@@ -59,7 +60,7 @@ object WindowMemory {
     fun initialState(): WindowState {
         val restored = load()?.restoredOn(screens())
         return WindowState(
-            position = restored?.position?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition.PlatformDefault,
+            position = restored?.position?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition.Aligned(Alignment.Center),
             size = restored?.size?.let { DpSize(it.width.dp, it.height.dp) } ?: DEFAULT_SIZE
         )
     }

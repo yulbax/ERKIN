@@ -2,8 +2,10 @@ package io.github.yulbax.erkin.ui.screens
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +28,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import io.github.yulbax.erkin.ui.components.SwipeableSnackbarHost
@@ -44,11 +47,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -95,7 +102,7 @@ import androidx.compose.ui.graphics.Color
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
-    topBarFrame: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
+    windowDragArea: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     topBarActions: @Composable RowScope.() -> Unit = {},
     updates: UpdateViewModel = koinViewModel()
 ) {
@@ -107,7 +114,6 @@ fun MainScreen(
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val menuButton = remember { FocusRequester() }
-    ReturnFocusFromDrawer(drawerState, menuButton)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val showMessage: (String) -> Unit = { message ->
@@ -134,155 +140,184 @@ fun MainScreen(
         if (currentRoute != null && !onAppsScreen) appsViewModel.stopSelecting()
     }
 
+    val pinned = PinnedMenu.fits(windowSize())
+    LaunchedEffect(pinned) {
+        if (pinned) drawerState.snapTo(DrawerValue.Closed)
+    }
+    if (!pinned) ReturnFocusFromDrawer(drawerState, menuButton)
+    val menu: @Composable () -> Unit = {
+        MenuSections(currentRoute, if (pinned) Modifier.height(PinnedMenu.ROW_HEIGHT) else Modifier) { screen ->
+            if (!pinned) scope.launch { drawerState.close() }
+            navController.navigateToScreen(screen)
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = drawerSwipeToOpen || drawerState.isOpen,
+        gesturesEnabled = !pinned && (drawerSwipeToOpen || drawerState.isOpen),
         drawerContent = {
-            val navigate: (Screen) -> Unit = { screen ->
-                scope.launch { drawerState.close() }
-                navController.navigateToScreen(screen)
-            }
-            ModalDrawerSheet(drawerState) {
-                BoxWithConstraints {
-                    ScrollableColumn(
-                        contentModifier = Modifier.heightIn(min = maxHeight)
-                    ) {
-                        Spacer(Modifier.height(12.dp))
-                        primaryNavPages.forEach { screen ->
-                            DrawerItem(
-                                screen = screen,
-                                selected = currentRoute == screen.route,
-                                onClick = { navigate(screen) }
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
-                        )
-                        secondaryNavPages.forEach { screen ->
-                            DrawerItem(
-                                screen = screen,
-                                selected = currentRoute == screen.route,
-                                onClick = { navigate(screen) }
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                    }
-                }
-            }
+            ModalDrawerSheet(drawerState) { if (!pinned) menu() }
         }
     ) {
-        Scaffold(
-            snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
-            topBar = {
-                topBarFrame {
-                    val selecting = (appsMode as? AppsMode.Selecting)?.takeIf { onAppsScreen }
-                    if (selecting != null) {
-                        AppsSelectionBar(
-                            count = selecting.packages.size,
-                            onCancel = appsViewModel::stopSelecting,
-                            onSelectAll = appsViewModel::selectAllVisible,
-                            actions = topBarActions
-                        )
-                    } else TopAppBar(
-                        title = {
-                            if (onAppsScreen) {
-                                AppSearchBar(
-                                    query = appsViewModel.appSearch.query,
-                                    onQueryChange = appsViewModel.appSearch::search,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp),
-                                    trailing = {
-                                        IconButton(
-                                            onClick = { appsViewModel.startSelecting() },
-                                            modifier = Modifier.padding(end = 1.5.dp)
-                                        ) {
-                                            Icon(Icons.Filled.Checklist, contentDescription = stringResource(Res.string.apps_select_cd))
+        Row(Modifier.fillMaxSize()) {
+            if (pinned) windowDragArea {
+                PermanentDrawerSheet(
+                    modifier = Modifier.width(PinnedMenu.WIDTH),
+                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) { menu() }
+            }
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                snackbarHost = { SwipeableSnackbarHost(snackbarHostState) },
+                topBar = {
+                    windowDragArea {
+                        val selecting = (appsMode as? AppsMode.Selecting)?.takeIf { onAppsScreen }
+                        if (selecting != null) {
+                            AppsSelectionBar(
+                                count = selecting.packages.size,
+                                onCancel = appsViewModel::stopSelecting,
+                                onSelectAll = appsViewModel::selectAllVisible,
+                                actions = topBarActions
+                            )
+                        } else TopAppBar(
+                            title = {
+                                if (onAppsScreen) {
+                                    AppSearchBar(
+                                        query = appsViewModel.appSearch.query,
+                                        onQueryChange = appsViewModel.appSearch::search,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp),
+                                        trailing = {
+                                            IconButton(
+                                                onClick = { appsViewModel.startSelecting() },
+                                                modifier = Modifier.padding(end = 1.5.dp)
+                                            ) {
+                                                Icon(Icons.Filled.Checklist, contentDescription = stringResource(Res.string.apps_select_cd))
+                                            }
                                         }
+                                    )
+                                } else {
+                                    Text(
+                                        text = stringResource(currentScreen.title),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                if (onSubPage) {
+                                    IconButton(onClick = { navController.popBackStack() }) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = stringResource(Res.string.back)
+                                        )
                                     }
-                                )
-                            } else {
-                                Text(
-                                    text = stringResource(currentScreen.title),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        },
-                        navigationIcon = {
-                            if (onSubPage) {
-                                IconButton(onClick = { navController.popBackStack() }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(Res.string.back)
-                                    )
+                                } else if (!pinned) {
+                                    IconButton(onClick = { scope.launch { drawerState.open() } }, modifier = Modifier.focusRequester(menuButton)) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Menu,
+                                            contentDescription = stringResource(Res.string.open_menu_cd)
+                                        )
+                                    }
                                 }
-                            } else {
-                                IconButton(onClick = { scope.launch { drawerState.open() } }, modifier = Modifier.focusRequester(menuButton)) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Menu,
-                                        contentDescription = stringResource(Res.string.open_menu_cd)
-                                    )
+                            },
+                            actions = {
+                                if (currentScreen == Screen.Main) {
+                                    foundUpdate?.let { UpdateButton(it.release.version.toString(), updates::showFound) }
                                 }
-                            }
-                        },
-                        actions = {
-                            if (currentScreen == Screen.Main) {
-                                foundUpdate?.let { UpdateButton(it.release.version.toString(), updates::showFound) }
-                            }
-                            if (currentScreen == Screen.About) {
-                                IconButton(onClick = { runCatching { uriHandler.openUri(REPOSITORY_URL) } }) {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.ic_github),
-                                        contentDescription = stringResource(Res.string.about_repository_cd),
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                                if (currentScreen == Screen.About) {
+                                    IconButton(onClick = { runCatching { uriHandler.openUri(REPOSITORY_URL) } }) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_github),
+                                            contentDescription = stringResource(Res.string.about_repository_cd),
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
                                 }
-                            }
-                            if (currentScreen == Screen.ByeDpi) {
-                                IconButton(onClick = { navController.navigate(Screen.SiteLists.route) }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Settings,
-                                        contentDescription = stringResource(Res.string.byedpi_site_lists)
-                                    )
+                                if (currentScreen == Screen.ByeDpi) {
+                                    IconButton(onClick = { navController.navigate(Screen.SiteLists.route) }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Settings,
+                                            contentDescription = stringResource(Res.string.byedpi_site_lists)
+                                        )
+                                    }
                                 }
-                            }
-                            if (currentScreen == Screen.Rules) {
-                                IconButton(onClick = { navController.navigate(Screen.RuleSets.route) }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Download,
-                                        contentDescription = stringResource(Res.string.rule_sets_title)
-                                    )
+                                if (currentScreen == Screen.Rules) {
+                                    IconButton(onClick = { navController.navigate(Screen.RuleSets.route) }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Download,
+                                            contentDescription = stringResource(Res.string.rule_sets_title)
+                                        )
+                                    }
                                 }
+                                if (currentScreen == Screen.Logs) LogsActions()
+                                topBarActions()
                             }
-                            if (currentScreen == Screen.Logs) LogsActions()
-                            topBarActions()
-                        }
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                CompositionLocalProvider(LocalMessages provides showMessage) {
+                    ErkinNavHost(
+                        navController = navController,
+                        appsViewModel = appsViewModel,
+                        updates = updates,
+                        vpnServers = VpnServersEntry(
+                            anyDown = serversInUse.anyDown(serverChoices),
+                            onOpen = { vpnServersOpen = true }.takeIf { serversInUse.bound.isNotEmpty() }
+                        ),
+                        modifier = Modifier.padding(innerPadding)
                     )
                 }
-            }
-        ) { innerPadding ->
-            CompositionLocalProvider(LocalMessages provides showMessage) {
-                ErkinNavHost(
-                    navController = navController,
-                    appsViewModel = appsViewModel,
-                    updates = updates,
-                    vpnServers = VpnServersEntry(
-                        anyDown = serversInUse.anyDown(serverChoices),
-                        onOpen = { vpnServersOpen = true }.takeIf { serversInUse.bound.isNotEmpty() }
-                    ),
-                    modifier = Modifier.padding(innerPadding)
+                if (vpnServersOpen) VpnServersSheet(
+                    viewModel = vpnServers,
+                    onDismiss = { vpnServersOpen = false },
+                    onOpenApp = { packageName ->
+                        appsViewModel.reveal(packageName)
+                        navController.navigateToScreen(Screen.Apps)
+                    }
                 )
+                UpdatePrompt(updates)
             }
-            if (vpnServersOpen) VpnServersSheet(
-                viewModel = vpnServers,
-                onDismiss = { vpnServersOpen = false },
-                onOpenApp = { packageName ->
-                    appsViewModel.reveal(packageName)
-                    navController.navigateToScreen(Screen.Apps)
-                }
+        }
+    }
+}
+
+object PinnedMenu {
+    val WIDTH = 280.dp
+    val ROW_HEIGHT = 48.dp
+    private val MIN_WINDOW = DpSize(640.dp, 480.dp)
+
+    fun fits(window: DpSize): Boolean = window.width >= MIN_WINDOW.width && window.height >= MIN_WINDOW.height
+}
+
+@Composable
+private fun windowSize(): DpSize = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+
+@Composable
+private fun MenuSections(currentRoute: String?, rowModifier: Modifier, onNavigate: (Screen) -> Unit) {
+    val items: @Composable (List<Screen>) -> Unit = { screens ->
+        screens.forEach { screen ->
+            DrawerItem(
+                screen = screen,
+                selected = currentRoute == screen.route,
+                onClick = { onNavigate(screen) },
+                modifier = rowModifier
             )
-            UpdatePrompt(updates)
+        }
+    }
+    BoxWithConstraints {
+        ScrollableColumn(
+            contentModifier = Modifier.heightIn(min = maxHeight)
+        ) {
+            Spacer(Modifier.height(12.dp))
+            items(primaryNavPages)
+            Spacer(Modifier.weight(1f))
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+            )
+            items(secondaryNavPages)
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -324,13 +359,13 @@ private fun ReturnFocusFromDrawer(drawerState: DrawerState, menuButton: FocusReq
 }
 
 @Composable
-private fun DrawerItem(screen: Screen, selected: Boolean, onClick: () -> Unit) {
+private fun DrawerItem(screen: Screen, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     NavigationDrawerItem(
         icon = { SourceIcon(screen.icon, contentDescription = null) },
         label = { Text(stringResource(screen.title)) },
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+        modifier = modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
     )
 }
 

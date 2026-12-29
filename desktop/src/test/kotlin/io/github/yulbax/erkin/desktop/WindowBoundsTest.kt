@@ -1,10 +1,13 @@
 package io.github.yulbax.erkin.desktop
 
+import androidx.compose.ui.unit.dp
+import io.github.yulbax.erkin.ui.screens.PinnedMenu
 import java.awt.Dimension
 import java.awt.Point
 import java.awt.Rectangle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WindowBoundsTest {
@@ -48,5 +51,12 @@ class WindowBoundsTest {
     fun theSizeStaysWithinTheWindowLimitsAndTheTallestScreen() {
         assertEquals(Dimension(WindowLimits.MAX_WIDTH, 1080), WindowBounds(0, 0, 2000, 3000).restoredOn(listOf(left)).size)
         assertEquals(WindowLimits.minimum, WindowBounds(0, 0, 10, 10).restoredOn(listOf(left)).size)
+    }
+
+    @Test
+    fun aNewWindowFitsTheSmallestScreenAndPinsTheMenu() {
+        assertTrue(PinnedMenu.fits(WindowMemory.DEFAULT_SIZE))
+        assertTrue(WindowMemory.DEFAULT_SIZE.width <= 1024.dp)
+        assertTrue(WindowMemory.DEFAULT_SIZE.height <= 768.dp - 48.dp)
     }
 }

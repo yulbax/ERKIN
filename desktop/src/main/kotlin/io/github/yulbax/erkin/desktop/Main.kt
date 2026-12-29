@@ -156,7 +156,7 @@ fun main() {
                 ERKINTheme(darkTheme = dark, palette = rememberPalette()) {
                     WindowFrame {
                         MainScreen(
-                            topBarFrame = { bar -> WindowDraggableArea { bar() } },
+                            windowDragArea = { content -> WindowDraggableArea { content() } },
                             topBarActions = {
                                 CaptionButtons(
                                     onMinimize = { if (tray.isAvailable) visible = false else state.isMinimized = true },

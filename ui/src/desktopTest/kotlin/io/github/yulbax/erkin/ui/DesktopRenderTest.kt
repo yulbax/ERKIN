@@ -267,7 +267,10 @@ class DesktopRenderTest {
     @Test
     fun rendersEveryScreenOnDesktop() {
         render("main", width = 420, height = 860) { MainScreen() }
-        render("main-wide", width = 1100, height = 700) { MainScreen() }
+        render("main-wide", width = 960, height = 700) { MainScreen() }
+        render("main-menu-one-column", width = 680, height = 780) { MainScreen() }
+        render("main-tv", width = 960, height = 540, dark = true) { MainScreen() }
+        render("main-phone-landscape", width = 860, height = 365) { MainScreen() }
         render("apps", width = 420, height = 860) { Apps() }
         render("byedpi", width = 420, height = 860) { ByeDpi() }
         render("settings", width = 420, height = 1400) { Settings() }

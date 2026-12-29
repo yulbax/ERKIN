@@ -47,7 +47,7 @@ import java.awt.Window
 
 object WindowLimits {
     val minimum = Dimension(360, 560)
-    const val MAX_WIDTH = 600
+    const val MAX_WIDTH = 1200
 
     fun clampWidth(window: Window, chrome: WindowChrome) {
         window.maximumSize = Dimension(MAX_WIDTH, Int.MAX_VALUE)

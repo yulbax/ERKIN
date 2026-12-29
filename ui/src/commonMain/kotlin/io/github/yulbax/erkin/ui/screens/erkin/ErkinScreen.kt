@@ -238,7 +238,7 @@ fun ErkinScreen(
     )
 
     BoxWithConstraints {
-        if (maxWidth > maxHeight) ErkinScreenLandscape(content) else ErkinScreenPortrait(content)
+        if (needsTwoColumns(maxWidth, maxHeight)) ErkinScreenLandscape(content) else ErkinScreenPortrait(content)
     }
 
     sheetId?.let { id ->
@@ -504,6 +504,10 @@ internal class ErkinScreenContent(
     val filtering: Boolean get() = !query.isNullOrBlank()
     val showsAppsHint: Boolean get() = ui.homeHintSeen && !connected && !ui.hasRoutedApps
 }
+
+internal fun needsTwoColumns(width: Dp, height: Dp): Boolean = height < ONE_COLUMN_HEIGHT && width > height
+
+private val ONE_COLUMN_HEIGHT = 560.dp
 
 @Composable
 private fun ErkinScreenPortrait(c: ErkinScreenContent) {
