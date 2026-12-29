@@ -15,4 +15,6 @@ val ServerEntity.kind: ServerKind
 
 val ServerEntity.isLink: Boolean get() = kind is ServerKind.Link
 
+val ServerEntity.protocolLabel: String? get() = type.takeIf { isLink && it.isNotEmpty() }
+
 fun ServerEntity.canJoinGroup(current: ServerGroupEntity?): Boolean = isLink && (current?.kind?.acceptsServers ?: true)

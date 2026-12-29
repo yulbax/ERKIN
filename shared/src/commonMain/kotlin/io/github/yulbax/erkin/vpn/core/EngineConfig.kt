@@ -42,6 +42,8 @@ enum class BalancerMode(val wire: String) {
     FASTEST("fastest"),
     IN_ORDER("order");
 
+    val usesOneServer: Boolean get() = this == FASTEST || this == IN_ORDER
+
     companion object {
         val DEFAULT = BY_SITE
 

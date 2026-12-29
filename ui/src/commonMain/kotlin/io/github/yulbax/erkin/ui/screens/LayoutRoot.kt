@@ -264,7 +264,7 @@ fun MainScreen(
                         updates = updates,
                         vpnServers = VpnServersEntry(
                             anyDown = serversInUse.anyDown(serverChoices),
-                            onOpen = { vpnServersOpen = true }.takeIf { serversInUse.bound.isNotEmpty() }
+                            onOpen = { vpnServersOpen = true }.takeIf { serversInUse.main != null }
                         ),
                         modifier = Modifier.padding(innerPadding)
                     )

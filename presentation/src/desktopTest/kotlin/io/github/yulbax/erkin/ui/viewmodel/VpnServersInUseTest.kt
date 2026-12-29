@@ -10,6 +10,8 @@ import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.server.ServerTree
+import io.github.yulbax.erkin.vpn.ExitCountry
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.GroupHealth
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.ProbeFailure
@@ -84,6 +86,18 @@ class VpnServersInUseTest {
         assertEquals(false, responds(ProbeResult.LoginRejected, up = false))
         assertNull(responds(null, up = false))
         assertNull(responds(ProbeResult.Answered(80), up = false))
+    }
+
+    @Test
+    fun theExitIsShownOnlyWhileTheChannelWorksAndHasOneServer() {
+        val exit = ExitCountry.Known("NL", "203.0.113.47")
+        val group = MainServerUse(main, ServerGroupEntity(id = GROUP, name = "Group"))
+        fun health(mode: BalancerMode) = MainServerHealth(up = true, country = exit, balancerMode = mode)
+
+        assertEquals(exit, MainServerUse(main).exit(health(BalancerMode.BY_SITE)))
+        assertEquals(ExitCountry.Unknown, MainServerUse(main).exit(MainServerHealth(up = false, country = exit)))
+        assertEquals(ExitCountry.Pending, MainServerUse(main).exit(MainServerHealth(up = false, country = ExitCountry.Pending)))
+        assertEquals(listOf(BalancerMode.FASTEST, BalancerMode.IN_ORDER), BalancerMode.entries.filter { group.exit(health(it)) == exit })
     }
 
     @Test

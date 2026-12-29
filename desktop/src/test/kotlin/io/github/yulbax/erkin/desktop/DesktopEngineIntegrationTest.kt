@@ -246,7 +246,7 @@ class DesktopEngineIntegrationTest {
             assertNotNull(runCatching { client.start(config, "", "", emptyList()) }.exceptionOrNull())
             assertLatencyTestWorks(client)
             val country = runBlocking { withTimeout(30.seconds) { SocksHealthProbe(ProbeUrls.BYEDPI).country(FakeEngine(socksPort, user, pass)) } }
-            assertEquals("country must resolve through the authenticated probe SOCKS", 2, country?.length)
+            assertEquals("country must resolve through the authenticated probe SOCKS", 2, country?.code?.length)
             assertTrue("traffic must be counted", checkNotNull(client.traffic()).down > 0)
             client.stop()
             assertNull(client.traffic())

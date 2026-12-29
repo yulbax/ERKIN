@@ -17,6 +17,7 @@ import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.vpn.ExitCountry
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
+import io.github.yulbax.erkin.vpn.core.BalancerMode
 import io.github.yulbax.erkin.vpn.core.GroupHealth
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -43,7 +43,12 @@ data class VpnServersInUse(val main: MainServerUse? = null, val bound: List<Boun
     fun anyDown(choices: ServerChoices): Boolean = bound.any { choices.responds(it.server.id) == false }
 }
 
-data class MainServerHealth(val up: Boolean = false, val country: ExitCountry = ExitCountry.Unknown, val group: GroupHealth? = null)
+data class MainServerHealth(
+    val up: Boolean = false,
+    val country: ExitCountry = ExitCountry.Unknown,
+    val group: GroupHealth? = null,
+    val balancerMode: BalancerMode = BalancerMode.DEFAULT
+)
 
 internal fun vpnServersInUse(profile: Profile, tree: ServerTree, known: List<AppEntity>): VpnServersInUse {
     val main = tree.selected ?: return VpnServersInUse()
@@ -70,11 +75,17 @@ fun MainServerUse.responds(choices: ServerChoices, health: MainServerHealth): Bo
     }
 }
 
+fun MainServerUse.exit(health: MainServerHealth): ExitCountry = when {
+    wholeGroup != null && !health.balancerMode.usesOneServer -> ExitCountry.Unknown
+    health.country is ExitCountry.Known && !health.up -> ExitCountry.Unknown
+    else -> health.country
+}
+
 class VpnServersViewModel(
     private val profiles: ProfileRepository,
     ruleListDatabase: RuleListDatabase,
     catalogStore: CatalogStore,
-    states: VpnStateRepository,
+    private val states: VpnStateRepository,
     probeResults: ProbeResults,
     stored: StoredDataCache
 ) : ViewModel() {
@@ -84,8 +95,9 @@ class VpnServersViewModel(
     val inUse: StateFlow<VpnServersInUse> = combine(stored.profile, stored.tree, profiles.knownApps, ::vpnServersInUse)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), VpnServersInUse())
 
-    val mainHealth: StateFlow<MainServerHealth> = states.stats
-        .map { MainServerHealth(it.vpnUp, it.vpnCountry, it.groupHealth) }
+    val mainHealth: StateFlow<MainServerHealth> = combine(states.stats, stored.settings) { stats, settings ->
+        MainServerHealth(stats.vpnUp, stats.vpnCountry, stats.groupHealth, settings.balancerMode())
+    }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), MainServerHealth())
 
@@ -93,6 +105,8 @@ class VpnServersViewModel(
         ruleListDatabase.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), emptyMap())
 
     val catalog: StateFlow<Catalog> = catalogStore.catalog
+
+    fun refreshExit() = states.refreshExit()
 
     fun replace(use: BoundServerUse, serverId: Long?) {
         viewModelScope.launch(Dispatchers.IO) { profiles.replaceServer(profiles.active().id, from = use.server.id, to = serverId) }

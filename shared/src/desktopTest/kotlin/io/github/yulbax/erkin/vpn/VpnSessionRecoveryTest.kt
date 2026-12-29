@@ -273,7 +273,7 @@ class VpnSessionRecoveryTest {
 
     private object SilentChannels : ChannelProbe {
         override suspend fun byeDpiReachable(port: Int): Boolean = false
-        override suspend fun country(engine: VpnEngine): String? = null
+        override suspend fun country(engine: VpnEngine): ExitCountry.Known? = null
     }
 
     private object SilentLog : AppLog {

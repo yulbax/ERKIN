@@ -2,8 +2,12 @@ package io.github.yulbax.erkin.vpn
 
 import io.github.yulbax.erkin.vpn.core.GroupHealth
 import io.github.yulbax.erkin.vpn.core.ProbeResult
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -37,6 +41,13 @@ class VpnStateRepository {
 
     private val _stats = MutableStateFlow(ConnectionStats())
     val stats: StateFlow<ConnectionStats> = _stats.asStateFlow()
+
+    private val _exitRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val exitRequests: Flow<Unit> = _exitRequests.asSharedFlow()
+
+    fun refreshExit() {
+        _exitRequests.tryEmit(Unit)
+    }
 
     fun update(state: VpnState) {
         _state.value = state

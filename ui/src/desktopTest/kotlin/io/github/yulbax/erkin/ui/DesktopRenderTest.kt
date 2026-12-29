@@ -118,6 +118,7 @@ import io.github.yulbax.erkin.vpn.ServerLatencyProbe
 import io.github.yulbax.erkin.vpn.VpnCommandBus
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.vpn.ExitCountry
+import io.github.yulbax.erkin.vpn.NetworkOwner
 import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import io.github.yulbax.erkin.ui.screens.erkin.VpnServersSheet
@@ -378,12 +379,16 @@ class DesktopRenderTest {
             )
         }
         states.update(VpnState.Connected(86))
-        states.updateStats { it.copy(vpnActive = true, vpnUp = true, vpnLatencyMs = 86, vpnCountry = ExitCountry.Known("NL"), unreachableServers = setOf(trojan.id)) }
+        states.updateStats { it.copy(vpnActive = true, vpnUp = true, vpnLatencyMs = 86, vpnCountry = ExitCountry.Known("NL", "203.0.113.47", NetworkOwner("Example Hosting B.V.", "64500")), unreachableServers = setOf(trojan.id)) }
         for (dark in listOf(true, false)) {
             val theme = if (dark) "dark" else "light"
             render("vpn-server-down-$theme", width = 411, height = 860, dark = dark) { MainScreen() }
             render("vpn-servers-$theme", width = 411, height = 860, dark = dark) { VpnServersSheet(koinViewModel(), onDismiss = {}, onOpenApp = {}) }
         }
+        states.updateStats { it.copy(vpnUp = false, vpnCountry = ExitCountry.Pending) }
+        render("vpn-servers-exit-pending", width = 411, height = 860, dark = true) { VpnServersSheet(koinViewModel(), onDismiss = {}, onOpenApp = {}) }
+        states.updateStats { it.copy(vpnUp = true, vpnCountry = ExitCountry.Known("DE", "2001:db8:85a3:1234:5678:8a2e:370:7334")) }
+        render("vpn-servers-exit-ipv6", width = 411, height = 860, dark = true) { VpnServersSheet(koinViewModel(), onDismiss = {}, onOpenApp = {}) }
         render("vpn-servers-landscape", width = 891, height = 411) { VpnServersSheet(koinViewModel(), onDismiss = {}, onOpenApp = {}) }
     }
 

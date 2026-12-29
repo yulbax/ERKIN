@@ -21,18 +21,17 @@ class SocksHealthProbe(byeDpiProbeUrl: String) : ChannelProbe {
         return false
     }
 
-    override suspend fun country(engine: VpnEngine): String? =
-        SocksHttp.request(engine.probeSocksPort, GEO_URL, HttpMethod.Get, GEO_TIMEOUT, SocksCredentials(engine.probeUsername, engine.probePassword)) { response ->
-            val body = response.bodyAsText()
-            COUNTRY_REGEX.find(body)?.groupValues?.get(1)?.uppercase()?.takeIf { it != UNKNOWN_COUNTRY }
+    override suspend fun country(engine: VpnEngine): ExitCountry.Known? =
+        ExitSource.entries.firstNotNullOfOrNull { source ->
+            SocksHttp.request(
+                engine.probeSocksPort, source.url, HttpMethod.Get, GEO_TIMEOUT,
+                SocksCredentials(engine.probeUsername, engine.probePassword), source.referer
+            ) { source.read(it.bodyAsText()) }
         }
 
     private companion object {
         val GEO_TIMEOUT = 6_000.milliseconds
         val BYEDPI_TIMEOUT = 4_000.milliseconds
         const val BYEDPI_ATTEMPTS = 3
-        const val GEO_URL = "https://www.cloudflare.com/cdn-cgi/trace"
-        const val UNKNOWN_COUNTRY = "XX"
-        val COUNTRY_REGEX = Regex("^loc=([A-Za-z]{2})$", RegexOption.MULTILINE)
     }
 }

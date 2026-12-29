@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -56,16 +57,15 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerFolder
 import io.github.yulbax.erkin.data.server.isLink
+import io.github.yulbax.erkin.data.server.protocolLabel
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.components.AppIcon
 import io.github.yulbax.erkin.ui.components.ChainIcon
-import io.github.yulbax.erkin.ui.components.CountryFlag
 import io.github.yulbax.erkin.ui.components.ListHeader
 import io.github.yulbax.erkin.ui.components.PickerList
 import io.github.yulbax.erkin.ui.components.PickerSheet
@@ -78,14 +78,11 @@ import io.github.yulbax.erkin.ui.screens.rules.displayValue
 import io.github.yulbax.erkin.ui.theme.StatusGreen
 import io.github.yulbax.erkin.ui.viewmodel.BoundServerUse
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
-import io.github.yulbax.erkin.ui.viewmodel.MainServerHealth
-import io.github.yulbax.erkin.ui.viewmodel.MainServerUse
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.ui.viewmodel.ServerPickerPage
 import io.github.yulbax.erkin.ui.viewmodel.VpnServersViewModel
 import io.github.yulbax.erkin.ui.viewmodel.responds
 import io.github.yulbax.erkin.ui.viewmodel.serverPickerPage
-import io.github.yulbax.erkin.vpn.ExitCountry
 import io.github.yulbax.erkin.vpn.ServerChecks
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import org.jetbrains.compose.resources.pluralStringResource
@@ -121,6 +118,7 @@ internal fun VpnServersSheet(viewModel: VpnServersViewModel, onDismiss: () -> Un
     val revealed = inUse.bound.associate { use ->
         key(use.server.id) { use.server.id to revealedRows(use, open = use.expandable && use.server.id in expanded) }
     }
+    LaunchedEffect(viewModel) { viewModel.refreshExit() }
     val closeReplacing = {
         replacing = null
         folder = ServerFolder.Root
@@ -163,7 +161,7 @@ internal fun VpnServersSheet(viewModel: VpnServersViewModel, onDismiss: () -> Un
                 inUse.main?.let { use ->
                     item(key = MAIN_KEY) {
                         ListHeader(stringResource(Res.string.vpn_server_main), HEADER_PADDING)
-                        MainServerRow(use, choices, mainHealth, testing = use.server.id in test.remaining)
+                        MainServerCard(use, choices, mainHealth, testing = use.server.id in test.remaining)
                     }
                 }
                 if (inUse.bound.isNotEmpty()) {
@@ -204,24 +202,6 @@ internal fun VpnServersSheet(viewModel: VpnServersViewModel, onDismiss: () -> Un
 }
 
 @Composable
-private fun MainServerRow(use: MainServerUse, choices: ServerChoices, health: MainServerHealth, testing: Boolean) {
-    val responds = use.responds(choices, health)
-    val group = use.wholeGroup
-    if (group != null) {
-        ServerInUseRow(responds, result = null) { _ ->
-            ServerTitle(wholeGroupName(group.displayName))
-            health.group?.let { Note("${it.alive}/${it.total}") } ?: WaveDots(color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else {
-        val result = choices.resultOf(use.server.id)
-        ServerInUseRow(responds, result) { statusColor ->
-            ServerTitle(serverName(use.server.name), isChain = !use.server.isLink, country = health.country)
-            ServerStatus(use.server, result, testing, statusColor.takeIf { responds == false })
-        }
-    }
-}
-
-@Composable
 private fun BoundServerRow(
     use: BoundServerUse,
     choices: ServerChoices,
@@ -249,6 +229,18 @@ private fun BoundServerRow(
 }
 
 @Composable
+internal fun serverStatusColor(responds: Boolean?, result: ProbeResult?): Color = when (responds) {
+    null -> MaterialTheme.colorScheme.outline
+    true -> result?.color() ?: StatusGreen
+    false -> result?.color() ?: MaterialTheme.colorScheme.error
+}
+
+@Composable
+internal fun StatusDot(color: Color) {
+    Box(Modifier.size(STATUS_DOT).clip(CircleShape).background(color))
+}
+
+@Composable
 private fun ServerInUseRow(
     responds: Boolean?,
     result: ProbeResult?,
@@ -256,11 +248,7 @@ private fun ServerInUseRow(
     action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.(statusColor: Color) -> Unit
 ) {
-    val statusColor = when (responds) {
-        null -> MaterialTheme.colorScheme.outline
-        true -> result?.color() ?: StatusGreen
-        false -> result?.color() ?: MaterialTheme.colorScheme.error
-    }
+    val statusColor = serverStatusColor(responds, result)
     val focus = rememberNestedFocus()
     Surface(
         shape = ROW_SHAPE,
@@ -272,7 +260,7 @@ private fun ServerInUseRow(
             .then(if (onClick != null) focus.ownerModifier.clickable(onClick = onClick) else Modifier)
     ) {
         Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(STATUS_DOT).clip(CircleShape).background(statusColor))
+            StatusDot(statusColor)
             Spacer(Modifier.width(STATUS_GAP))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { content(statusColor) }
             Box(focus.insideModifier) { action() }
@@ -281,23 +269,18 @@ private fun ServerInUseRow(
 }
 
 @Composable
-private fun ServerTitle(name: String, isChain: Boolean = false, country: ExitCountry = ExitCountry.Unknown) {
+private fun ServerTitle(name: String, isChain: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (isChain) LeadingIcon(RowIcon(ChainIcon, Res.string.chain), size = 16.dp, gap = 6.dp)
         Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (country is ExitCountry.Known) {
-            Spacer(Modifier.width(8.dp))
-            CountryFlag(country.code, fontSize = 16.sp, framed = false)
-        }
     }
 }
 
 @Composable
 private fun ServerStatus(server: ServerEntity, result: ProbeResult?, testing: Boolean, failedColor: Color?) {
-    val protocol = server.type.takeIf { server.isLink }.orEmpty()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (protocol.isNotEmpty()) Note(protocol)
-        ResultSuffix(result, testing, color = failedColor ?: MaterialTheme.colorScheme.onSurfaceVariant, separated = protocol.isNotEmpty())
+        server.protocolLabel?.let { Note(it) }
+        ResultSuffix(result, testing, color = failedColor ?: MaterialTheme.colorScheme.onSurfaceVariant, separated = server.protocolLabel != null)
     }
 }
 

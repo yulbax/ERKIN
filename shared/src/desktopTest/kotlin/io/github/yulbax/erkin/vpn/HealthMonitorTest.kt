@@ -169,12 +169,12 @@ class HealthMonitorTest {
 
     @Test
     fun theExitCountryIsPendingUntilItIsFoundOrGivenUp() = runBlocking {
-        val found = Run(country = { "NL" }) { 40 }
-        found.watch { found.states.stats.value.vpnCountry == ExitCountry.Known("NL") }
+        val found = Run(country = { DUTCH_EXIT }) { 40 }
+        found.watch { found.states.stats.value.vpnCountry == DUTCH_EXIT }
         val lost = Run { 40 }
         lost.watch { lost.states.stats.value.vpnCountry == ExitCountry.Unknown }
 
-        assertEquals(ExitCountry.Known("NL"), found.states.stats.value.vpnCountry)
+        assertEquals(DUTCH_EXIT, found.states.stats.value.vpnCountry)
         assertEquals(ExitCountry.Unknown, lost.states.stats.value.vpnCountry)
     }
 
@@ -207,9 +207,56 @@ class HealthMonitorTest {
         assertEquals(1, run.measured.getValue(2).get())
     }
 
+    @Test
+    fun theExitIsAskedForAgainOnRequest() = runBlocking {
+        val exits = ArrayDeque(listOf(DUTCH_EXIT, ExitCountry.Known("DE", "203.0.113.9")))
+        val run = Run(country = { exits.removeFirst() }) { 40 }
+        run.watch {
+            if (run.states.stats.value.vpnCountry == DUTCH_EXIT) run.states.refreshExit()
+            exits.isEmpty() && run.states.stats.value.vpnCountry != DUTCH_EXIT
+        }
+
+        assertEquals(ExitCountry.Known("DE", "203.0.113.9"), run.states.stats.value.vpnCountry)
+        assertEquals(2, run.countryAsked.get())
+    }
+
+    @Test
+    fun aFailedRequestKeepsTheKnownExit() = runBlocking {
+        val exits = ArrayDeque(listOf(DUTCH_EXIT, null, null))
+        val run = Run(country = { exits.removeFirst() }) { 40 }
+        run.watch {
+            exits.isEmpty().also { if (!it) run.states.refreshExit() }
+        }
+
+        assertEquals(DUTCH_EXIT, run.states.stats.value.vpnCountry)
+    }
+
+    @Test
+    fun theTraceGivesTheCountryAndTheAddressTogetherOrNothing() {
+        assertEquals(DUTCH_EXIT, ExitSource.TRACE.read("fl=1\nip=203.0.113.47\nts=1.2\nloc=nl\nwarp=off\n"))
+        assertEquals(ExitCountry.Known("NL", "2001:db8::1"), ExitSource.TRACE.read("ip=2001:db8::1\nloc=NL"))
+        assertEquals(null, ExitSource.TRACE.read("ip=203.0.113.47\nloc=XX"))
+        assertEquals(null, ExitSource.TRACE.read("<html>blocked</html>"))
+    }
+
+    @Test
+    fun theMetaPageAlsoNamesTheProvider() {
+        fun read(answer: String) = ExitSource.META.read(answer)
+        val exit = """"clientIp":"203.0.113.47","country":"NL""""
+
+        assertEquals(
+            DUTCH_EXIT.copy(owner = NetworkOwner("Example Hosting B.V.", "64500")),
+            read("""{"hostname":"speed.cloudflare.com",$exit,"asn":64500,"asOrganization":"Example Hosting B.V.","colo":{"iata":"AMS"}}""")
+        )
+        assertEquals(DUTCH_EXIT, read("{$exit}"))
+        assertEquals(DUTCH_EXIT, read("""{$exit,"asn":64500,"asOrganization":""}"""))
+        assertEquals(null, read("{}"))
+        assertEquals(null, read("<html>blocked</html>"))
+    }
+
     private class Run(
         private val byeDpiPort: Int? = null,
-        private val country: suspend () -> String? = { null },
+        private val country: suspend () -> ExitCountry.Known? = { null },
         private val byeDpiUp: Boolean = true,
         private val checkInterval: Duration = 50.milliseconds,
         private val closeAtEnd: Boolean = false,
@@ -273,9 +320,9 @@ class HealthMonitorTest {
         }
     }
 
-    private class Channels(private val byeDpiUp: Boolean, private val lookUp: suspend () -> String?) : ChannelProbe {
+    private class Channels(private val byeDpiUp: Boolean, private val lookUp: suspend () -> ExitCountry.Known?) : ChannelProbe {
         override suspend fun byeDpiReachable(port: Int): Boolean = byeDpiUp
-        override suspend fun country(engine: VpnEngine): String? = lookUp()
+        override suspend fun country(engine: VpnEngine): ExitCountry.Known? = lookUp()
     }
 
     private object FakeEngine : VpnEngine {
@@ -294,6 +341,7 @@ class HealthMonitorTest {
     }
 
     private companion object {
+        val DUTCH_EXIT = ExitCountry.Known("NL", "203.0.113.47")
         const val FAILED = -1
         const val LOGIN_REJECTED = -2
         const val ACCESS_DENIED = -3

@@ -62,11 +62,9 @@ import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.text.font.FontWeight
 import io.github.yulbax.erkin.ui.screens.apps.warningColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -205,7 +203,7 @@ internal fun subscriptionDetails(group: ServerNode.Group, actions: GroupActions)
     val rules = group.rules?.takeUnless { it.isEmpty }
     if (traffic == null && !hasFacts && notes?.announce == null && links.isEmpty() && rules == null) return null
     val facts: @Composable () -> Unit = {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Facts {
             expiry?.let { ExpiryFact(it.expire) }
             group.updatedAt?.let { UpdatedFact(it, group.updateEveryHours) }
         }
@@ -247,26 +245,20 @@ internal fun FittingSubscriptionCard(details: SubscriptionDetails, onOpenDetails
 private fun SubscriptionCard(details: SubscriptionDetails, expanded: Boolean, onClick: () -> Unit) {
     val expandable = details.expandable
     val focus = rememberNestedFocus()
-    Surface(
-        onClick = onClick,
-        enabled = expandable,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).then(focus.ownerModifier)
+    FactCard(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).then(focus.ownerModifier),
+        contentModifier = focus.insideModifier.animateContentSize(),
+        bottom = if (expandable) 4.dp else 16.dp,
+        onClick = onClick.takeIf { expandable }
     ) {
-        Column(
-            focus.insideModifier.animateContentSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = if (expandable) 4.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            (if (expanded || !expandable) details.full else details.compact).forEach { it() }
-            if (expandable) {
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = stringResource(if (expanded) Res.string.subscription_card_less else Res.string.subscription_card_more),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).size(20.dp)
-                )
-            }
+        (if (expanded || !expandable) details.full else details.compact).forEach { it() }
+        if (expandable) {
+            Icon(
+                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = stringResource(if (expanded) Res.string.subscription_card_less else Res.string.subscription_card_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally).size(20.dp)
+            )
         }
     }
 }
@@ -350,21 +342,8 @@ private fun TrafficSection(usage: SubscriptionUsage) {
     val fraction = (usage.used.toFloat() / usage.total).coerceIn(0f, 1f)
     val color = if (fraction >= WARNING_FRACTION) warningColor() else MaterialTheme.colorScheme.primary
     Column {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(formatBytes(usage.used), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                stringResource(Res.string.subscription_of_total, formatBytes(usage.total)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 3.dp)
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                stringResource(Res.string.subscription_percent, (fraction * 100).toInt()),
-                style = MaterialTheme.typography.labelLarge,
-                color = color
-            )
+        FactHeadline(formatBytes(usage.used), stringResource(Res.string.subscription_of_total, formatBytes(usage.total))) {
+            FactHeadlineValue(stringResource(Res.string.subscription_percent, (fraction * 100).toInt()), color)
         }
         Spacer(Modifier.height(8.dp))
         LinearProgressIndicator(
@@ -408,18 +387,6 @@ private fun UpdatedFact(updatedAt: Long, updateHours: Int) {
         title = stringResource(Res.string.subscription_updated, updatedText(updatedAt)),
         detail = pluralStringResource(Res.plurals.subscription_update_every, updateHours, updateHours)
     )
-}
-
-@Composable
-private fun Fact(icon: ImageVector, title: String, detail: String?, accent: Color? = null) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(icon, contentDescription = null, tint = accent ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp).padding(top = 1.dp))
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = accent ?: MaterialTheme.colorScheme.onSurface)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accent ?: MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
 }
 
 @Composable

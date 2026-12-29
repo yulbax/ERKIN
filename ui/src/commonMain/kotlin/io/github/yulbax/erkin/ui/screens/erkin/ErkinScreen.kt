@@ -87,6 +87,7 @@ import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import org.koin.compose.koinInject
 import io.github.yulbax.erkin.data.server.ServerNode
 import io.github.yulbax.erkin.data.server.ServerFolder
+import io.github.yulbax.erkin.data.server.protocolLabel
 import io.github.yulbax.erkin.ui.viewmodel.ServersUiState
 import io.github.yulbax.erkin.vpn.ConnectionStats
 import io.github.yulbax.erkin.vpn.VpnState
@@ -465,7 +466,7 @@ private fun shareText(servers: ServersUiState, groupId: Long): String? = when (v
 @Composable
 private fun mainServerLabel(c: ErkinScreenContent, server: ServerEntity): String =
     c.servers.tree.wholeGroup?.let { group -> wholeGroupName(group.displayName) }
-        ?: listOfNotNull(serverName(server.name), server.type.takeIf { server.kind is ServerKind.Link }).joinToString(" · ")
+        ?: listOfNotNull(serverName(server.name), server.protocolLabel).joinToString(" · ")
 
 internal class ErkinScreenContent(
     val ui: ErkinUiState,

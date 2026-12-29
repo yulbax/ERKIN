@@ -51,7 +51,7 @@ data class HealthSnapshot(
 
 interface ChannelProbe {
     suspend fun byeDpiReachable(port: Int): Boolean
-    suspend fun country(engine: VpnEngine): String?
+    suspend fun country(engine: VpnEngine): ExitCountry.Known?
 }
 
 class HealthMonitor(
@@ -83,6 +83,7 @@ class HealthMonitor(
         if (params.vpnActive) {
             val country = CountryLookup(params.engine, channels, snapshot, childScope)
             country.start()
+            stateRepository.exitRequests.onEach { country.refresh() }.launchIn(childScope)
             val liveness = VpnLiveness(params, snapshot, stateRepository, checks, country, log, checkInterval, retryDelay)
             childScope.launch { liveness.run() }
             val bound = (params.boundServers - listOfNotNull(params.activeServer).toSet()).toList()

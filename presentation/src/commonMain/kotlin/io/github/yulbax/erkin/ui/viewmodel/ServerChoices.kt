@@ -11,6 +11,7 @@ import io.github.yulbax.erkin.data.server.ServerKind
 import io.github.yulbax.erkin.data.server.isLink
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.data.server.kind
+import io.github.yulbax.erkin.data.server.protocolLabel
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.ProxyRef
 import io.github.yulbax.erkin.vpn.VpnStateRepository
@@ -175,7 +176,7 @@ fun serverPickerPage(
         group = group,
         result = choices.resultOf(server.id),
         testing = server.id in testing,
-        protocol = server.type.takeIf { server.isLink && it.isNotEmpty() }
+        protocol = server.protocolLabel
     )
     if (query.isNotBlank()) {
         val found = tree.search(ServerFolder.Root, query)

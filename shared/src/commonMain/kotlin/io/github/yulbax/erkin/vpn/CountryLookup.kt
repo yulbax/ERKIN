@@ -10,8 +10,10 @@ import kotlinx.coroutines.launch
 sealed interface ExitCountry {
     data object Pending : ExitCountry
     data object Unknown : ExitCountry
-    data class Known(val code: String) : ExitCountry
+    data class Known(val code: String, val address: String, val owner: NetworkOwner? = null) : ExitCountry
 }
+
+data class NetworkOwner(val name: String, val number: String)
 
 internal class CountryLookup(
     private val engine: VpnEngine,
@@ -24,14 +26,17 @@ internal class CountryLookup(
     fun start() = look()
 
     fun onVpnUp() {
-        if (snapshot.value.vpnCountry is ExitCountry.Known || lookup?.isActive == true) return
-        look()
+        if (snapshot.value.vpnCountry !is ExitCountry.Known) refresh()
+    }
+
+    fun refresh() {
+        if (lookup?.isActive != true) look()
     }
 
     private fun look() {
         lookup = scope.launch {
-            val found = channels.country(engine)?.let(ExitCountry::Known) ?: ExitCountry.Unknown
-            snapshot.update { it.copy(vpnCountry = found) }
+            val found = channels.country(engine)
+            snapshot.update { it.copy(vpnCountry = found ?: it.vpnCountry as? ExitCountry.Known ?: ExitCountry.Unknown) }
         }
     }
 }

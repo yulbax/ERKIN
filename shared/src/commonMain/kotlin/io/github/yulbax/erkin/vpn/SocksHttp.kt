@@ -44,12 +44,14 @@ object SocksHttp {
         method: HttpMethod,
         timeout: Duration,
         credentials: SocksCredentials? = null,
+        referer: String? = null,
         read: suspend (HttpResponse) -> T
     ): T? = try {
         withTimeoutOrNull(timeout) {
             exchange(SocksEndpoint(socksPort, credentials), url, timeout, followRedirects = false, request = {
                 this.method = method
                 header(HttpHeaders.Connection, "close")
+                referer?.let { header(HttpHeaders.Referrer, it) }
             }, read = read)
         }
     } catch (cancelled: CancellationException) {
