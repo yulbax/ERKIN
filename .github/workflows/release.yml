@@ -231,7 +231,7 @@ jobs:
       - run: sdkmanager --channel=3 "platforms;android-${ANDROID_COMPILE_SDK}" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, Android Lint, and debug build
-        run: ./gradlew testGithubDebugUnitTest :shared:desktopTest :ui:desktopTest lintGithubDebug assembleGithubDebug assemblePlayDebug --no-daemon
+        run: ./gradlew testGithubDebugUnitTest :shared:desktopTest :ui:desktopTest lintGithubDebug assembleGithubDebug assemblePlayDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
 
   # ── Build the release APKs (arm64 + x86_64 + armv7 + universal) and the Play bundle, signed. ──
   android:
