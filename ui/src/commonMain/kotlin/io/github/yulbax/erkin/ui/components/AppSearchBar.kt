@@ -1,8 +1,9 @@
 package io.github.yulbax.erkin.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -35,49 +36,41 @@ fun AppSearchBar(
     trailing: @Composable () -> Unit = {}
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focus = rememberNestedFocus()
-    val colors = TextFieldDefaults.colors(
-        focusedContainerColor = containerColor,
-        unfocusedContainerColor = containerColor,
-        disabledContainerColor = containerColor,
-        focusedIndicatorColor = Color.Transparent,
-        unfocusedIndicatorColor = Color.Transparent,
-        disabledIndicatorColor = Color.Transparent
-    )
 
-    BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface
-        ),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        interactionSource = interactionSource,
-        modifier = modifier.then(focus.ownerModifier)
-    ) { innerTextField ->
-        TextFieldDefaults.DecorationBox(
-            value = query,
-            innerTextField = innerTextField,
-            enabled = true,
-            singleLine = true,
-            visualTransformation = VisualTransformation.None,
-            interactionSource = interactionSource,
-            placeholder = { Text(placeholder) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                Row(focus.insideModifier) {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.clear_search_cd))
-                        }
-                    }
-                    trailing()
+    FieldWithButtons(
+        modifier = modifier.background(containerColor, RoundedCornerShape(28.dp)),
+        buttons = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.clear_search_cd))
                 }
-            },
-            shape = RoundedCornerShape(28.dp),
-            colors = colors,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-        )
+            }
+            trailing()
+        }
+    ) { fieldModifier ->
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            interactionSource = interactionSource,
+            modifier = fieldModifier.fillMaxHeight()
+        ) { innerTextField ->
+            TextFieldDefaults.DecorationBox(
+                value = query,
+                innerTextField = innerTextField,
+                enabled = true,
+                singleLine = true,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interactionSource,
+                placeholder = { Text(placeholder) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                colors = transparentFieldColors(),
+                contentPadding = PaddingValues(start = 8.dp, top = 4.dp, bottom = 4.dp)
+            )
+        }
     }
 }

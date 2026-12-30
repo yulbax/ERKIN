@@ -54,7 +54,6 @@ fun LoginDialog(
 @Composable
 fun LoginFields(login: OpenVpnLogin, onChange: (OpenVpnLogin) -> Unit) {
     var shown by remember { mutableStateOf(false) }
-    val focus = rememberNestedFocus()
     GroupCard(
         itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         items = listOf(
@@ -70,24 +69,27 @@ fun LoginFields(login: OpenVpnLogin, onChange: (OpenVpnLogin) -> Unit) {
                 )
             },
             {
-                TextField(
-                    value = login.password,
-                    onValueChange = { onChange(login.copy(password = it.replace("\n", ""))) },
-                    label = { Text(stringResource(Res.string.login_password)) },
-                    singleLine = true,
-                    visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    trailingIcon = {
-                        IconButton(onClick = { shown = !shown }, modifier = focus.insideModifier) {
+                FieldWithButtons(
+                    buttons = {
+                        IconButton(onClick = { shown = !shown }) {
                             Icon(
                                 if (shown) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = stringResource(if (shown) Res.string.login_hide_password else Res.string.login_show_password)
                             )
                         }
-                    },
-                    colors = transparentFieldColors(),
-                    modifier = Modifier.fillMaxWidth().then(focus.ownerModifier)
-                )
+                    }
+                ) { fieldModifier ->
+                    TextField(
+                        value = login.password,
+                        onValueChange = { onChange(login.copy(password = it.replace("\n", ""))) },
+                        label = { Text(stringResource(Res.string.login_password)) },
+                        singleLine = true,
+                        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = transparentFieldColors(),
+                        modifier = fieldModifier
+                    )
+                }
             }
         )
     )

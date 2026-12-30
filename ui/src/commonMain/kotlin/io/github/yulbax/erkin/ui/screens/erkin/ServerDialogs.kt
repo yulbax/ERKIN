@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.ui.screens.erkin
 import io.github.yulbax.erkin.ui.components.NameField
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,9 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import io.github.yulbax.erkin.ui.components.rememberNestedFocus
+import io.github.yulbax.erkin.ui.components.FieldWithButtons
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -145,7 +143,6 @@ internal fun AddServerDialog(
         }
     }
     val scanQr = rememberQrScan(onQrRead)
-    val focus = rememberNestedFocus()
     val fieldName = stringResource(Res.string.link_or_subscription_url)
     val paste = rememberPaste(onText = { text = it.trim() }, onQrRead = onQrRead)
 
@@ -166,15 +163,8 @@ internal fun AddServerDialog(
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             items = listOf {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        placeholder = { Text(LINK_EXAMPLE) },
-                        colors = transparentFieldColors(),
-                        modifier = Modifier.weight(1f).then(focus.ownerModifier).semantics { contentDescription = fieldName }
-                    )
-                    Row(focus.insideModifier) {
+                FieldWithButtons(
+                    buttons = {
                         if (text.isEmpty() && paste != null) {
                             IconButton(onClick = paste) {
                                 Icon(Icons.Rounded.ContentPaste, stringResource(Res.string.paste))
@@ -184,6 +174,14 @@ internal fun AddServerDialog(
                             Icon(Icons.Rounded.QrCodeScanner, stringResource(Res.string.qr_code))
                         }
                     }
+                ) { fieldModifier ->
+                    TextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = { Text(LINK_EXAMPLE) },
+                        colors = transparentFieldColors(),
+                        modifier = fieldModifier.semantics { contentDescription = fieldName }
+                    )
                 }
             }
         )
