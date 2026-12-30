@@ -3,6 +3,7 @@ package io.github.yulbax.erkin.ui.screens.erkin
 import io.github.yulbax.erkin.ui.components.NameField
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,9 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.ui.res.*
 import io.github.yulbax.erkin.proxy.protocol.OpenVpnLogin
@@ -142,6 +146,7 @@ internal fun AddServerDialog(
     }
     val scanQr = rememberQrScan(onQrRead)
     val focus = rememberNestedFocus()
+    val fieldName = stringResource(Res.string.link_or_subscription_url)
     val paste = rememberPaste(onText = { text = it.trim() }, onQrRead = onQrRead)
 
     EditorDialog(
@@ -161,25 +166,28 @@ internal fun AddServerDialog(
         GroupCard(
             itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             items = listOf {
-                TextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text(stringResource(Res.string.link_or_subscription_url)) },
-                    trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = { Text(LINK_EXAMPLE) },
+                        colors = transparentFieldColors(),
+                        modifier = Modifier.weight(1f).then(focus.ownerModifier).semantics { contentDescription = fieldName }
+                    )
+                    Row(focus.insideModifier) {
                         if (text.isEmpty() && paste != null) {
-                            IconButton(onClick = paste, modifier = focus.insideModifier) {
+                            IconButton(onClick = paste) {
                                 Icon(Icons.Rounded.ContentPaste, stringResource(Res.string.paste))
                             }
-                        } else {
-                            IconButton(onClick = scanQr, modifier = focus.insideModifier) {
-                                Icon(Icons.Rounded.QrCodeScanner, stringResource(Res.string.qr_code))
-                            }
                         }
-                    },
-                    colors = transparentFieldColors(),
-                    modifier = Modifier.fillMaxWidth().then(focus.ownerModifier)
-                )
+                        IconButton(onClick = scanQr) {
+                            Icon(Icons.Rounded.QrCodeScanner, stringResource(Res.string.qr_code))
+                        }
+                    }
+                }
             }
         )
     }
 }
+
+private const val LINK_EXAMPLE = "vless://…"
