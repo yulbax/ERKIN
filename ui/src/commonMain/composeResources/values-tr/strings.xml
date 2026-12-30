@@ -372,6 +372,11 @@
     <string name="rule_presets_failed">Hazır ayarlar yüklenemedi. Yeniden denemek için dokunun</string>
     <string name="rule_search_presets">Hazır ayar ara</string>
     <string name="rule_condition_choose">Bir koşul seçin</string>
+    <string name="rule_condition_add">Koşul ekle</string>
+    <string name="rule_conditions_more">%1$d tane daha göster</string>
+    <string name="rule_target_differs">Hazır ayarlar farklı kanallar öneriyor. Bu kural için birini seçin</string>
+    <string name="rule_values">Değerler, her satıra bir tane</string>
+    <string name="rule_values_invalid">Tanınmadı: %1$s</string>
     <string name="rule_condition_hint">Hazır ayar, GeoSite, GeoIP, ağ veya elle</string>
     <string name="rule_condition_subtitle">Bu kuralın yönlendireceği</string>
     <string name="rule_condition_search">Hazır ayarlar, siteler, ülkeler, ağlar</string>
@@ -410,7 +415,7 @@
     <string name="rename">Yeniden adlandır</string>
     <string name="rule_set_delete_title">Kural seti silinsin mi?</string>
     <string name="rule_set_delete_message">“%1$s” silinecek.</string>
-    <string name="rule_set_delete_rules">Tüm profillerdeki bu setli kurallar (%1$d) da silinecek.</string>
+    <string name="rule_set_delete_rules">Bu set tüm profillerdeki kurallardan (%1$d) çıkarılacak. Başka koşulu olmayan kurallar silinecek.</string>
     <string name="rule_list_entries">%1$s kayıt, %2$s güncellendi</string>
     <string name="rule_list_downloading">İndiriliyor…</string>
     <string name="rule_list_missing">İndirilmedi</string>

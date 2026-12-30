@@ -9,6 +9,7 @@ import androidx.room.Relation
 import io.github.yulbax.erkin.data.AppRouteEntity
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.rules.StoredRule
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
@@ -103,7 +104,7 @@ data class ProfileEntity(
 data class StoredProfile(
     @Embedded val row: ProfileEntity,
     @Relation(parentColumn = "id", entityColumn = "profileId") val routes: List<AppRouteEntity>,
-    @Relation(parentColumn = "id", entityColumn = "profileId") val rules: List<RoutingRuleEntity>
+    @Relation(entity = RoutingRuleEntity::class, parentColumn = "id", entityColumn = "profileId") val rules: List<StoredRule>
 ) {
     fun toProfile(platform: PlatformChannels) = Profile(
         id = ProfileId(row.id),
@@ -113,7 +114,7 @@ data class StoredProfile(
         main = row.main,
         newApps = row.settings.newApps(platform.newApps),
         channels = routes.sortedBy { it.packageName }.associate { it.packageName to Channel(it.connectionType, it.serverId) },
-        rules = rules.sortedWith(compareBy({ it.position }, { it.id })),
+        rules = rules.sortedWith(compareBy({ it.row.position }, { it.row.id })).mapNotNull { it.toSaved() },
         byeDpiArgs = row.settings.byeDpiArgs,
         network = row.settings.network(),
         inherits = platform.inherits

@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.vpn.mihomo
 
+import io.github.yulbax.erkin.vpn.ruleOf
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionProvider
@@ -62,7 +63,7 @@ class MihomoConfigBuilderTest {
     fun androidSendsTunneledDirectAppsDirectAfterUserRules() {
         val engine = engine(
             listOf(vless), "p1", listOf("org.dpi"), listOf("org.vpn"),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.VPN))
+            rules = listOf(ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.VPN))
         ).copy(directPackages = listOf("org.direct"))
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject
         assertEquals(
@@ -84,9 +85,9 @@ class MihomoConfigBuilderTest {
         val engine = engine(
             listOf(vless, other), "p1", emptyList(), emptyList(),
             rules = listOf(
-                RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2),
-                RoutingRule(RuleMatch.DOMAIN, "b.example", RuleTarget.VPN, serverId = 9),
-                RoutingRule(RuleMatch.DOMAIN, "c.example", RuleTarget.VPN)
+                ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2),
+                ruleOf(RuleMatch.DOMAIN, "b.example", RuleTarget.VPN, serverId = 9),
+                ruleOf(RuleMatch.DOMAIN, "c.example", RuleTarget.VPN)
             )
         ).copy(serverTags = mapOf(2L to "p2"))
         val rules = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject.rules()
@@ -101,7 +102,7 @@ class MihomoConfigBuilderTest {
         val naive = EngineProxy("p1", """{"type":"naive","server":"a.example","port":443,"udp":false}""")
         val engine = EngineConfig(
             listOf(naive), "p1", listOf("org.dpi"), listOf("org.vpn"), listOf("org.dpi", "org.vpn"), 1081, NetworkOptions(),
-            rules = listOf(plain(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN))),
+            rules = listOf(plain(ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN))),
             newApps = ConnectionType.VPN
         )
         assertEquals(
@@ -123,7 +124,7 @@ class MihomoConfigBuilderTest {
     fun blockedAppsAreRejectedBeforeUserRules() {
         val engine = engine(
             listOf(vless), "p1", emptyList(), listOf("org.vpn"),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT))
+            rules = listOf(ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT))
         ).copy(blockedPackages = listOf("org.blocked"))
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject
         assertEquals(
@@ -141,9 +142,9 @@ class MihomoConfigBuilderTest {
     @Test
     fun appRulesFollowTheQuicBlockAndKeepTheirPlaceInTheList() {
         val rules = listOf(
-            RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT),
-            RoutingRule(RuleMatch.DOMAIN_SUFFIX, "youtube.com", RuleTarget.VPN, app = "org.vpn"),
-            RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
+            ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT),
+            ruleOf(RuleMatch.DOMAIN_SUFFIX, "youtube.com", RuleTarget.VPN, app = "org.vpn"),
+            ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
         )
         val config = build(byeDpi = emptyList(), vpn = listOf("org.vpn"), options = NetworkOptions(blockQuic = true), rules = rules)
 
@@ -166,9 +167,9 @@ class MihomoConfigBuilderTest {
         val engine = engine(
             listOf(vless), "p1", emptyList(), listOf("org.vpn"),
             rules = listOf(
-                RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT),
-                RoutingRule(RuleMatch.DOMAIN_SUFFIX, "game.io", RuleTarget.DIRECT, app = "org.blocked"),
-                RoutingRule(RuleMatch.IP_CIDR, "1.2.3.4/32", RuleTarget.VPN, app = "C:\\Games\\game.exe")
+                ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT),
+                ruleOf(RuleMatch.DOMAIN_SUFFIX, "game.io", RuleTarget.DIRECT, app = "org.blocked"),
+                ruleOf(RuleMatch.IP_CIDR, "1.2.3.4/32", RuleTarget.VPN, app = "C:\\Games\\game.exe")
             )
         ).copy(blockedPackages = listOf("org.blocked"))
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject
@@ -220,7 +221,7 @@ class MihomoConfigBuilderTest {
             bypassPackages = listOf("/usr/bin/bank", "legacy-name"),
             directPaths = listOf("/usr/bin/notes"),
             network = NetworkOptions(blockQuic = true),
-            rules = listOf(plain(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "bank.example", RuleTarget.VPN)))
+            rules = listOf(plain(ruleOf(RuleMatch.DOMAIN_SUFFIX, "bank.example", RuleTarget.VPN)))
         )
         val rules = Json.parseToJsonElement(
             MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Desktop(DesktopOs.WINDOWS, emptyList()))
@@ -244,7 +245,7 @@ class MihomoConfigBuilderTest {
     fun linuxMatchesAProgramReplacedOnDisk() {
         val engine = engine(
             listOf(vless), "p1", emptyList(), listOf("/opt/zen/zen-bin"),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT, app = "/opt/zen/zen-bin"))
+            rules = listOf(ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT, app = "/opt/zen/zen-bin"))
         ).copy(blockedPackages = listOf("/usr/bin/tracker"))
         val platform = MihomoPlatform.Desktop(DesktopOs.LINUX, listOf("ciadpi"))
         val rules = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, platform)).jsonObject.rules()
@@ -270,8 +271,8 @@ class MihomoConfigBuilderTest {
         val engine = engine(
             listOf(vless), "p1", emptyList(), emptyList(),
             rules = listOf(
-                RoutingRule(RuleMatch.DOMAIN, "www.gstatic.com", RuleTarget.VPN, app = ""),
-                RoutingRule(RuleMatch.DOMAIN, "example.org", RuleTarget.DIRECT, app = "firefox")
+                ruleOf(RuleMatch.DOMAIN, "www.gstatic.com", RuleTarget.VPN, app = ""),
+                ruleOf(RuleMatch.DOMAIN, "example.org", RuleTarget.DIRECT, app = "firefox")
             )
         )
         val platform = MihomoPlatform.Desktop(DesktopOs.LINUX, emptyList())
@@ -377,7 +378,7 @@ class MihomoConfigBuilderTest {
             platform = platform,
             byeDpi = emptyList(),
             vpn = listOf("telegram"),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "youtube.com", RuleTarget.BYEDPI))
+            rules = listOf(ruleOf(RuleMatch.DOMAIN_SUFFIX, "youtube.com", RuleTarget.BYEDPI))
         )
         val unused = build(platform = platform, byeDpi = emptyList(), vpn = listOf("telegram"))
 
@@ -389,10 +390,10 @@ class MihomoConfigBuilderTest {
     @Test
     fun userRulesOverrideAppChannelsButNotTheServiceRules() {
         val rules = listOf(
-            RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT),
-            RoutingRule(RuleMatch.DOMAIN_KEYWORD, "ads", RuleTarget.BLOCK),
-            RoutingRule(RuleMatch.IP_CIDR, "1.1.1.1/32", RuleTarget.BYEDPI),
-            RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)
+            ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT),
+            ruleOf(RuleMatch.DOMAIN_KEYWORD, "ads", RuleTarget.BLOCK),
+            ruleOf(RuleMatch.IP_CIDR, "1.1.1.1/32", RuleTarget.BYEDPI),
+            ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)
         )
         val config = build(vpn = listOf("org.vpn"), options = NetworkOptions(bypassLan = true), rules = rules)
         val userRules = listOf(
@@ -416,10 +417,10 @@ class MihomoConfigBuilderTest {
     fun ruleListsBecomeLocalProvidersAndCountriesGeoRulesInTheRulesPosition() {
         val url = "https://example.com/ads.txt"
         val rules = listOf(
-            RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN),
-            RoutingRule(RuleMatch.RULE_SET, url, RuleTarget.BLOCK),
-            RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT),
-            RoutingRule(RuleMatch.COUNTRY, "DE", RuleTarget.VPN)
+            ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN),
+            ruleOf(RuleMatch.RULE_SET, url, RuleTarget.BLOCK),
+            ruleOf(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT),
+            ruleOf(RuleMatch.COUNTRY, "DE", RuleTarget.VPN)
         )
         val engine = engine(listOf(vless), "p1", listOf("org.dpi"), emptyList()).copy(
             rules = listOf(
@@ -457,7 +458,7 @@ class MihomoConfigBuilderTest {
     @Test
     fun aClosedConfigLetsOnlyErkinsOwnTrafficThrough() {
         val url = "https://example.com/ads.txt"
-        val rules = listOf(RoutingRule(RuleMatch.RULE_SET, url, RuleTarget.BLOCK))
+        val rules = listOf(ruleOf(RuleMatch.RULE_SET, url, RuleTarget.BLOCK))
         val engine = engine(listOf(vless), "p1", listOf("org.dpi"), listOf("org.vpn"))
             .copy(rules = listOf(AppliedRule(rules.single(), listOf(RulePart.Listed(url, setOf(RuleSetKind.DOMAIN))))), loading = true)
 
@@ -660,7 +661,7 @@ class MihomoConfigBuilderTest {
         )
         val engine = engine(
             listOf(vless), "p1", listOf("org.dpi"), listOf("org.vpn"),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.VPN))
+            rules = listOf(ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.VPN))
         ).copy(subscriptionRules = subscription)
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject
 
@@ -728,7 +729,7 @@ class MihomoConfigBuilderTest {
         val second = vless.copy(tag = "p2")
         val engine = engine(
             listOf(vless, second), "g9", emptyList(), listOf("org.vpn"),
-            rules = listOf(RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.VPN))
+            rules = listOf(ruleOf(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.VPN))
         ).copy(balancer = EngineBalancer("g9", listOf("p1", "p2")))
         val config = Json.parseToJsonElement(MihomoConfigBuilder.build(engine, PROBE, MihomoPlatform.Android())).jsonObject
 
@@ -779,7 +780,7 @@ class MihomoConfigBuilderTest {
         rules: List<RoutingRule> = emptyList()
     ) = EngineConfig(proxies, activeTag, byeDpi, vpn, byeDpi + vpn, 1081, options, directPaths, rules.map(::plain))
 
-    private fun plain(rule: RoutingRule) = AppliedRule(rule, listOf(RulePart.Plain(rule.match, rule.value)))
+    private fun plain(rule: RoutingRule) = AppliedRule(rule, listOf(rule.conditions.single().let { RulePart.Plain(it.match, it.value) }))
 
     private fun JsonObject.allRules(): List<String> = getValue("rules").jsonArray.map { it.jsonPrimitive.content }
 

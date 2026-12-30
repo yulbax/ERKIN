@@ -378,6 +378,11 @@
     <string name="rule_presets_failed">Не вдалося завантажити пресети. Натисніть, щоб повторити</string>
     <string name="rule_search_presets">Пошук пресету</string>
     <string name="rule_condition_choose">Виберіть умову</string>
+    <string name="rule_condition_add">Додати умову</string>
+    <string name="rule_conditions_more">Показати ще %1$d</string>
+    <string name="rule_target_differs">Пресети радять різні канали. Виберіть один для цього правила</string>
+    <string name="rule_values">Значення, по одному в рядку</string>
+    <string name="rule_values_invalid">Не розпізнано: %1$s</string>
     <string name="rule_condition_hint">Пресет, GeoSite, GeoIP, мережа або вручну</string>
     <string name="rule_condition_subtitle">Що спрямовувати цим правилом</string>
     <string name="rule_condition_search">Пресети, сайти, країни, мережі</string>
@@ -416,7 +421,7 @@
     <string name="rename">Перейменувати</string>
     <string name="rule_set_delete_title">Видалити набір?</string>
     <string name="rule_set_delete_message">Набір «%1$s» буде видалено.</string>
-    <string name="rule_set_delete_rules">Правила з цим набором у всіх профілях (%1$d) також буде видалено.</string>
+    <string name="rule_set_delete_rules">Цей набір зникне з правил у всіх профілях (%1$d). Правила без інших умов буде видалено.</string>
     <string name="rule_list_entries">Записів: %1$s, оновлено %2$s</string>
     <string name="rule_list_downloading">Завантаження…</string>
     <string name="rule_list_missing">Не завантажено</string>

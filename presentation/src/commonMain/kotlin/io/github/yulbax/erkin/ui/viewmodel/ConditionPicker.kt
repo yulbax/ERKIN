@@ -7,9 +7,8 @@ import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoCode
 import io.github.yulbax.erkin.geodata.GeoInventory
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.vpn.core.RuleMatch
-
-data class RuleCondition(val match: RuleMatch, val value: String)
 
 sealed interface ConditionPage {
     data object Kinds : ConditionPage
@@ -28,7 +27,18 @@ sealed interface ConditionPage {
         }
 
     val searchable: Boolean get() = this != Manual
+
+    companion object {
+        fun of(condition: RuleCondition, catalog: Catalog): ConditionPage = when (condition.match) {
+            RuleMatch.GEOSITE -> Sites
+            RuleMatch.COUNTRY -> Countries
+            RuleMatch.GEOIP -> Networks
+            else -> if (catalog.preset(condition.match, condition.value) == null) Manual else Presets
+        }
+    }
 }
+
+val MANUAL_MATCHES = listOf(RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.RULE_SET)
 
 enum class PresetsState { AVAILABLE, LOADING, FAILED, NONE }
 
@@ -63,6 +73,11 @@ sealed interface RuleOrigin {
 sealed interface ConditionRow {
     val key: String
 
+    sealed interface Choice : ConditionRow {
+        val condition: RuleCondition
+        val checked: Boolean
+    }
+
     data class Presets(val state: PresetsState) : ConditionRow {
         override val key: String get() = "presets"
     }
@@ -75,26 +90,30 @@ sealed interface ConditionRow {
         override val key: String get() = "group:${group.id}"
     }
 
-    data class Preset(val set: CatalogRuleSet, val checked: Boolean, val found: Boolean, val download: CatalogSetState?) : ConditionRow {
+    data class Preset(val set: CatalogRuleSet, override val checked: Boolean, val found: Boolean, val download: CatalogSetState?) : Choice {
         override val key: String get() = "preset:${set.id}"
+        override val condition: RuleCondition get() = RuleCondition(RuleMatch.CATALOG, set.id)
         val fetch: PresetFetch get() = PresetFetch.of(set, download)
     }
 
-    data class CountryCode(val country: Country, val checked: Boolean, val found: Boolean) : ConditionRow {
+    data class CountryCode(val country: Country, override val checked: Boolean, val found: Boolean) : Choice {
         override val key: String get() = "country:${country.code}"
+        override val condition: RuleCondition get() = RuleCondition(RuleMatch.COUNTRY, country.code)
     }
 
-    data class Network(val code: String, val checked: Boolean, val found: Boolean) : ConditionRow {
+    data class Network(val code: String, override val checked: Boolean, val found: Boolean) : Choice {
         override val key: String get() = "network:$code"
+        override val condition: RuleCondition get() = RuleCondition(RuleMatch.GEOIP, code)
     }
 
-    data class Site(val code: GeoCode, val checked: Boolean, val found: Boolean) : ConditionRow {
+    data class Site(val code: GeoCode, override val checked: Boolean, val found: Boolean) : Choice {
         override val key: String get() = "site:${code.name}"
+        override val condition: RuleCondition get() = RuleCondition(RuleMatch.GEOSITE, code.name)
     }
 
-    data class Attribute(val code: GeoCode, val attribute: String?, val checked: Boolean) : ConditionRow {
+    data class Attribute(val code: GeoCode, val attribute: String?, override val checked: Boolean) : Choice {
         override val key: String get() = "attribute:${attribute.orEmpty()}"
-        val condition: RuleCondition get() = RuleCondition(RuleMatch.GEOSITE, code.code(attribute))
+        override val condition: RuleCondition get() = RuleCondition(RuleMatch.GEOSITE, code.code(attribute))
     }
 
     data class MissingBase(val base: GeoBase) : ConditionRow {
@@ -103,7 +122,7 @@ sealed interface ConditionRow {
 }
 
 class ConditionChoices(
-    val current: RuleCondition?,
+    private val chosen: Set<RuleCondition>,
     val catalog: Catalog,
     val presetLoad: PresetLoad,
     val inventory: GeoInventory,
@@ -156,22 +175,22 @@ class ConditionChoices(
         if (codes == null) listOf(ConditionRow.MissingBase(base)) else emptyList()
 
     private fun preset(set: CatalogRuleSet, found: Boolean) =
-        ConditionRow.Preset(set, current == RuleCondition(RuleMatch.CATALOG, set.id), found, downloads[set.id])
+        ConditionRow.Preset(set, RuleCondition(RuleMatch.CATALOG, set.id) in chosen, found, downloads[set.id])
 
     private fun country(country: Country, found: Boolean) =
-        ConditionRow.CountryCode(country, current == RuleCondition(RuleMatch.COUNTRY, country.code), found)
+        ConditionRow.CountryCode(country, RuleCondition(RuleMatch.COUNTRY, country.code) in chosen, found)
 
     private fun network(code: String, found: Boolean) =
-        ConditionRow.Network(code, current == RuleCondition(RuleMatch.GEOIP, code), found)
+        ConditionRow.Network(code, RuleCondition(RuleMatch.GEOIP, code) in chosen, found)
 
     private fun site(code: GeoCode, found: Boolean) = ConditionRow.Site(
         code,
-        current?.match == RuleMatch.GEOSITE && current.value.substringBefore(GeoCode.ATTRIBUTE) == code.name,
+        chosen.any { it.match == RuleMatch.GEOSITE && it.value.substringBefore(GeoCode.ATTRIBUTE) == code.name },
         found
     )
 
     private fun attribute(code: GeoCode, attribute: String?) =
-        ConditionRow.Attribute(code, attribute, current == RuleCondition(RuleMatch.GEOSITE, code.code(attribute)))
+        ConditionRow.Attribute(code, attribute, RuleCondition(RuleMatch.GEOSITE, code.code(attribute)) in chosen)
 
     private companion object {
         const val SITES_FOUND = 40

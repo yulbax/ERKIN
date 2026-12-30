@@ -25,6 +25,7 @@ import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.rulelist.InstalledRuleList
 import io.github.yulbax.erkin.vpn.core.EngineBalancer
 import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -39,6 +40,24 @@ import org.junit.Test
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 class EngineConfigComposerTest {
+
+    @Test
+    fun aRuleWithSeveralConditionsWaitsForAllOfThemAndNamesOnlyTheMissingOnes() {
+        val url = "https://example.com/ads.txt"
+        val rule = RoutingRule(listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "ru"), RuleCondition(RuleMatch.RULE_SET, url), RuleCondition(RuleMatch.GEOIP, "telegram")), RuleTarget.DIRECT)
+        val session = inputs(listOf(App("org.app", "App", false, ConnectionType.DIRECT))).withRules(listOf(rule))
+        val geo = GeoInventory(mapOf(GeoBase.IP to setOf("telegram")))
+
+        val waiting = EngineConfigComposer.compose(session, OWN, BYEDPI_PORT, geo)
+        assertEquals(emptyList<RoutingRule>(), waiting.engineConfig.rules.map { it.rule })
+        assertEquals(listOf<PendingRule>(PendingRule.RuleList(url)), waiting.pending.rules)
+
+        val ready = EngineConfigComposer.compose(session, OWN, BYEDPI_PORT, geo) { InstalledRuleList(setOf(RuleSetKind.DOMAIN), 1) }
+        assertEquals(
+            listOf("DOMAIN-SUFFIX,ru", "RULE-SET,${RuleLists.providerName(url, RuleSetKind.DOMAIN)}", "GEOIP,telegram"),
+            ready.engineConfig.rules.single().conditions
+        )
+    }
 
     @Test(expected = IllegalStateException::class)
     fun perAppRoutingStillNeedsAnAssignedApp() {
@@ -113,8 +132,8 @@ class EngineConfigComposerTest {
         val app = App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN)
         val base = inputs(listOf(app))
         val other = base.servers.single().copy(id = 2, link = "$VLESS-other")
-        val free = base.copy(servers = base.servers + other).withRules(listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)))
-        val bound = free.withRules(listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2)))
+        val free = base.copy(servers = base.servers + other).withRules(listOf(ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN)))
+        val bound = free.withRules(listOf(ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, serverId = 2)))
 
         val before = EngineConfigComposer.compose(free, OWN, BYEDPI_PORT)
         val after = EngineConfigComposer.compose(bound, OWN, BYEDPI_PORT)
@@ -196,7 +215,7 @@ class EngineConfigComposerTest {
     fun rulesToByeDpiStartItAndChangeTheRouting() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
         val plain = EngineConfigComposer.compose(inputs(apps), OWN, BYEDPI_PORT)
-        val rule = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.BYEDPI)
+        val rule = ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.BYEDPI)
         val withRule = EngineConfigComposer.compose(inputs(apps).withRules(listOf(rule)), OWN, BYEDPI_PORT)
 
         assertFalse(plain.needsByeDpi)
@@ -208,8 +227,8 @@ class EngineConfigComposerTest {
     @Test
     fun countryRulesWaitForTheirGeoDatabases() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val country = RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
-        val domain = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
+        val country = ruleOf(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
+        val domain = ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
         val inputs = inputs(apps).withRules(listOf(country, domain))
         fun compose(codes: Map<GeoBase, Set<String>>) = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT, GeoInventory(codes))
 
@@ -233,8 +252,8 @@ class EngineConfigComposerTest {
     @Test
     fun geoSiteAndNetworkRulesUseTheirCodesOnceTheBasesAreThere() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val ads = RoutingRule(RuleMatch.GEOSITE, "google@ads", RuleTarget.BLOCK)
-        val telegram = RoutingRule(RuleMatch.GEOIP, "telegram", RuleTarget.VPN)
+        val ads = ruleOf(RuleMatch.GEOSITE, "google@ads", RuleTarget.BLOCK)
+        val telegram = ruleOf(RuleMatch.GEOIP, "telegram", RuleTarget.VPN)
         val inputs = inputs(apps).withRules(listOf(ads, telegram))
         fun compose(codes: Map<GeoBase, Set<String>>) = EngineConfigComposer.compose(inputs, OWN, BYEDPI_PORT, GeoInventory(codes))
 
@@ -251,14 +270,14 @@ class EngineConfigComposerTest {
     @Test
     fun aClosedConfigCarriesNoRulesUntilTheDownloadsFinish() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
-        val domain = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
+        val list = ruleOf(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
+        val domain = ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
         val composed = EngineConfigComposer.compose(inputs(apps).withRules(listOf(list, domain)), OWN, BYEDPI_PORT)
 
         val closed = composed.closed()
 
-        assertEquals(setOf(list.value), composed.pending.lists)
-        assertEquals(listOf<PendingRule>(PendingRule.RuleList(list.value)), composed.pending.rules)
+        assertEquals(setOf(list.conditions.single().value), composed.pending.lists)
+        assertEquals(listOf<PendingRule>(PendingRule.RuleList(list.conditions.single().value)), composed.pending.rules)
         assertTrue(closed.isClosed)
         assertEquals(emptyList<RoutingRule>(), closed.engineConfig.rules.map { it.rule })
         assertEquals(composed.selectedTag, closed.selectedTag)
@@ -268,7 +287,7 @@ class EngineConfigComposerTest {
     @Test
     fun listRulesWaitForTheirFilesAndReloadWhenUpdated() {
         val apps = listOf(App("org.example.vpn", "Vpn", isSystemApp = false, connectionType = ConnectionType.VPN))
-        val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
+        val list = ruleOf(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
         val inputs = inputs(apps).withRules(listOf(list))
         fun installed(at: Long) = InstalledRuleList(setOf(RuleSetKind.DOMAIN), at)
 
@@ -278,7 +297,7 @@ class EngineConfigComposerTest {
 
         assertEquals(emptyList<RoutingRule>(), missing.engineConfig.rules.map { it.rule })
         assertEquals(listOf(list), ready.engineConfig.rules.map { it.rule })
-        assertEquals(listOf(RulePart.Listed(list.value, setOf(RuleSetKind.DOMAIN))), ready.engineConfig.rules.single().parts)
+        assertEquals(listOf(RulePart.Listed(list.conditions.single().value, setOf(RuleSetKind.DOMAIN))), ready.engineConfig.rules.single().parts)
         assertTrue(ready.runsDifferentlyFrom(missing))
         assertTrue(updated.runsDifferentlyFrom(ready))
     }
@@ -368,7 +387,7 @@ class EngineConfigComposerTest {
         val apps = listOf(App("org.example.direct", "Direct", isSystemApp = false, connectionType = ConnectionType.DIRECT))
         val plain = EngineConfigComposer.compose(inputs(apps), OWN, BYEDPI_PORT)
         val ruled = EngineConfigComposer.compose(
-            inputs(apps).withRules(listOf(RoutingRule(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, app = "org.example.direct"))),
+            inputs(apps).withRules(listOf(ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.VPN, app = "org.example.direct"))),
             OWN,
             BYEDPI_PORT
         )
@@ -492,8 +511,8 @@ class EngineConfigComposerTest {
                     """"target":"vpn","author":"someone","sources":[{"url":"https://example.com/chat.mrs","kind":"domain"},{"geoip":"telegram"}]}]}"""
             )
         )
-        val rule = RoutingRule(RuleMatch.CATALOG, "chat", RuleTarget.VPN)
-        val unknown = RoutingRule(RuleMatch.CATALOG, "gone", RuleTarget.VPN)
+        val rule = ruleOf(RuleMatch.CATALOG, "chat", RuleTarget.VPN)
+        val unknown = ruleOf(RuleMatch.CATALOG, "gone", RuleTarget.VPN)
         val inputs = inputs(apps).copy(catalog = catalog).withRules(listOf(rule, unknown))
         val list = ManagedList("https://example.com/chat.mrs", RuleSetKind.DOMAIN)
         val geo = GeoInventory(mapOf(GeoBase.IP to setOf("telegram")))

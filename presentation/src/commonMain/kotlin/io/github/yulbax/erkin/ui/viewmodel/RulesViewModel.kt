@@ -12,12 +12,12 @@ import io.github.yulbax.erkin.geodata.GeoDatabase
 import io.github.yulbax.erkin.vpn.VpnCommandBus
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnStateRepository
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.rulelist.RuleListDatabase
 import io.github.yulbax.erkin.rulelist.RuleListState
-import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -56,7 +56,7 @@ class RulesViewModel(
 
     val catalog: StateFlow<Catalog> = presets.catalog
 
-    val rules: StateFlow<List<RoutingRuleEntity>> =
+    val rules: StateFlow<List<SavedRule>> =
         stored.profile.map { it.rules }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyList())
 
     val listStates: StateFlow<Map<String, RuleListState>> =
@@ -75,26 +75,22 @@ class RulesViewModel(
         }
     }
 
-    fun save(existing: RoutingRuleEntity?, match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?) {
+    fun save(existing: Long?, rule: RoutingRule) {
         viewModelScope.launch(Dispatchers.IO) {
-            if (existing == null) {
-                repository.add(profiles.active().id, match, raw, target, serverId, app)
-            } else {
-                repository.update(existing, match, raw, target, serverId, app)
-            }
+            if (existing == null) repository.add(profiles.active().id, rule) else repository.update(existing, rule)
         }
     }
 
-    fun setTarget(rule: RoutingRuleEntity, target: RuleTarget) {
-        viewModelScope.launch(Dispatchers.IO) { repository.setTarget(rule, target) }
+    fun setTarget(saved: SavedRule, target: RuleTarget) {
+        viewModelScope.launch(Dispatchers.IO) { repository.setRoute(saved.id, target, saved.rule.serverId) }
     }
 
-    fun setServer(rule: RoutingRuleEntity, serverId: Long?) {
-        viewModelScope.launch(Dispatchers.IO) { repository.setServer(rule, serverId) }
+    fun setServer(saved: SavedRule, serverId: Long?) {
+        viewModelScope.launch(Dispatchers.IO) { repository.setRoute(saved.id, RuleTarget.VPN, serverId) }
     }
 
-    fun delete(rules: List<RoutingRuleEntity>) {
-        viewModelScope.launch(Dispatchers.IO) { repository.delete(rules) }
+    fun delete(rules: List<SavedRule>) {
+        viewModelScope.launch(Dispatchers.IO) { repository.delete(rules.map { it.id }) }
     }
 
     fun reorder(ids: List<Long>) {

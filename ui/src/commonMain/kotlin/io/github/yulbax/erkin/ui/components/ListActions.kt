@@ -38,7 +38,7 @@ fun BoxScope.SelectionBar(
     visible: Boolean,
     count: Int,
     onClear: () -> Unit,
-    onSelectAll: () -> Unit,
+    onSelectAll: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -64,8 +64,10 @@ fun BoxScope.SelectionBar(
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
-                IconButton(onClick = onSelectAll) {
-                    Icon(Icons.Default.SelectAll, contentDescription = stringResource(Res.string.select_all))
+                if (onSelectAll != null) {
+                    IconButton(onClick = onSelectAll) {
+                        Icon(Icons.Default.SelectAll, contentDescription = stringResource(Res.string.select_all))
+                    }
                 }
                 actions()
                 if (onDelete != null) {

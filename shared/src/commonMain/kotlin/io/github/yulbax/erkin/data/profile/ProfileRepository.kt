@@ -39,9 +39,10 @@ class ProfileRepository(
         val name = Profile.normalizedName(rawName) ?: return null
         return database.transaction {
             val row = dao.row(source.value) ?: return@transaction null
+            val rules = all().first { it.id == source }.rules.map { it.rule }
             val id = dao.insert(row.copy(id = 0, uid = ProfileEntity.newUid(), name = name, position = dao.lastPosition() + 1, active = false))
             dao.copyRoutes(row.id, id)
-            dao.copyRules(row.id, id)
+            database.routingRuleDao().insertAll(id, rules)
             dao.activate(id)
             ProfileId(id)
         }
@@ -136,7 +137,7 @@ class ProfileRepository(
         )
         val id = dao.insert(row)
         dao.insertRoutes(routes(ProfileId(id), profile.channels))
-        database.routingRuleDao().insertAll(profile.rules.mapIndexed { index, rule -> rule.copy(id = 0, profileId = id, position = index + 1) })
+        database.routingRuleDao().insertAll(id, profile.rules.map { it.rule })
         return ProfileId(id)
     }
 

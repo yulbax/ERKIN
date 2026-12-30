@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.cli.screens.rules
 
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +14,7 @@ import io.github.yulbax.erkin.cli.text.Tr
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.catalog.CatalogSetState
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
@@ -44,11 +46,11 @@ internal sealed interface RuleSetEntry {
 
 internal class RuleSetsView(
     val states: Map<String, RuleListState>,
-    val usage: Map<String, List<RoutingRuleEntity>>,
+    val usage: Map<String, List<SavedRule>>,
     val catalog: Catalog,
     val catalogSets: List<CatalogRuleSet>,
     val catalogStates: Map<String, CatalogSetState>,
-    val catalogUsage: Map<String, List<RoutingRuleEntity>>,
+    val catalogUsage: Map<String, List<SavedRule>>,
     val choices: ServerChoices,
     val apps: List<RuleAppChoice>,
     val geo: Map<GeoBase, GeoBaseState>,
@@ -80,7 +82,7 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
         addLink = null
         viewModel.add(RuleListSource(url, null), form.name) { failure ->
             report(failure)
-            if (failure == null) draft = RuleDraft(RuleMatch.RULE_SET, url, RuleTarget.DIRECT, null, null)
+            if (failure == null) draft = draftOf(RuleMatch.RULE_SET, url, RuleTarget.DIRECT)
         }
         return true
     }
@@ -89,8 +91,8 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
 
     fun open(entry: RuleSetEntry) {
         when (entry) {
-            is RuleSetEntry.Link -> draft = RuleDraft(RuleMatch.RULE_SET, entry.url, RuleTarget.DIRECT, null, null)
-            is RuleSetEntry.Shared -> draft = RuleDraft(RuleMatch.CATALOG, entry.set.id, entry.set.target, null, null)
+            is RuleSetEntry.Link -> draft = draftOf(RuleMatch.RULE_SET, entry.url, RuleTarget.DIRECT)
+            is RuleSetEntry.Shared -> draft = draftOf(RuleMatch.CATALOG, entry.set.id, entry.set.target)
         }
     }
 
@@ -108,8 +110,8 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
         val question = if (using.isNotEmpty()) "$message ${Tr(Text.rule_set_delete_rules, using.size)}" else message
         navigator.ask(Ask.Confirm(question) {
             when (entry) {
-                is RuleSetEntry.Link -> viewModel.delete(entry.url, using)
-                is RuleSetEntry.Shared -> viewModel.deleteCatalogSet(entry.set.id, using)
+                is RuleSetEntry.Link -> viewModel.delete(entry.url)
+                is RuleSetEntry.Shared -> viewModel.deleteCatalogSet(entry.set.id)
             }
         })
     }
@@ -125,10 +127,12 @@ internal class RuleSetsSession(models: TuiModels, val navigator: Navigator) {
         if (!state.downloading) viewModel.updateGeo(base, ::report)
     }
 
-    fun save(saved: RuleDraft, raw: String) {
+    fun save(rule: RoutingRule) {
         draft = null
-        viewModel.createRule(saved.match, raw, saved.target, saved.serverId, saved.app)
+        viewModel.createRule(rule)
     }
+
+    private fun draftOf(match: RuleMatch, value: String, target: RuleTarget) = RuleDraft(RoutingRule(listOf(RuleCondition(match, value)), target), existing = null)
 
     private fun report(failure: Throwable?) {
         val error = (failure as? RuleListException)?.let { RuleListError(it.failure, it.detail) } ?: return

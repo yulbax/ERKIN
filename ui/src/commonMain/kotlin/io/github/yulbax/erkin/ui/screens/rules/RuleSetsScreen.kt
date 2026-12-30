@@ -1,5 +1,7 @@
 package io.github.yulbax.erkin.ui.screens.rules
 
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
 import io.github.yulbax.erkin.ui.components.DestructiveConfirmDialog
@@ -41,7 +43,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
@@ -73,7 +74,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
     val catalogUsage by viewModel.catalogUsage.collectAsStateWithLifecycle()
     val showMessage = rememberShowMessage()
     var error by remember { mutableStateOf<RuleListError?>(null) }
-    var draft by remember { mutableStateOf<RoutingRuleEntity?>(null) }
+    var draft by remember { mutableStateOf<RoutingRule?>(null) }
     var addingLink by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
@@ -84,7 +85,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
         viewModel.add(source, name) { failure ->
             report(failure)
             if (failure == null) {
-                draft = RoutingRuleEntity(type = RuleMatch.RULE_SET.wire, value = source.url, target = target.wire)
+                draft = RoutingRule(listOf(RuleCondition(RuleMatch.RULE_SET, source.url)), target)
             }
         }
     }
@@ -119,7 +120,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
                     subtitle = "$origin · ${setState.text()}",
                     subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     downloading = setState?.downloading == true,
-                    onClick = { draft = RoutingRuleEntity(type = RuleMatch.CATALOG.wire, value = set.id, target = set.target.wire) },
+                    onClick = { draft = RoutingRule(listOf(RuleCondition(RuleMatch.CATALOG, set.id)), set.target) },
                     onUpdate = { viewModel.updateCatalogSet(set, report) },
                     onDelete = { deletingSet = set.id }
                 )
@@ -185,7 +186,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
         DestructiveConfirmDialog(
             onDismiss = { deleting = null },
             onConfirm = {
-                viewModel.delete(url, using)
+                viewModel.delete(url)
                 deleting = null
             },
             title = { Text(stringResource(Res.string.rule_set_delete_title)) },
@@ -202,7 +203,7 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
         DestructiveConfirmDialog(
             onDismiss = { deletingSet = null },
             onConfirm = {
-                viewModel.deleteCatalogSet(id, using)
+                viewModel.deleteCatalogSet(id)
                 deletingSet = null
             },
             title = { Text(stringResource(Res.string.rule_set_delete_title)) },
@@ -224,8 +225,8 @@ fun RuleSets(viewModel: RuleSetsViewModel = koinViewModel()) {
             appSearch = viewModel.appSearch,
             geo = viewModel.geo,
             onDismiss = { draft = null },
-            onSave = { match, raw, target, serverId, app ->
-                viewModel.createRule(match, raw, target, serverId, app)
+            onSave = { created ->
+                viewModel.createRule(created)
                 draft = null
             },
             onDelete = null,
@@ -294,7 +295,7 @@ private fun GeoBaseRow(name: String, state: GeoBaseState, onUpdate: () -> Unit) 
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -1,12 +1,23 @@
 package io.github.yulbax.erkin.ui.screens.rules
 
+import io.github.yulbax.erkin.ui.components.rememberNestedFocus
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
+import io.github.yulbax.erkin.ui.viewmodel.ruleTitle
+import io.github.yulbax.erkin.ui.viewmodel.listState
+import io.github.yulbax.erkin.ui.viewmodel.isBroken
+import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
+import io.github.yulbax.erkin.ui.viewmodel.MANUAL_MATCHES
+import io.github.yulbax.erkin.ui.viewmodel.RuleForm
+import io.github.yulbax.erkin.vpn.core.ConditionInput
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.ui.components.EditorDialog
 import io.github.yulbax.erkin.ui.components.DialogAction
 import io.github.yulbax.erkin.ui.components.DestructiveButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,15 +55,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.data.executableName
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.rulelist.RuleListError
 import io.github.yulbax.erkin.rulelist.RuleListFailure
@@ -70,12 +78,10 @@ import io.github.yulbax.erkin.ui.screens.apps.menuServer
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.AppSearch
 import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
-import io.github.yulbax.erkin.ui.viewmodel.RuleCondition
 import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
-import io.github.yulbax.erkin.vpn.core.RuleSource
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -93,7 +99,7 @@ private val ICON_BUTTON_WIDTH = 44.dp
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun RuleTargetGroup(
-    selected: RuleTarget,
+    selected: RuleTarget?,
     onSelect: (RuleTarget) -> Unit,
     modifier: Modifier = Modifier,
     showLabel: Boolean = false,
@@ -111,7 +117,7 @@ internal fun RuleTargetGroup(
                 shapes = connectedShapes(index, TARGET_ORDER.size),
                 colors = colors,
                 contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = if (isSelected) Modifier.weight(1f) else Modifier.width(ICON_BUTTON_WIDTH)
+                modifier = if (isSelected || selected == null) Modifier.weight(1f) else Modifier.width(ICON_BUTTON_WIDTH)
             ) {
                 RuleTargetIcon(target, Modifier.size(16.dp))
                 if (showLabel && isSelected) {
@@ -164,7 +170,7 @@ private fun RuleMatchGroup(
 
 @Composable
 internal fun RuleDialog(
-    initial: RoutingRuleEntity?,
+    initial: RoutingRule?,
     ruleSets: Map<String, RuleListState>,
     catalogSets: List<CatalogRuleSet>,
     presets: PresetChoices,
@@ -173,23 +179,19 @@ internal fun RuleDialog(
     appSearch: AppSearch,
     geo: GeoChoices,
     onDismiss: () -> Unit,
-    onSave: (RuleMatch, String, RuleTarget, Long?, String?) -> Unit,
+    onSave: (RoutingRule) -> Unit,
     onDelete: (() -> Unit)?,
     onOpenRuleSets: () -> Unit,
     isNew: Boolean = initial == null
 ) {
     val catalog by presets.catalog.collectAsStateWithLifecycle()
-    var condition by remember {
-        mutableStateOf(initial?.let { rule -> RuleMatch.fromWire(rule.type)?.let { RuleCondition(it, it.display(rule.value)) } })
-    }
-    var choosing by remember { mutableStateOf(false) }
-    var target by remember { mutableStateOf(initial?.let { RuleTarget.fromWire(it.target) } ?: RuleTarget.DIRECT) }
-    var serverId by remember { mutableStateOf(initial?.serverId) }
+    var form by remember { mutableStateOf(initial?.let { RuleForm.of(it, isNew) } ?: RuleForm()) }
+    var choosing by remember { mutableStateOf<ConditionEdit?>(null) }
+    var expanded by remember { mutableStateOf(isNew) }
     var pickingServer by remember { mutableStateOf(false) }
-    var app by remember { mutableStateOf(initial?.app) }
     var pickingApp by remember { mutableStateOf(false) }
-    val chosenCondition = condition
-    val conditionName = chosenCondition?.let { ruleValueName(it.match, it.value, ruleSets[it.value], catalog) }
+    val target = form.target
+    val app = form.app
     val groupColors = ToggleButtonDefaults.toggleButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     )
@@ -197,26 +199,42 @@ internal fun RuleDialog(
     EditorDialog(
         title = stringResource(if (isNew) Res.string.new_rule else Res.string.edit_rule),
         onDismiss = onDismiss,
-        confirm = DialogAction(stringResource(Res.string.save), enabled = chosenCondition?.match?.normalize(chosenCondition.value) != null) {
-            if (chosenCondition != null) onSave(chosenCondition.match, chosenCondition.value, target, serverId, app)
-        },
+        confirm = DialogAction(stringResource(Res.string.save), enabled = form.rule != null) { form.rule?.let(onSave) },
         startActions = { if (onDelete != null) DestructiveButton(onDelete) }
     ) {
         SectionLabel(stringResource(Res.string.rule_type))
-        ConditionField(chosenCondition, conditionName, catalog) { choosing = true }
+        if (form.conditions.isEmpty()) {
+            EmptyConditionField { choosing = ConditionEdit(null) }
+        } else {
+            ConditionItems(
+                conditions = form.conditions,
+                ruleSets = ruleSets,
+                catalog = catalog,
+                expanded = expanded,
+                onExpand = { expanded = true },
+                onEdit = { choosing = ConditionEdit(it) },
+                onRemove = { form = form.withConditions(form.conditions - it, catalog) },
+                onAdd = { choosing = ConditionEdit(null) }
+            )
+        }
         SectionLabel(stringResource(Res.string.rule_target))
         RuleTargetGroup(
             selected = target,
-            onSelect = {
-                target = it
-                if (it != RuleTarget.VPN) serverId = null
-            },
+            onSelect = { form = form.withTarget(it) },
             showLabel = true,
             colors = groupColors,
             modifier = Modifier.fillMaxWidth()
         )
+        if (target == null) {
+            Text(
+                text = stringResource(Res.string.rule_target_differs),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+            )
+        }
         if (target == RuleTarget.VPN) {
-            choices.menuServer(target.channel, serverId)?.let { server ->
+            choices.menuServer(target.channel, form.serverId)?.let { server ->
                 Surface(
                     onClick = { pickingServer = true },
                     shape = RoundedCornerShape(12.dp),
@@ -256,7 +274,7 @@ internal fun RuleDialog(
                 if (app == null) {
                     AllAppsIcon(32.dp, Modifier.padding(end = 12.dp))
                 } else {
-                    AppIcon(app.orEmpty(), chosen?.path, name, 32.dp, Modifier.padding(end = 12.dp))
+                    AppIcon(app, chosen?.path, name, 32.dp, Modifier.padding(end = 12.dp))
                 }
                 Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Icon(
@@ -268,52 +286,45 @@ internal fun RuleDialog(
         }
     }
 
-    if (choosing) {
+    choosing?.let { edit ->
         ConditionSheet(
-            current = chosenCondition,
+            present = form.conditions,
+            editing = edit.condition,
             geo = geo,
             presets = presets,
             ruleSets = ruleSets,
             catalogSets = catalogSets,
             onOpenRuleSets = onOpenRuleSets,
-            onPick = { picked, suggested ->
-                condition = picked
-                if (suggested != null && isNew) {
-                    target = suggested
-                    if (suggested != RuleTarget.VPN) serverId = null
-                }
+            onChange = {
+                form = form.withConditions(it, catalog)
+                expanded = true
             },
-            onDismiss = { choosing = false }
+            onDismiss = { choosing = null }
         )
     }
 
     if (pickingApp) {
-        RuleAppPickerSheet(apps = apps, appSearch = appSearch, current = app, onPick = { app = it }, onDismiss = { pickingApp = false })
+        RuleAppPickerSheet(apps = apps, appSearch = appSearch, current = app, onPick = { form = form.copy(app = it) }, onDismiss = { pickingApp = false })
     }
 
-    if (pickingServer) {
+    if (pickingServer && target != null) {
         ServerSheet(
             folder = ServerFolder.Root,
             choices = choices,
-            mode = ServerSheetMode.Pick(choices.current(target.channel, serverId), onPick = { serverId = it }),
+            mode = ServerSheetMode.Pick(choices.current(target.channel, form.serverId), onPick = { form = form.copy(serverId = it) }),
             onDismiss = { pickingServer = false },
-            subtitle = conditionName ?: stringResource(if (isNew) Res.string.new_rule else Res.string.edit_rule)
+            subtitle = form.rule?.title(ruleSets, catalog) ?: stringResource(if (isNew) Res.string.new_rule else Res.string.edit_rule)
         )
     }
 }
 
-private val MANUAL_MATCHES = listOf(RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.RULE_SET)
+private val VALUE_LINES = 3..6
+private const val COLLAPSED_CONDITIONS = 4
+
+private class ConditionEdit(val condition: RuleCondition?)
 
 @Composable
-private fun ConditionField(condition: RuleCondition?, name: String?, catalog: Catalog, onClick: () -> Unit) {
-    val kind = when {
-        condition == null -> null
-        catalog.preset(condition.match, condition.value) != null -> stringResource(Res.string.rule_preset)
-        else -> condition.match.shortLabel()
-    }
-    val parts = condition?.takeIf { it.match == RuleMatch.CATALOG || it.match == RuleMatch.COUNTRY }
-        ?.let { sourceParts(RuleSource.of(RoutingRule(it.match, it.value, RuleTarget.DIRECT), catalog)) }
-        ?.takeIf { it.isNotEmpty() }
+private fun EmptyConditionField(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -327,16 +338,10 @@ private fun ConditionField(condition: RuleCondition?, name: String?, catalog: Ca
             Icon(Icons.Default.FilterAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.rule_condition_choose), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = if (kind == null) stringResource(Res.string.rule_condition_choose) else "$kind · $name",
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = parts ?: if (condition == null) stringResource(Res.string.rule_condition_hint) else condition.match.label(),
+                    text = stringResource(Res.string.rule_condition_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = if (parts != null) FontFamily.Monospace else null,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -348,18 +353,86 @@ private fun ConditionField(condition: RuleCondition?, name: String?, catalog: Ca
 }
 
 @Composable
+private fun ConditionItems(
+    conditions: List<RuleCondition>,
+    ruleSets: Map<String, RuleListState>,
+    catalog: Catalog,
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onEdit: (RuleCondition) -> Unit,
+    onRemove: (RuleCondition) -> Unit,
+    onAdd: () -> Unit
+) {
+    val shown = if (expanded || conditions.size <= COLLAPSED_CONDITIONS + 1) conditions else conditions.take(COLLAPSED_CONDITIONS)
+    GroupCard(
+        itemColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        items = buildList<@Composable () -> Unit> {
+            shown.forEach { condition ->
+                add { ConditionItem(condition, ruleSets, catalog, onEdit = { onEdit(condition) }, onRemove = { onRemove(condition) }) }
+            }
+            if (shown.size < conditions.size) {
+                add { ActionRow(Icons.Default.KeyboardArrowDown, stringResource(Res.string.rule_conditions_more, conditions.size - shown.size), onExpand) }
+            }
+            add { ActionRow(Icons.Default.Add, stringResource(Res.string.rule_condition_add), onAdd) }
+        }
+    )
+}
+
+@Composable
+private fun ConditionItem(condition: RuleCondition, ruleSets: Map<String, RuleListState>, catalog: Catalog, onEdit: () -> Unit, onRemove: () -> Unit) {
+    val focus = rememberNestedFocus()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(focus.ownerModifier)
+            .clickable(onClick = onEdit)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(condition.name(ruleSets, catalog), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = condition.description(ruleSets, catalog),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (condition.isBroken(ruleSets, catalog)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        IconButton(onClick = onRemove, modifier = focus.insideModifier) {
+            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun RuleCondition.name(ruleSets: Map<String, RuleListState>, catalog: Catalog): String = when (match.ui.input) {
+    RuleInput.Text -> match.display(value)
+    RuleInput.RuleSet ->
+        if (match == RuleMatch.CATALOG) catalog.ruleSet(value)?.name ?: value else ruleSetName(value, ruleSets[value])
+    RuleInput.Country -> countryName(value)
+    RuleInput.Geo -> value
+}
+
+@Composable
+internal fun RuleCondition.description(ruleSets: Map<String, RuleListState>, catalog: Catalog): String =
+    listState(ruleSets)?.takeIf { it.failed }?.text() ?: RuleOrigin.of(match, value, catalog).text()
+
+@Composable
+internal fun RoutingRule.title(ruleSets: Map<String, RuleListState>, catalog: Catalog): String = ruleTitle(conditions.map { it.name(ruleSets, catalog) })
+
+@Composable
 internal fun ManualCondition(
     initial: RuleCondition?,
     ruleSets: Map<String, RuleListState>,
     catalogSets: List<CatalogRuleSet>,
     onOpenRuleSets: () -> Unit,
-    onDone: (RuleCondition) -> Unit
+    onDone: (List<RuleCondition>) -> Unit
 ) {
     var match by remember { mutableStateOf(initial?.match ?: RuleMatch.DOMAIN_SUFFIX) }
-    var text by remember { mutableStateOf(initial?.value.orEmpty()) }
-    val normalized = match.normalize(text)
-    val invalid = text.isNotBlank() && normalized == null
-    val done = { if (normalized != null) onDone(RuleCondition(match, text)) }
+    var text by remember { mutableStateOf(initial?.let { it.match.display(it.value) }.orEmpty()) }
+    val typed = remember(match, text) { ConditionInput.of(match, text) }
+    val ready = typed.conditions.isNotEmpty() && typed.invalid.isEmpty()
     val groupColors = ToggleButtonDefaults.toggleButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     )
@@ -401,33 +474,31 @@ internal fun ManualCondition(
                     TextField(
                         value = text,
                         onValueChange = { text = it },
-                        label = { Text(stringResource(Res.string.rule_value)) },
+                        label = { Text(stringResource(Res.string.rule_values)) },
                         placeholder = { Text(match.example()) },
-                        singleLine = true,
-                        isError = invalid,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { done() }),
+                        minLines = VALUE_LINES.first,
+                        maxLines = VALUE_LINES.last,
+                        isError = typed.invalid.isNotEmpty(),
                         colors = transparentFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             )
             val hint = when {
-                invalid -> stringResource(Res.string.rule_invalid)
-                normalized != null && normalized != text.trim() -> stringResource(Res.string.rule_saved_as, normalized)
-                else -> null
+                typed.invalid.isNotEmpty() -> stringResource(Res.string.rule_values_invalid, typed.invalid.joinToString(", "))
+                else -> typed.conditions.singleOrNull()?.value?.takeIf { it != text.trim() }?.let { stringResource(Res.string.rule_saved_as, it) }
             }
             if (hint != null) {
                 Text(
                     text = hint,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (typed.invalid.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, top = 6.dp)
                 )
             }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
-            Button(onClick = done, enabled = normalized != null) { Text(stringResource(Res.string.done)) }
+            Button(onClick = { onDone(typed.conditions) }, enabled = ready) { Text(stringResource(Res.string.done)) }
         }
     }
 }

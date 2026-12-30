@@ -46,7 +46,7 @@ class BackupFormatHistoryTest {
     fun versionFiveBackupsStillImportAndFindTheirServerWithoutAnId() {
         assertEquals(1360, active(5).settings.mtu)
         assertTrue(active(5).settings.blockQuic)
-        assertEquals("ru", active(5).rules.single().value)
+        assertEquals("ru", active(5).rules.single().conditions.single().value)
         assertEquals(requireNotNull(read(5).servers).single().id, active(5).mainServer)
     }
 
@@ -54,7 +54,7 @@ class BackupFormatHistoryTest {
     fun versionSixBackupsCarryChains() {
         val chain = requireNotNull(read(6).servers).single { it.type == "chain" }
         assertEquals(chain.id, active(6).mainServer)
-        val rule = active(6).rules.single()
+        val rule = active(6).rules.single().conditions.single()
         assertEquals(RuleMatch.COUNTRY.wire, rule.type)
         assertEquals("RU", rule.value)
     }
@@ -91,7 +91,17 @@ class BackupFormatHistoryTest {
         assertEquals(listOf("0c8f2a", "91be07"), listOf(home, work).map { it.uid })
         assertEquals(listOf(6L to null, null to 2L), listOf(home, work).map { it.mainServer to it.mainGroup })
         assertEquals(work, active(11))
+        assertEquals(listOf(RuleBackup(listOf(ConditionBackup("suffix", "ru")), "DIRECT")), home.rules)
         assertEquals(backup, BackupCodec.decode(BackupCodec.encode(backup), appsCanBypass = true))
+    }
+
+    @Test
+    fun versionTwelveRulesCarrySeveralConditions() {
+        val rule = active(12).rules.single()
+
+        assertEquals(listOf("catalog" to "chatgpt", "country" to "NL", "suffix" to "example.org"), rule.conditions.map { it.type to it.value })
+        assertEquals("VPN" to "com.discord", rule.target to rule.app)
+        assertEquals(read(12), BackupCodec.decode(BackupCodec.encode(read(12)), appsCanBypass = true))
     }
 
     @Test

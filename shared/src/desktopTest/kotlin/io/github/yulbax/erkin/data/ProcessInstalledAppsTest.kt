@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.vpn.ruleOf
 import androidx.room.Room
 import io.github.yulbax.erkin.data.profile.Channel
 import io.github.yulbax.erkin.data.profile.MainRoute
@@ -7,7 +8,6 @@ import io.github.yulbax.erkin.data.profile.PlatformChannels
 import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.service.HostProcess
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -140,14 +140,14 @@ class ProcessInstalledAppsTest {
                     App("/opt/Firefox/firefox", "firefox", isSystemApp = false, connectionType = ConnectionType.VPN, path = "/opt/Firefox/firefox")
                 )
             )
-            database.routingRuleDao().append(active.value, RoutingRuleEntity(type = RuleMatch.DOMAIN.wire, value = "example.org", target = RuleTarget.VPN.wire, app = "firefox"))
+            database.routingRuleDao().append(active.value, ruleOf(RuleMatch.DOMAIN, "example.org", RuleTarget.VPN, app = "firefox"))
 
             val apps = ProcessInstalledApps(profiles, OwnApp("ERKIN", null), scope, { emptyList() }, NoPrograms)
             apps.isLoading.first { !it }
 
             assertEquals(listOf("/opt/Firefox/firefox"), database.appDao().getAll().map { it.packageName })
             assertEquals(mapOf("/opt/Firefox/firefox" to Channel(ConnectionType.DIRECT)), profiles.active().channels)
-            assertEquals(listOf("/opt/Firefox/firefox"), profiles.active().rules.map { it.app })
+            assertEquals(listOf("/opt/Firefox/firefox"), profiles.active().rules.map { it.rule.app })
         } finally {
             scope.cancel()
             database.close()

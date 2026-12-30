@@ -126,8 +126,8 @@ class VpnSessionRecoveryTest {
 
     @Test
     fun rulesStillDownloadingKeepTheTunnelClosedAndOnlyANewFileStartsARoundAtOnce() = runBlocking {
-        val country = RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
-        val list = RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
+        val country = ruleOf(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
+        val list = ruleOf(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK)
         val inputs = sessionInputs(listOf(App("org.vpn", "Vpn", false, ConnectionType.VPN)), SERVERS)
         val store = SwitchingStore(inputs.withRules(listOf(country)))
         val engine = Engine()
@@ -155,7 +155,7 @@ class VpnSessionRecoveryTest {
             store.current.value = inputs.withRules(listOf(country, list))
             session.reload()
             withTimeout(2_000) { while (downloads.done.get() < 2) delay(10) }
-            assertEquals(setOf(list.value), downloads.asked.last().lists)
+            assertEquals(setOf(list.conditions.single().value), downloads.asked.last().lists)
             session.reload()
 
             val opened = engine.reloaded.single()

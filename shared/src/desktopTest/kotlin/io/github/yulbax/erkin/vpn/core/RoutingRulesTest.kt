@@ -1,11 +1,11 @@
 package io.github.yulbax.erkin.vpn.core
 
+import io.github.yulbax.erkin.data.LegacyRule
 import io.github.yulbax.erkin.data.geo.GeoMigrations
 import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoNeed
 import io.github.yulbax.erkin.geodata.GeoNeeds
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -79,7 +79,7 @@ class RoutingRulesTest {
     @Test
     fun aCountryNeedsItsAddressesAndItsDomainCategoryWhenItHasOne() {
         fun needs(match: RuleMatch, value: String) =
-            RuleSource.of(RoutingRule(match, value, RuleTarget.DIRECT), builtInCatalog).filterIsInstance<RuleSource.Geo>().mapNotNull { it.need }
+            RuleSource.of(RuleCondition(match, value), builtInCatalog).filterIsInstance<RuleSource.Geo>().mapNotNull { it.need }
         assertEquals(listOf(GeoNeed(GeoBase.SITE, "category-ru"), GeoNeed(GeoBase.IP, "ru")), needs(RuleMatch.COUNTRY, "RU"))
         assertEquals(listOf(GeoNeed(GeoBase.SITE, "cn"), GeoNeed(GeoBase.IP, "cn")), needs(RuleMatch.COUNTRY, "CN"))
         assertEquals(listOf(GeoNeed(GeoBase.IP, "de")), needs(RuleMatch.COUNTRY, "DE"))
@@ -99,17 +99,20 @@ class RoutingRulesTest {
     }
 
     @Test
-    fun legacyCountryAndListRulesBecomeCountryAndRuleSetRules() {
-        val country = RoutingRuleEntity(type = "country", value = "ru", target = "DIRECT").upgraded()
-        val countryList = RoutingRuleEntity(
-            type = "ruleset",
-            value = GeoMigrations.LEGACY_COUNTRY_URL_PREFIX + "ir" + GeoMigrations.LEGACY_COUNTRY_URL_SUFFIX,
-            target = "VPN"
-        ).upgraded()
-        val list = RoutingRuleEntity(type = "list", value = "https://example.com/ads.txt", target = "BLOCK").upgraded()
+    fun severalValuesCanBeTypedAtOnce() {
+        val input = ConditionInput.of(RuleMatch.DOMAIN_SUFFIX, " example.com, EXAMPLE.org\nhttps://example.net/path example.com;exam..ple ")
 
-        assertEquals(RoutingRule(RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT), country.toRule())
-        assertEquals(RoutingRule(RuleMatch.COUNTRY, "IR", RuleTarget.VPN), countryList.toRule())
-        assertEquals(RoutingRule(RuleMatch.RULE_SET, "https://example.com/ads.txt", RuleTarget.BLOCK), list.toRule())
+        assertEquals(listOf("example.com", "example.org", "example.net"), input.conditions.map { it.value })
+        assertEquals(listOf("exam..ple"), input.invalid)
+        assertEquals(emptyList<RuleCondition>(), ConditionInput.of(RuleMatch.DOMAIN, "  ").conditions)
+    }
+
+    @Test
+    fun legacyCountryAndListRulesBecomeCountryAndRuleSetRules() {
+        fun upgraded(type: String, value: String) = LegacyRule(type, value).upgraded().let { it.type to it.value }
+
+        assertEquals("country" to "RU", upgraded("country", "ru"))
+        assertEquals("country" to "IR", upgraded("ruleset", GeoMigrations.LEGACY_COUNTRY_URL_PREFIX + "ir" + GeoMigrations.LEGACY_COUNTRY_URL_SUFFIX))
+        assertEquals("ruleset" to "https://example.com/ads.txt", upgraded("list", "https://example.com/ads.txt"))
     }
 }

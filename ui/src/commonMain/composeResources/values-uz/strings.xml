@@ -372,6 +372,11 @@
     <string name="rule_presets_failed">Andozalarni yuklab bo‘lmadi. Qayta urinish uchun bosing</string>
     <string name="rule_search_presets">Andozani qidirish</string>
     <string name="rule_condition_choose">Shartni tanlang</string>
+    <string name="rule_condition_add">Shart qoʻshish</string>
+    <string name="rule_conditions_more">Yana %1$d ta koʻrsatish</string>
+    <string name="rule_target_differs">Andozalar turli kanallarni tavsiya qiladi. Bu qoida uchun bittasini tanlang</string>
+    <string name="rule_values">Qiymatlar, har qatorda bittadan</string>
+    <string name="rule_values_invalid">Tanilmadi: %1$s</string>
     <string name="rule_condition_hint">Andoza, GeoSite, GeoIP, tarmoq yoki qo‘lda</string>
     <string name="rule_condition_subtitle">Bu qoida nimani yo‘naltiradi</string>
     <string name="rule_condition_search">Andozalar, saytlar, davlatlar, tarmoqlar</string>
@@ -410,7 +415,7 @@
     <string name="rename">Nomini oʻzgartirish</string>
     <string name="rule_set_delete_title">Toʻplam oʻchirilsinmi?</string>
     <string name="rule_set_delete_message">“%1$s” oʻchiriladi.</string>
-    <string name="rule_set_delete_rules">Barcha profillardagi shu toʻplamli qoidalar (%1$d) ham oʻchiriladi.</string>
+    <string name="rule_set_delete_rules">Bu toʻplam barcha profillardagi qoidalardan (%1$d) olib tashlanadi. Boshqa sharti yoʻq qoidalar oʻchiriladi.</string>
     <string name="rule_list_entries">%1$s ta yozuv, %2$s yangilangan</string>
     <string name="rule_list_downloading">Yuklab olinmoqda…</string>
     <string name="rule_list_missing">Yuklab olinmagan</string>

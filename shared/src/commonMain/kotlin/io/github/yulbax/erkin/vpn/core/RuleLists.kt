@@ -27,8 +27,8 @@ object RuleLists {
     private const val KEY_BYTES = 8
     private const val EXTENSION = "mrs"
 
-    fun url(rule: RoutingRule): String? = when (rule.match) {
-        RuleMatch.RULE_SET -> rule.value
+    fun url(condition: RuleCondition): String? = when (condition.match) {
+        RuleMatch.RULE_SET -> condition.value
         RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR, RuleMatch.COUNTRY, RuleMatch.GEOSITE, RuleMatch.GEOIP, RuleMatch.CATALOG -> null
     }
 

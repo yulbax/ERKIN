@@ -15,6 +15,7 @@ import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.ProbeFailure
 import io.github.yulbax.erkin.vpn.core.ProbeResult
 import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RulePart
 import io.github.yulbax.erkin.vpn.core.RuleTarget
@@ -195,8 +196,10 @@ class DesktopEngineIntegrationTest {
             EngineConfig(
                 listOf(vless), "p1", emptyList(), listOf("/opt/zen/zen-bin"), listOf("/opt/zen/zen-bin"), 1081, NetworkOptions(),
                 rules = listOf(
-                    RoutingRule(RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.DIRECT, app = "/opt/zen/zen-bin")
-                        .let { AppliedRule(it, listOf(RulePart.Plain(it.match, it.value))) }
+                    AppliedRule(
+                        RoutingRule(listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "example.org")), RuleTarget.DIRECT, app = "/opt/zen/zen-bin"),
+                        listOf(RulePart.Plain(RuleMatch.DOMAIN_SUFFIX, "example.org"))
+                    )
                 )
             ),
             probe,

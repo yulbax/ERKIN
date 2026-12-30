@@ -6,6 +6,7 @@ A rule sends matching connections to Direct, ByeDPI, VPN or Block, whatever the 
 
 - Rules are checked from top to bottom and the first match wins. Drag rules to change the order.
 - A rule can match a domain, a domain suffix, a keyword, an IP address or subnet, a country or a downloaded rule set.
+- One rule can hold several conditions and works when any of them matches. In the list of conditions, a long press selects several at once.
 - The App field limits a rule to one app. Without it the rule applies to every app except Bypass ones.
 - A VPN rule can have its own server or chain.
 - Block QUIC and Bypass LAN in Settings → Network come before the rules.

@@ -1,7 +1,7 @@
 package io.github.yulbax.erkin.data.profile
 
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import kotlin.jvm.JvmInline
 
@@ -31,7 +31,7 @@ data class Profile(
     val main: MainRoute,
     val newApps: ConnectionType,
     val channels: Map<String, Channel>,
-    val rules: List<RoutingRuleEntity>,
+    val rules: List<SavedRule>,
     val byeDpiArgs: String,
     val network: NetworkOptions,
     val inherits: Boolean = false
@@ -45,7 +45,7 @@ data class Profile(
 
     fun holdsTheSameAs(other: Profile): Boolean =
         name == other.name && (other.main == MainRoute.None || main == other.main) && newApps == other.newApps && ownChannels == other.ownChannels &&
-            rules.mapNotNull { it.toRule() } == other.rules.mapNotNull { it.toRule() } &&
+            rules.map { it.rule } == other.rules.map { it.rule } &&
             byeDpiArgs.trim() == other.byeDpiArgs.trim() && network == other.network
 
     companion object {

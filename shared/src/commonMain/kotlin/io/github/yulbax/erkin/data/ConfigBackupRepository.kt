@@ -1,7 +1,6 @@
 package io.github.yulbax.erkin.data
 
 import io.github.yulbax.erkin.data.byedpi.ByeDpiSiteLists
-import io.github.yulbax.erkin.data.catalog.CatalogMigrations
 import io.github.yulbax.erkin.data.catalog.CatalogSetEntity
 import io.github.yulbax.erkin.data.server.DeviceIdentitySource
 import io.github.yulbax.erkin.data.server.ServerRepository
@@ -17,6 +16,7 @@ import io.github.yulbax.erkin.data.profile.ProfileId
 import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.profile.ProfileSettings
 import io.github.yulbax.erkin.data.rules.RuleListEntity
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -119,7 +119,7 @@ class ConfigBackupRepository(
         apps = profile.channels.mapValues { it.value.type.wire },
         appServers = if (withServers) profile.channels.mapNotNull { (app, channel) -> channel.serverId?.let { app to it } }.toMap() else emptyMap(),
         explicitApps = profile.inherits,
-        rules = if (withServers) profile.rules else profile.rules.map { it.copy(serverId = null) }
+        rules = profile.rules.map { saved -> RuleBackup.of(saved.rule).let { if (withServers) it else it.copy(serverId = null) } }
     )
 
     suspend fun inspect(open: () -> Source?): AppConfigBackup? = withContext(Dispatchers.IO) {
@@ -199,7 +199,7 @@ class ConfigBackupRepository(
                 ?: MainRoute.None,
             newApps = newApps,
             channels = platform.imported(channels, newApps, explicitApps),
-            rules = CatalogMigrations.upgraded(rules).map { it.copy(serverId = it.serverId?.let(imported.servers::get)) },
+            rules = rules.mapNotNull { it.toRule() }.map { rule -> SavedRule(0, rule.copy(serverId = rule.serverId?.let(imported.servers::get))) },
             byeDpiArgs = settings.byeDpiArgs,
             network = settings.network(),
             inherits = platform.inherits
@@ -208,11 +208,11 @@ class ConfigBackupRepository(
 
     private suspend fun add(profile: Profile, taken: Boolean): ProfileId {
         database.appDao().insertMissing(profile.channels.keys.map { AppEntity(it, name = it, isSystemApp = false) })
-        val rules = profile.rules.mapNotNull { it.toRule() }
-        rules.mapNotNull(RuleLists::url).distinct().forEach { url ->
+        val conditions = profile.rules.flatMap { it.rule.conditions }
+        conditions.mapNotNull(RuleLists::url).distinct().forEach { url ->
             database.ruleListDao().insertIfAbsent(RuleListEntity(source = url))
         }
-        rules.filter { it.match == RuleMatch.CATALOG }.map { it.value }.distinct().forEach { id ->
+        conditions.filter { it.match == RuleMatch.CATALOG }.map { it.value }.distinct().forEach { id ->
             database.catalogSetDao().insertIfAbsent(CatalogSetEntity(id, Clock.System.now().toEpochMilliseconds()))
         }
         return profiles.add(if (taken) profile.copy(uid = ProfileEntity.newUid()) else profile)

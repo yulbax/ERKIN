@@ -1,7 +1,8 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.vpn.ProxyRef
 import io.github.yulbax.erkin.vpn.connections.AddressActivity
 import io.github.yulbax.erkin.vpn.connections.AppActivity
@@ -53,14 +54,14 @@ class HostActionsTest {
         val blocked = host("ads.example.com", route = ConnectionRoute.BLOCKED)
 
         assertEquals(
-            RoutingRuleEntity(type = RuleMatch.DOMAIN_SUFFIX.wire, value = "example.com", target = RuleTarget.VPN.wire, serverId = 7, app = "firefox"),
+            RoutingRule(listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "example.com")), RuleTarget.VPN, serverId = 7, app = "firefox"),
             HostActions.ruleDraft(viaServer, RuleScope.Site("example.com"), app("firefox"))
         )
         assertEquals(
-            RoutingRuleEntity(type = RuleMatch.IP_CIDR.wire, value = "10.0.0.1", target = RuleTarget.DIRECT.wire, app = "firefox"),
+            RoutingRule(listOf(RuleCondition(RuleMatch.IP_CIDR, "10.0.0.1")), RuleTarget.DIRECT, app = "firefox"),
             HostActions.ruleDraft(blocked, RuleScope.Address("10.0.0.1"), app("firefox"))
         )
-        assertEquals(RuleMatch.DOMAIN.wire, HostActions.ruleDraft(blocked, RuleScope.Address("ads.example.com"), app("firefox")).type)
+        assertEquals(RuleMatch.DOMAIN, HostActions.ruleDraft(blocked, RuleScope.Address("ads.example.com"), app("firefox")).conditions.single().match)
     }
 
     @Test

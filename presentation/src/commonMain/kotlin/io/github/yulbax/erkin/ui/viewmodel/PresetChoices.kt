@@ -6,6 +6,7 @@ import io.github.yulbax.erkin.catalog.CatalogRefresh
 import io.github.yulbax.erkin.catalog.CatalogRuleSet
 import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.catalog.CatalogStore
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,7 +54,11 @@ class PresetChoices(private val store: CatalogStore, private val library: Catalo
         }
     }
 
-    fun fetch(set: CatalogRuleSet) {
+    fun fetchAdded(before: List<RuleCondition>, after: List<RuleCondition>) {
+        (after - before.toSet()).mapNotNull { catalog.value.preset(it.match, it.value) }.forEach(::fetch)
+    }
+
+    private fun fetch(set: CatalogRuleSet) {
         if (PresetFetch.of(set, downloads.value[set.id]) != PresetFetch.ON_PICK) return
         scope.launch { library.add(set) }
     }

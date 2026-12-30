@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.cli.screens.rules
 
+import io.github.yulbax.erkin.ui.viewmodel.ruleTitle
+import io.github.yulbax.erkin.ui.viewmodel.listState
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.cli.screens.formatBytes
 import io.github.yulbax.erkin.cli.screens.formatDate
 import io.github.yulbax.erkin.cli.text.Text
@@ -55,11 +59,16 @@ internal fun ruleSetName(url: String, state: RuleListState?): String = state?.na
 
 internal fun CatalogGroup.title(): String = names.pick(Tr.language)
 
-internal fun ruleValueName(match: RuleMatch, value: String, state: RuleListState?, catalog: Catalog): String = when (match) {
-    RuleMatch.RULE_SET -> ruleSetName(value, state)
+internal fun RuleCondition.name(ruleSets: Map<String, RuleListState>, catalog: Catalog): String = when (match) {
+    RuleMatch.RULE_SET -> ruleSetName(value, ruleSets[value])
     RuleMatch.CATALOG -> catalog.ruleSet(value)?.name ?: value
     else -> match.display(value)
 }
+
+internal fun RuleCondition.description(ruleSets: Map<String, RuleListState>, catalog: Catalog): String =
+    listState(ruleSets)?.takeIf { it.failed }?.text() ?: RuleOrigin.of(match, value, catalog).text()
+
+internal fun RoutingRule.title(ruleSets: Map<String, RuleListState>, catalog: Catalog): String = ruleTitle(conditions.map { it.name(ruleSets, catalog) })
 
 internal fun presetParts(set: CatalogRuleSet): String = set.sources.filterIsInstance<CatalogSource.Geo>().joinToString(", ") { source ->
     val type = when (source.type) {

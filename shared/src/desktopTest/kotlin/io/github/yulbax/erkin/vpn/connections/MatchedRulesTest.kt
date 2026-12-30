@@ -1,11 +1,13 @@
 package io.github.yulbax.erkin.vpn.connections
 
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.vpn.ruleOf
 import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionRule
 import io.github.yulbax.erkin.data.server.SubscriptionRules
 import io.github.yulbax.erkin.data.server.SubscriptionTarget
-import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.vpn.core.RuleLists
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleSetKind
@@ -15,9 +17,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MatchedRulesTest {
-    private val filter = RoutingRule(RuleMatch.RULE_SET, FILTER_URL, RuleTarget.BLOCK)
-    private val suffix = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "opendns.com", RuleTarget.DIRECT)
-    private val appRule = RoutingRule(RuleMatch.DOMAIN_SUFFIX, "opendns.com", RuleTarget.VPN, app = BROWSER)
+    private val filter = ruleOf(RuleMatch.RULE_SET, FILTER_URL, RuleTarget.BLOCK)
+    private val suffix = ruleOf(RuleMatch.DOMAIN_SUFFIX, "opendns.com", RuleTarget.DIRECT)
+    private val appRule = ruleOf(RuleMatch.DOMAIN_SUFFIX, "opendns.com", RuleTarget.VPN, app = BROWSER)
     private val voice = SubscriptionRule("AND,((RULE-SET,voice),(NETWORK,udp))", emptyList(), SubscriptionTarget.DIRECT)
     private val openai = SubscriptionRule("DOMAIN-SUFFIX,openai.com", emptyList(), SubscriptionTarget.VPN)
     private val index = RuleIndex(
@@ -29,21 +31,32 @@ class MatchedRulesTest {
     @Test
     fun aListRuleIsFoundByEitherOfItsProviders() {
         RuleSetKind.entries.forEach { kind ->
-            assertEquals(MatchedRule.Own(filter), index.match(CoreRule("RuleSet", RuleLists.providerName(FILTER_URL, kind)), BROWSER))
+            assertEquals(MatchedRule.Own(filter, filter.conditions.single()), index.match(CoreRule("RuleSet", RuleLists.providerName(FILTER_URL, kind)), BROWSER))
         }
     }
 
     @Test
     fun aValueRuleIsFoundByItsTypeAndValue() {
-        assertEquals(MatchedRule.Own(suffix), index.match(CoreRule("DomainSuffix", "opendns.com"), BROWSER))
+        assertEquals(MatchedRule.Own(suffix, suffix.conditions.single()), index.match(CoreRule("DomainSuffix", "opendns.com"), BROWSER))
         assertNull(index.match(CoreRule("Domain", "opendns.com"), BROWSER))
     }
 
     @Test
     fun anIpv6RangeIsFoundInTheCoresShortForm() {
-        val range = RoutingRule(RuleMatch.IP_CIDR, RuleMatch.IP_CIDR.normalize("2001:db8::/32")!!, RuleTarget.BLOCK)
+        val range = ruleOf(RuleMatch.IP_CIDR, RuleMatch.IP_CIDR.normalize("2001:db8::/32")!!, RuleTarget.BLOCK)
 
-        assertEquals(MatchedRule.Own(range), RuleIndex(listOf(range), emptyList(), builtInCatalog).match(CoreRule("IPCIDR", "2001:db8::/32"), BROWSER))
+        assertEquals(MatchedRule.Own(range, range.conditions.single()), RuleIndex(listOf(range), emptyList(), builtInCatalog).match(CoreRule("IPCIDR", "2001:db8::/32"), BROWSER))
+    }
+
+    @Test
+    fun aRuleWithSeveralConditionsNamesTheOneThatMatched() {
+        val ads = RuleCondition(RuleMatch.RULE_SET, FILTER_URL)
+        val suffix = RuleCondition(RuleMatch.DOMAIN_SUFFIX, "opendns.com")
+        val rule = RoutingRule(listOf(ads, suffix), RuleTarget.VPN)
+        val index = RuleIndex(listOf(rule), emptyList(), builtInCatalog)
+
+        assertEquals(MatchedRule.Own(rule, suffix), index.match(CoreRule("DomainSuffix", "opendns.com"), BROWSER))
+        assertEquals(MatchedRule.Own(rule, ads), index.match(CoreRule("RuleSet", RuleLists.providerName(FILTER_URL, RuleSetKind.DOMAIN)), BROWSER))
     }
 
     @Test
@@ -51,8 +64,8 @@ class MatchedRulesTest {
         val android = CoreRule("AND", "((ProcessName,$BROWSER) && (DomainSuffix,opendns.com))")
         val desktop = CoreRule("AND", "((OR,((ProcessName,$BROWSER) || (ProcessName,$BROWSER.exe))) && (DomainSuffix,opendns.com))")
 
-        assertEquals(MatchedRule.Own(appRule), index.match(android, BROWSER))
-        assertEquals(MatchedRule.Own(appRule), index.match(desktop, BROWSER))
+        assertEquals(MatchedRule.Own(appRule, appRule.conditions.single()), index.match(android, BROWSER))
+        assertEquals(MatchedRule.Own(appRule, appRule.conditions.single()), index.match(desktop, BROWSER))
         assertNull(index.match(android, "org.other"))
     }
 
@@ -67,7 +80,7 @@ class MatchedRulesTest {
     fun theUsersRuleWinsOverTheSameSubscriptionRule() {
         val both = RuleIndex(listOf(suffix), listOf(AppliedSubscriptionRules(3, SubscriptionRules(listOf(SubscriptionRule("DOMAIN-SUFFIX,opendns.com", emptyList(), SubscriptionTarget.VPN)), emptyList(), emptyList()))), builtInCatalog)
 
-        assertEquals(MatchedRule.Own(suffix), both.match(CoreRule("DomainSuffix", "opendns.com"), BROWSER))
+        assertEquals(MatchedRule.Own(suffix, suffix.conditions.single()), both.match(CoreRule("DomainSuffix", "opendns.com"), BROWSER))
     }
 
     @Test

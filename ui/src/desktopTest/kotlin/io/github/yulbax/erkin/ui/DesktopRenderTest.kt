@@ -1,5 +1,11 @@
 package io.github.yulbax.erkin.ui
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
+import io.github.yulbax.erkin.ui.screens.rules.RuleDialog
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.ui.viewmodel.IncomingServers
 import io.github.yulbax.erkin.ui.viewmodel.StoredDataCache
 import io.github.yulbax.erkin.catalog.CatalogLibrary
@@ -251,10 +257,10 @@ class DesktopRenderTest {
             database.ruleListDao().upsert(RuleListEntity(custom, failure = RuleListFailure.NOT_A_LIST.wire))
             File(ruleLists.dir, RuleLists.fileName(ads, RuleSetKind.DOMAIN)).writeText("")
             val rules = get<RoutingRuleRepository>()
-            rules.add(active(), RuleMatch.RULE_SET, ads, RuleTarget.BLOCK)
-            rules.add(active(), RuleMatch.COUNTRY, "RU", RuleTarget.DIRECT)
-            rules.add(active(), RuleMatch.RULE_SET, custom, RuleTarget.VPN)
-            rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "example.org", RuleTarget.BYEDPI)
+            rules.add(active(), RoutingRule(listOf(RuleCondition(RuleMatch.RULE_SET, ads)), RuleTarget.BLOCK))
+            rules.add(active(), RoutingRule(listOf(RuleCondition(RuleMatch.COUNTRY, "RU")), RuleTarget.DIRECT))
+            rules.add(active(), RoutingRule(listOf(RuleCondition(RuleMatch.RULE_SET, custom)), RuleTarget.VPN))
+            rules.add(active(), RoutingRule(listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "example.org")), RuleTarget.BYEDPI))
         }
     }
 
@@ -286,6 +292,29 @@ class DesktopRenderTest {
         render("doc-channels", width = 420, height = 1400) { DocPage(DocArticle.CHANNELS) }
         render("doc-rules", width = 420, height = 1400) { DocPage(DocArticle.RULES) }
         render("doc-balancer", width = 420, height = 1400) { DocPage(DocArticle.BALANCER) }
+    }
+
+    @Test
+    fun rendersRulesWithSeveralConditions() {
+        val blocked = "https://example.com/lists/blocked.txt"
+        val preset = { id: String -> RuleCondition(RuleMatch.CATALOG, id) }
+        val services = RoutingRule(listOf("chatgpt", "claude", "gemini", "instagram-facebook", "telegram").map(preset), RuleTarget.VPN)
+        val domains = RoutingRule(List(12) { RuleCondition(RuleMatch.DOMAIN_SUFFIX, "site$it.example") }, RuleTarget.BYEDPI)
+        val broken = RoutingRule(listOf(preset("spotify"), RuleCondition(RuleMatch.RULE_SET, blocked), RuleCondition(RuleMatch.COUNTRY, "NL")), RuleTarget.VPN)
+        runBlocking {
+            get<SettingsRepository>().update { it.copy(rulesHintSeen = true) }
+            listOf(services, domains, broken).forEach { get<RoutingRuleRepository>().add(active(), it) }
+        }
+        render("rules-many", width = 411, height = 891, dark = true) { Surface { Rules(onOpenRuleSets = {}) } }
+        val dialog = @Composable { rule: RoutingRule ->
+            val rules = koinViewModel<RulesViewModel>()
+            val ruleSets by rules.listStates.collectAsStateWithLifecycle()
+            val choices by rules.serverChoices.collectAsStateWithLifecycle()
+            RuleDialog(rule, ruleSets, emptyList(), rules.presets, choices, emptyList(), rules.appSearch, rules.geo, {}, {}, {}, {})
+        }
+        render("rule-many-edit", width = 411, height = 891, dark = true) { dialog(services) }
+        render("rule-many-long", width = 411, height = 891, dark = true) { dialog(domains) }
+        render("rule-many-broken", width = 411, height = 891, dark = true) { dialog(broken) }
     }
 
     @Test
@@ -342,7 +371,7 @@ class DesktopRenderTest {
     @Test
     fun rendersConnectionsOfTheSession() {
         get<VpnStateRepository>().update(VpnState.Connected(80))
-        runBlocking { get<RoutingRuleRepository>().add(active(), RuleMatch.DOMAIN_SUFFIX, "googlevideo.com", RuleTarget.BYEDPI, app = "chrome.exe") }
+        runBlocking { get<RoutingRuleRepository>().add(active(), RoutingRule(listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "googlevideo.com")), RuleTarget.BYEDPI, app = "chrome.exe")) }
         render("rules-with-app", width = 420, height = 700) { Surface { Rules(onOpenRuleSets = {}) } }
         render("connections", width = 420, height = 600) { Surface { Connections(onOpenApp = {}) } }
         render("connection-app", width = 420, height = 860) { Surface { AppConnections("chrome.exe") } }
@@ -369,7 +398,7 @@ class DesktopRenderTest {
                     App("chrome.exe", "Google Chrome", false, ConnectionType.VPN)
                 )
             )
-            get<RoutingRuleRepository>().add(active(), RuleMatch.DOMAIN_SUFFIX, "example.net", RuleTarget.VPN, helsinki.id)
+            get<RoutingRuleRepository>().add(active(), RoutingRule(listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "example.net")), RuleTarget.VPN, helsinki.id))
         }
         results.update {
             mapOf(

@@ -26,8 +26,7 @@ import io.github.yulbax.erkin.cli.tui.TuiFrame
 import io.github.yulbax.erkin.cli.tui.PageHeader
 import io.github.yulbax.erkin.cli.tui.pageMessage
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
-import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.data.rules.SavedRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
 
@@ -39,7 +38,7 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
     override val header: PageHeader
         get() = PageHeader(session.view().rules.size.takeIf { it > 0 }?.let { Tr(Text.tui_count_rules, it) })
 
-    override val changes: Flow<Any?> = models.rules.let { merge(it.rules, it.listStates, it.catalogSets, it.catalog, it.presets.load, it.geo.inventory, it.geo.states, it.apps, it.serverChoices, it.appSearch.programs) }
+    override val changes: Flow<Any?> = models.rules.let { merge(it.rules, it.listStates, it.catalogSets, it.catalog, it.presets.load, it.presets.downloads, it.geo.inventory, it.geo.states, it.apps, it.serverChoices, it.appSearch.programs) }
 
     override val keys: Keys get() = keysOf(session.view(), null)
 
@@ -50,22 +49,20 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
         overlays(view)
     }
 
-    private fun ruleRow(view: RulesView, rule: RoutingRuleEntity): TableItem {
-        val target = RuleTarget.fromWire(rule.target)
-        val server = target?.let { view.choices.label(it.channel, rule.serverId) }
+    private fun ruleRow(view: RulesView, rule: SavedRule): TableItem {
+        val target = rule.rule.target
+        val server = view.choices.label(target.channel, rule.rule.serverId)
         val muted = Look.Foreground(theme.onSurfaceVariant)
-        val scope = listOfNotNull(Span("${Glyph.WARNING} ", Look.Foreground(theme.warning)).takeIf { view.failed(rule) }, Span(view.scopeOf(rule), muted))
-        val route = target?.let {
-            listOfNotNull(Span(ARROW, muted), Span(Tr(it.channel.label), Look.Foreground(it.channel.color())), server?.let { label -> Span(" · ${serverName(label.name)}", muted) })
-        }.orEmpty()
+        val scope = listOfNotNull(Span("${Glyph.WARNING} ", Look.Foreground(theme.warning)).takeIf { view.summaryOf(rule.rule).broken }, Span(view.scopeOf(rule.rule), muted))
+        val route = listOfNotNull(Span(ARROW, muted), Span(Tr(target.channel.label), Look.Foreground(target.channel.color())), server?.let { label -> Span(" · ${serverName(label.name)}", muted) })
         return TableItem.Row(
             ruleKey(rule),
-            listOf(Cell(view.displayName(rule)), Cell(scope), Cell(route)),
+            listOf(Cell(view.displayName(rule.rule)), Cell(scope), Cell(route)),
             keys = { keysOf(view, rule) }
         )
     }
 
-    private fun keysOf(view: RulesView, rule: RoutingRuleEntity?) = Keys(
+    private fun keysOf(view: RulesView, rule: SavedRule?) = Keys(
         Button(Key.ENTER, Text.tui_key_change, rule != null) { rule?.let(session::edit) } over
             Button(Key.R, Text.tui_key_route, rule != null) { rule?.let { session.chooseTarget(view, it) } },
         Button(Key.A, Text.tui_key_add) { session.add() } over
@@ -81,12 +78,12 @@ class RulesPage(private val models: TuiModels, private val navigator: Navigator)
         }
         session.serverPick?.let { open ->
             val rule = open.rule
-            val current = view.choices.current(ConnectionType.VPN, rule.serverId)
-            serverPickerDialog(open.pick, view.choices, current, view.displayName(rule), { session.serverPick = null }) { session.pickServer(rule, it) }
+            val current = view.choices.current(ConnectionType.VPN, rule.rule.serverId)
+            serverPickerDialog(open.pick, view.choices, current, view.displayName(rule.rule), { session.serverPick = null }) { session.pickServer(rule, it) }
         }
     }
 
-    private fun ruleKey(rule: RoutingRuleEntity) = "rule.${rule.id}"
+    private fun ruleKey(rule: SavedRule) = "rule.${rule.id}"
 
     private companion object {
         const val LIST_KEY = "rules"

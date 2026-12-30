@@ -7,7 +7,7 @@ import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.AppEntity
 import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.data.server.ServerBindings
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-data class RuleUse(val rule: RoutingRuleEntity, val app: AppEntity?)
+data class RuleUse(val saved: SavedRule, val app: AppEntity?)
 
 data class MainServerUse(val server: ServerEntity, val wholeGroup: ServerGroupEntity? = null)
 
@@ -53,14 +53,14 @@ data class MainServerHealth(
 internal fun vpnServersInUse(profile: Profile, tree: ServerTree, known: List<AppEntity>): VpnServersInUse {
     val main = tree.selected ?: return VpnServersInUse()
     val byId = known.associateBy { it.packageName }
-    val bindings = ServerBindings.of(tree.main, profile.channels, profile.rules) { it.toRule()?.serverId }
+    val bindings = ServerBindings.of(tree.main, profile.channels, profile.rules) { it.rule.serverId }
     return VpnServersInUse(
         main = MainServerUse(main, tree.wholeGroup),
         bound = tree.servers.filter { it.id in bindings.serverIds }.map { server ->
             BoundServerUse(
                 server = server,
                 apps = bindings.apps[server.id].orEmpty().mapNotNull(byId::get).sortedBy { it.name.lowercase() },
-                rules = bindings.rules[server.id].orEmpty().map { RuleUse(it, it.app?.let(byId::get)) }
+                rules = bindings.rules[server.id].orEmpty().map { RuleUse(it, it.rule.app?.let(byId::get)) }
             )
         }
     )

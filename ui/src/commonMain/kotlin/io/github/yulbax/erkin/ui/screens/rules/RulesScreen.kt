@@ -1,5 +1,10 @@
 package io.github.yulbax.erkin.ui.screens.rules
 
+import io.github.yulbax.erkin.ui.viewmodel.ConditionText
+import io.github.yulbax.erkin.ui.viewmodel.RuleSummary
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.ui.viewmodel.isBroken
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.ui.components.GroupListItem
 import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.rememberSelection
@@ -38,9 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.rulelist.RuleListState
 import io.github.yulbax.erkin.ui.components.AppIcon
 import io.github.yulbax.erkin.ui.components.AddFab
@@ -55,11 +58,8 @@ import io.github.yulbax.erkin.ui.screens.apps.ChannelMenu
 import io.github.yulbax.erkin.ui.screens.apps.ruleChannelChoices
 import io.github.yulbax.erkin.ui.screens.apps.menuServer
 import io.github.yulbax.erkin.ui.viewmodel.RulesViewModel
-import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
 import io.github.yulbax.erkin.ui.viewmodel.RuleAppChoice
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
-import io.github.yulbax.erkin.vpn.core.RuleLists
-import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -79,17 +79,14 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
     val catalog by viewModel.catalog.collectAsStateWithLifecycle()
     val choices by viewModel.serverChoices.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
-    var pickingServer by remember { mutableStateOf<RoutingRuleEntity?>(null) }
-    val stateOf = { rule: RoutingRuleEntity ->
-        rule.toRule()?.let(RuleLists::url)?.let { listStates[it] ?: RuleListState() }
-    }
-    var editing by remember { mutableStateOf<RoutingRuleEntity?>(null) }
+    var pickingServer by remember { mutableStateOf<SavedRule?>(null) }
+    var editing by remember { mutableStateOf<SavedRule?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<List<RoutingRuleEntity>?>(null) }
+    var deleting by remember { mutableStateOf<List<SavedRule>?>(null) }
     val selection = rememberSelection(rules.map { it.id })
     val checked = selection.checked
     val selecting = selection.active
-    val toggle = { rule: RoutingRuleEntity -> selection.toggle(rule.id) }
+    val toggle = { rule: SavedRule -> selection.toggle(rule.id) }
 
     var order by remember { mutableStateOf(rules) }
     LaunchedEffect(rules) { order = rules }
@@ -133,15 +130,15 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
                         shadowElevation = elevation
                     ) {
                         RuleRow(
-                            rule = rule,
-                            listState = stateOf(rule),
+                            rule = rule.rule,
+                            listStates = listStates,
                             catalog = catalog,
                             selecting = selecting,
                             checked = isChecked,
                             onClick = { if (selecting) toggle(rule) else editing = rule },
                             onLongClick = { toggle(rule) },
                             choices = choices,
-                            app = rule.app?.let { id -> apps.firstOrNull { it.packageName == id } ?: RuleAppChoice(id, executableName(id), null, regular = true) },
+                            app = rule.rule.app?.let { id -> apps.firstOrNull { it.packageName == id } ?: RuleAppChoice(id, executableName(id), null, regular = true) },
                             onTargetChange = { viewModel.setTarget(rule, it) },
                             onChooseServer = { pickingServer = rule },
                             handle = {
@@ -192,13 +189,13 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
     if (adding || editing != null) {
         val existing = editing
         RuleDialog(
-            initial = existing,
+            initial = existing?.rule,
             onDismiss = {
                 adding = false
                 editing = null
             },
-            onSave = { match, raw, target, serverId, app ->
-                viewModel.save(existing, match, raw, target, serverId, app)
+            onSave = { rule ->
+                viewModel.save(existing?.id, rule)
                 adding = false
                 editing = null
             },
@@ -228,11 +225,11 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
             folder = ServerFolder.Root,
             choices = choices,
             mode = ServerSheetMode.Pick(
-                current = choices.current(ConnectionType.fromWire(rule.target) ?: ConnectionType.VPN, rule.serverId),
+                current = choices.current(rule.rule.target.channel, rule.rule.serverId),
                 onPick = { serverId -> viewModel.setServer(rule, serverId) }
             ),
             onDismiss = { pickingServer = null },
-            subtitle = rule.displayValue(stateOf(rule), catalog)
+            subtitle = rule.rule.title(listStates, catalog)
         )
     }
 
@@ -248,7 +245,7 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
             text = {
                 val single = targets.singleOrNull()
                 if (single != null) {
-                    Text(stringResource(Res.string.delete_rule_message, single.displayValue(stateOf(single), catalog)))
+                    Text(stringResource(Res.string.delete_rule_message, single.rule.title(listStates, catalog)))
                 } else {
                     Text(stringResource(Res.string.delete_rules_message, targets.size))
                 }
@@ -260,8 +257,8 @@ fun Rules(onOpenRuleSets: () -> Unit, viewModel: RulesViewModel = koinViewModel(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RuleRow(
-    rule: RoutingRuleEntity,
-    listState: RuleListState?,
+    rule: RoutingRule,
+    listStates: Map<String, RuleListState>,
     catalog: Catalog,
     selecting: Boolean,
     checked: Boolean,
@@ -273,8 +270,8 @@ private fun RuleRow(
     onChooseServer: () -> Unit,
     handle: @Composable () -> Unit
 ) {
-    val match = RuleMatch.fromWire(rule.type)
-    val target = RuleTarget.fromWire(rule.target)
+    val target = rule.target
+    val summary = RuleSummary.of(rule.conditions.map { ConditionText(it.name(listStates, catalog), it.description(listStates, catalog), it.isBroken(listStates, catalog)) })
     var menuOpen by remember { mutableStateOf(false) }
     val focus = rememberNestedFocus()
     Row(
@@ -289,40 +286,36 @@ private fun RuleRow(
         Spacer(Modifier.width(4.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = rule.displayValue(listState, catalog),
+                text = summary.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (match != null) {
-                val origin = RuleOrigin.of(match, rule.value, catalog)
-                val failed = listState?.takeIf { it.failed }
-                Text(
-                    text = failed?.text() ?: origin.text(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (failed != null || origin == RuleOrigin.MissingPreset) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (app != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                        AppIcon(app.packageName, app.path, app.name, 16.dp, Modifier.padding(end = 6.dp))
-                        Text(
-                            text = app.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            Text(
+                text = summary.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (summary.broken) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (app != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    AppIcon(app.packageName, app.path, app.name, 16.dp, Modifier.padding(end = 6.dp))
+                    Text(
+                        text = app.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
         Spacer(Modifier.width(8.dp))
         if (selecting) {
             Checkbox(checked = checked, onCheckedChange = null)
-        } else if (target != null) {
+        } else {
             Box(focus.insideModifier) {
                 ChannelButton(
                     type = target.channel,
@@ -349,21 +342,6 @@ private fun RuleRow(
             }
         }
     }
-}
-
-@Composable
-internal fun RoutingRuleEntity.displayValue(listState: RuleListState?, catalog: Catalog): String {
-    val match = RuleMatch.fromWire(type) ?: return value
-    return ruleValueName(match, value, listState, catalog)
-}
-
-@Composable
-internal fun ruleValueName(match: RuleMatch, value: String, listState: RuleListState?, catalog: Catalog): String = when (match.ui.input) {
-    RuleInput.Text -> match.display(value)
-    RuleInput.RuleSet ->
-        if (match == RuleMatch.CATALOG) catalog.ruleSet(value)?.name ?: value else ruleSetName(value, listState)
-    RuleInput.Country -> countryName(value)
-    RuleInput.Geo -> value
 }
 
 private const val HINT_KEY = "hint"

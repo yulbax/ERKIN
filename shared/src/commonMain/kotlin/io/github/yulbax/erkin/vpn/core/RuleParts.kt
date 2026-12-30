@@ -15,21 +15,21 @@ sealed interface RuleSource {
     data class Plain(val match: RuleMatch, val value: String) : RuleSource
 
     companion object {
-        fun of(rule: RoutingRule, catalog: Catalog): List<RuleSource> = when (rule.match) {
-            RuleMatch.RULE_SET -> listOf(Listed(rule.value, null))
+        fun of(condition: RuleCondition, catalog: Catalog): List<RuleSource> = when (condition.match) {
+            RuleMatch.RULE_SET -> listOf(Listed(condition.value, null))
             RuleMatch.COUNTRY -> listOfNotNull(
-                catalog.countrySites(rule.value)?.let { Geo(GeoRuleType.GEOSITE, it) },
-                Geo(GeoRuleType.GEOIP, rule.value.lowercase())
+                catalog.countrySites(condition.value)?.let { Geo(GeoRuleType.GEOSITE, it) },
+                Geo(GeoRuleType.GEOIP, condition.value.lowercase())
             )
-            RuleMatch.GEOSITE -> listOf(Geo(GeoRuleType.GEOSITE, rule.value))
-            RuleMatch.GEOIP -> listOf(Geo(GeoRuleType.GEOIP, rule.value))
-            RuleMatch.CATALOG -> catalog.ruleSet(rule.value)?.sources.orEmpty().map { source ->
+            RuleMatch.GEOSITE -> listOf(Geo(GeoRuleType.GEOSITE, condition.value))
+            RuleMatch.GEOIP -> listOf(Geo(GeoRuleType.GEOIP, condition.value))
+            RuleMatch.CATALOG -> catalog.ruleSet(condition.value)?.sources.orEmpty().map { source ->
                 when (source) {
                     is CatalogSource.Remote -> Listed(source.list.url, source.list.kind)
                     is CatalogSource.Geo -> Geo(source.type, source.code)
                 }
             }
-            RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR -> listOf(Plain(rule.match, rule.value))
+            RuleMatch.DOMAIN_SUFFIX, RuleMatch.DOMAIN, RuleMatch.DOMAIN_KEYWORD, RuleMatch.IP_CIDR -> listOf(Plain(condition.match, condition.value))
         }
     }
 }

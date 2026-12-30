@@ -4,7 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.LegacyRule
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 
 internal object CatalogMigrations {
@@ -66,7 +66,7 @@ internal object CatalogMigrations {
         }
     }
 
-    fun upgraded(rules: List<RoutingRuleEntity>): List<RoutingRuleEntity> {
+    fun upgraded(rules: List<LegacyRule>): List<LegacyRule> {
         val catalog = rules.map { rule ->
             SET_OF_URL[rule.value]?.takeIf { rule.type == RuleMatch.RULE_SET.wire }?.let { rule.copy(type = RuleMatch.CATALOG.wire, value = it) } ?: rule
         }

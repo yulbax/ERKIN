@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.catalog.CatalogCodec
 import io.github.yulbax.erkin.catalog.CatalogSetState
@@ -29,12 +30,12 @@ class ConditionChoicesTest {
     private val countries = listOf(Country("DE", "Germany"), Country("NL", "Netherlands"))
 
     private fun choices(
-        current: RuleCondition? = null,
+        vararg chosen: RuleCondition,
         catalog: Catalog = this.catalog,
         load: PresetLoad = PresetLoad.IDLE,
         inventory: GeoInventory = this.inventory,
         downloads: Map<String, CatalogSetState> = emptyMap()
-    ) = ConditionChoices(current, catalog, load, inventory, countries, downloads)
+    ) = ConditionChoices(chosen.toSet(), catalog, load, inventory, countries, downloads)
 
     @Test
     fun theFirstLevelOffersPresetsAndEveryKind() {

@@ -372,6 +372,11 @@
     <string name="rule_presets_failed">بارگیری پیش‌تنظیم‌ها ناموفق بود. برای تلاش دوباره ضربه بزنید</string>
     <string name="rule_search_presets">جستجوی پیش‌تنظیم</string>
     <string name="rule_condition_choose">یک شرط انتخاب کنید</string>
+    <string name="rule_condition_add">افزودن شرط</string>
+    <string name="rule_conditions_more">نمایش %1$d مورد دیگر</string>
+    <string name="rule_target_differs">پیش‌تنظیم‌ها کانال‌های متفاوتی پیشنهاد می‌کنند. یکی را برای این قانون انتخاب کنید</string>
+    <string name="rule_values">مقدارها، هر کدام در یک خط</string>
+    <string name="rule_values_invalid">شناخته نشد: %1$s</string>
     <string name="rule_condition_hint">پیش‌تنظیم، GeoSite، GeoIP، شبکه یا دستی</string>
     <string name="rule_condition_subtitle">این قانون چه چیزی را هدایت کند</string>
     <string name="rule_condition_search">پیش‌تنظیم‌ها، سایت‌ها، کشورها، شبکه‌ها</string>
@@ -410,7 +415,7 @@
     <string name="rename">تغییر نام</string>
     <string name="rule_set_delete_title">مجموعه حذف شود؟</string>
     <string name="rule_set_delete_message">«%1$s» حذف خواهد شد.</string>
-    <string name="rule_set_delete_rules">قوانین دارای این مجموعه در همهٔ پروفایل‌ها (%1$d) نیز حذف خواهند شد.</string>
+    <string name="rule_set_delete_rules">این مجموعه از قوانین همهٔ پروفایل‌ها (%1$d) حذف می‌شود. قوانینی که شرط دیگری ندارند پاک می‌شوند.</string>
     <string name="rule_list_entries">%1$s مورد، به‌روزرسانی %2$s</string>
     <string name="rule_list_downloading">در حال دانلود…</string>
     <string name="rule_list_missing">دانلود نشده</string>

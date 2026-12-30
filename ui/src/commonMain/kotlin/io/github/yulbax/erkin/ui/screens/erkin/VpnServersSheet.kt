@@ -74,7 +74,7 @@ import io.github.yulbax.erkin.ui.components.color
 import io.github.yulbax.erkin.ui.components.rememberNestedFocus
 import io.github.yulbax.erkin.ui.components.serverName
 import io.github.yulbax.erkin.ui.res.*
-import io.github.yulbax.erkin.ui.screens.rules.displayValue
+import io.github.yulbax.erkin.ui.screens.rules.title
 import io.github.yulbax.erkin.ui.theme.StatusGreen
 import io.github.yulbax.erkin.ui.viewmodel.BoundServerUse
 import io.github.yulbax.erkin.ui.viewmodel.CurrentServer
@@ -342,8 +342,8 @@ private fun LazyListScope.assignedTo(
     itemsIndexed(use.apps.take(shown), key = { _, app -> "${use.server.id}:app:${app.packageName}" }) { index, app ->
         AssignedRow(app.name, revealed - index, onClick = { onOpenApp(app.packageName) }) { AppIcon(app.packageName, app.path, app.name, ASSIGNED_ICON) }
     }
-    itemsIndexed(use.rules.take((shown - use.apps.size).coerceAtLeast(0)), key = { _, used -> "${use.server.id}:rule:${used.rule.id}" }) { index, (rule, app) ->
-        val title = rule.displayValue(listStates[rule.value], catalog)
+    itemsIndexed(use.rules.take((shown - use.apps.size).coerceAtLeast(0)), key = { _, used -> "${use.server.id}:rule:${used.saved.id}" }) { index, (saved, app) ->
+        val title = saved.rule.title(listStates, catalog)
         AssignedRow(listOfNotNull(title, app?.name).joinToString(" · "), revealed - use.apps.size - index) {
             Icon(
                 Icons.AutoMirrored.Filled.AltRoute,

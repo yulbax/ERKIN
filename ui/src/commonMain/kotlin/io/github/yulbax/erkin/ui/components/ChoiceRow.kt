@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.ui.components
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.selected
@@ -38,16 +39,15 @@ fun ChoiceRow(
     minHeight: Dp = Dp.Unspecified,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null
 ) {
     Surface(
-        onClick = onClick,
-        enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         color = if (checked) MaterialTheme.colorScheme.onSurface.copy(alpha = SELECTED_TINT) else Color.Transparent,
-        modifier = Modifier.fillMaxWidth().semantics { selected = checked }
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Box {
+        Box(Modifier.combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick).semantics { selected = checked }) {
             Row(
                 Modifier.heightIn(min = minHeight).padding(padding).padding(start = MARK_ROOM).alpha(if (enabled) 1f else DISABLED_ALPHA),
                 verticalAlignment = Alignment.CenterVertically

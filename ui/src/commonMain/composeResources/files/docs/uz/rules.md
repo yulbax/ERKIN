@@ -6,6 +6,7 @@ Qoida mos kelgan ulanishlarni ilova kanalidan qatʼi nazar Direct, ByeDPI, VPN y
 
 - Qoidalar yuqoridan pastga tekshiriladi, birinchi mos kelgani ishlaydi. Tartib sudrab oʻzgartiriladi.
 - Qoida domen, domen qoʻshimchasi, kalit soʻz, IP-manzil yoki tarmoq, mamlakat yoki yuklab olingan qoidalar toʻplamini tekshirishi mumkin.
+- Bitta qoidada bir nechta shart boʻlishi mumkin, ulardan istalgan biri mos kelsa, qoida ishlaydi. Shartlar roʻyxatida uzoq bosish bir nechtasini birdan tanlashni yoqadi.
 - «Ilova» maydonida qoidani bitta ilova bilan cheklash mumkin. Usiz qoida Bypass’dagilardan tashqari barcha ilovalarga taʼsir qiladi.
 - VPN qoidasining oʻz serveri yoki zanjiri boʻlishi mumkin.
 - «Sozlamalar → Tarmoq»dagi «QUIC’ni bloklash» va lokal tarmoqni chetlab oʻtish qoidalardan oldin ishlaydi.

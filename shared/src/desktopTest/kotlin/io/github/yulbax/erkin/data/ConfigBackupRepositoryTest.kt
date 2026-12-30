@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.vpn.ruleOf
 import io.github.yulbax.erkin.data.profile.Channel
 import io.github.yulbax.erkin.data.profile.MainRoute
 import io.github.yulbax.erkin.data.profile.PlatformChannels
@@ -90,7 +91,7 @@ class ConfigBackupRepositoryTest {
         val work = requireNotNull(profiles.create(home, "Work"))
         servers.select(work, named("Office"))
         profiles.setChannels(work, listOf(app("org.main", ConnectionType.DIRECT), app("org.work", ConnectionType.VPN, named("Home").id)))
-        rules.add(work, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, named("Home").id)
+        rules.add(work, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, named("Home").id))
         profiles.setByeDpiArgs(work, "-o1")
         profiles.updateNetwork(work) { it.copy(mtu = 1300) }
         val exported = decoded(repository.export(everything))
@@ -111,7 +112,7 @@ class ConfigBackupRepositoryTest {
                 restored.channels
             )
             assertEquals(MainRoute.Server(ids.getValue("Office")), restored.main)
-            assertEquals(listOf("ru" to ids.getValue("Home")), restored.rules.map { it.value to it.serverId })
+            assertEquals(listOf("ru" to ids.getValue("Home")), restored.rules.map { it.rule.conditions.single().value to it.rule.serverId })
             assertEquals("-o1" to 1300, restored.byeDpiArgs to restored.network.mtu)
         }
     }
@@ -179,7 +180,7 @@ class ConfigBackupRepositoryTest {
             assertEquals(MainRoute.WholeGroup(fresh.serverGroupDao().getAll().single().id), current.main)
             assertEquals(MainRoute.Server(servers.getValue("Solo")), home.main)
             assertEquals(Channel(ConnectionType.VPN, servers.getValue("Solo")), current.channels["org.telegram.messenger"])
-            assertEquals(listOf(servers.getValue("Oslo")), work.rules.map { it.serverId })
+            assertEquals(listOf(servers.getValue("Oslo")), work.rules.map { it.rule.serverId })
         }
     }
 
@@ -315,7 +316,7 @@ class ConfigBackupRepositoryTest {
     @Test
     fun aRuleServerIsRenumberedOnRestoreAndDroppedWithoutServers() = runBlocking {
         servers.add(link("Home"))
-        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, named("Home").id)
+        rules.add(active(), ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, named("Home").id))
 
         val withServers = decoded(repository.export(everything))
         assertEquals(named("Home").id, withServers.profiles?.single()?.rules?.single()?.serverId)
@@ -326,7 +327,7 @@ class ConfigBackupRepositoryTest {
             target.apply(withServers, everything)
 
             val home = fresh.serverDao().getAll().first { it.name == "Home" }
-            assertEquals(listOf(home.id), fresh.activeProfile().rules.map { it.serverId })
+            assertEquals(listOf(home.id), fresh.activeProfile().rules.map { it.rule.serverId })
         }
     }
 
@@ -335,15 +336,15 @@ class ConfigBackupRepositoryTest {
         servers.add(link("Home"))
         servers.add(link("Other"))
         val home = named("Home")
-        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN)
+        rules.add(active(), ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN))
 
-        rules.setServer(rule(), home.id)
+        rules.setRoute(saved().id, RuleTarget.VPN, home.id)
         assertEquals(home.id, rule().serverId)
-        rules.setTarget(rule(), RuleTarget.DIRECT)
+        rules.setRoute(saved().id, RuleTarget.DIRECT, home.id)
         assertNull(rule().serverId)
 
-        rules.setServer(rule(), home.id)
-        assertEquals(RuleTarget.VPN.wire, rule().target)
+        rules.setRoute(saved().id, RuleTarget.VPN, home.id)
+        assertEquals(RuleTarget.VPN, rule().target)
         servers.delete(listOf(home))
         assertNull(rule().serverId)
     }
@@ -353,14 +354,14 @@ class ConfigBackupRepositoryTest {
         servers.add(link("Home"))
         val home = named("Home").id
 
-        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, serverId = 77)
+        rules.add(active(), ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, serverId = 77))
         assertNull(rule().serverId)
-        rules.update(rule(), RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN, serverId = home, app = null)
+        rules.update(saved().id, ruleOf(RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN, serverId = home))
         assertEquals(home, rule().serverId)
-        rules.update(rule(), RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.DIRECT, serverId = home, app = null)
+        rules.update(saved().id, ruleOf(RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.DIRECT, serverId = home))
         assertNull(rule().serverId)
-        rules.add(active(), RuleMatch.DOMAIN_SUFFIX, "kz", RuleTarget.BYEDPI, serverId = home)
-        assertNull(database.activeProfile().rules.last().serverId)
+        rules.add(active(), ruleOf(RuleMatch.DOMAIN_SUFFIX, "kz", RuleTarget.BYEDPI, serverId = home))
+        assertNull(database.activeProfile().rules.last().rule.serverId)
     }
 
     @Test
@@ -454,7 +455,9 @@ class ConfigBackupRepositoryTest {
 
     private suspend fun active(): ProfileId = database.activeProfile().id
 
-    private suspend fun rule() = database.activeProfile().rules.single()
+    private suspend fun saved() = database.activeProfile().rules.single()
+
+    private suspend fun rule() = saved().rule
 
     private suspend fun named(name: String): ServerEntity = database.serverDao().getAll().first { it.name == name }
 

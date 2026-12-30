@@ -1,7 +1,10 @@
 package io.github.yulbax.erkin.data
 
+import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.ruleOf
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.data.catalog.CatalogMigrations
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -218,7 +221,7 @@ class AppDatabaseUpgradeTest {
             assertEquals(true, database.settingsDao().getSettings()?.autoConnect)
             assertEquals(mapOf("org.vpn" to Channel(ConnectionType.VPN, 1), "org.direct" to Channel(ConnectionType.DIRECT)), profile.channels)
             assertEquals("/usr/bin/direct", database.appDao().getAll().single { it.packageName == "org.direct" }.path)
-            assertEquals(listOf("ru"), profile.rules.map { it.value })
+            assertEquals(listOf("ru"), profile.rules.map { it.rule.conditions.single().value })
         }
     }
 
@@ -253,8 +256,8 @@ class AppDatabaseUpgradeTest {
             assertEquals(3, listOf(main, work, lost).map { it.uid }.toSet().size)
             assertEquals(Channel(ConnectionType.VPN, 3), main.channels["org.vpn"])
             assertEquals(Channel(ConnectionType.VPN), work.channels["org.vpn"])
-            assertEquals(listOf(3L), main.rules.map { it.serverId })
-            assertEquals(listOf(null), work.rules.map { it.serverId })
+            assertEquals(listOf(3L), main.rules.map { it.rule.serverId })
+            assertEquals(listOf(null), work.rules.map { it.rule.serverId })
             assertEquals(5L, (database.running() as MainServer.Whole).group.id)
             assertEquals(1400, work.network.mtu)
         }
@@ -286,9 +289,9 @@ class AppDatabaseUpgradeTest {
         open().useDatabase { database ->
             assertEquals(
                 listOf("country" to "RU", "country" to "IR", "ruleset" to "https://example.com/ads.txt", "ruleset" to "${prefix}private.mrs"),
-                active(database).rules.map { it.type to it.value }
+                active(database).rules.map { saved -> saved.rule.conditions.single().let { it.match.wire to it.value } }
             )
-            assertEquals("org.vpn", active(database).rules[1].app)
+            assertEquals("org.vpn", active(database).rules[1].rule.app)
             assertEquals(listOf("https://example.com/ads.txt"), database.ruleListDao().observeAll().first().map { it.source })
             assertEquals(emptyList<GeoBaseEntity>(), database.geoBaseDao().observeAll().first())
         }
@@ -328,7 +331,7 @@ class AppDatabaseUpgradeTest {
                     "ruleset" to "https://example.com/ads.txt",
                     "ruleset" to "$geo/geoip/telegram.mrs"
                 ),
-                active(database).rules.map { it.type to it.value }
+                active(database).rules.map { saved -> saved.rule.conditions.single().let { it.match.wire to it.value } }
             )
             assertEquals(listOf("youtube", "telegram", "hagezi-light"), database.catalogSetDao().ids())
             assertEquals(
@@ -369,6 +372,36 @@ class AppDatabaseUpgradeTest {
         )
     }
 
+    @Test
+    fun theUpgradeTurnsEveryRuleIntoARuleWithOneCondition() = runBlocking {
+        seedSchema(49) { connection ->
+            val settings = "'VPN', '', 1400, 'enable', '1.1.1.1', 'system', '1.1.1.1', 'tls', 1, 0, 0, ''"
+            connection.execSQL("INSERT INTO `servers` (id, name, type, link, outboundJson, position, hidden, chainPosition) VALUES (7, 'Home', 'vless', 'vless://id@a.example:443', '{}', 1, 0, 0)")
+            connection.execSQL(
+                "INSERT INTO `profiles` (id, uid, name, position, active, mainServerId, mainGroupId, newAppsConnectionType, byeDpiArgs, mtu, ipv6Mode, " +
+                    "dnsRemote, dnsDirect, byeDpiDnsAddress, byeDpiDnsTransport, sniff, bypassLan, blockQuic, preferredFingerprint) VALUES " +
+                    "(1, 'u1', '', 1, 1, 7, NULL, $settings), (2, 'u2', 'Work', 2, 0, 7, NULL, $settings)"
+            )
+            connection.execSQL(
+                "INSERT INTO `routing_rules` (id, profileId, type, value, target, position, serverId, app) VALUES " +
+                    "(3, 1, 'catalog', 'youtube', 'BYEDPI', 2, NULL, NULL), (5, 1, 'suffix', 'ru', 'VPN', 1, 7, 'org.app'), " +
+                    "(9, 2, 'suffix', 'ru', 'DIRECT', 1, NULL, NULL)"
+            )
+        }
+
+        open().useDatabase { database ->
+            val (home, work) = testProfiles(database, PlatformChannels(ConnectionType.DIRECT)).all()
+            assertEquals(
+                listOf(
+                    SavedRule(5, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, serverId = 7, app = "org.app")),
+                    SavedRule(3, ruleOf(RuleMatch.CATALOG, "youtube", RuleTarget.BYEDPI))
+                ),
+                home.rules
+            )
+            assertEquals(listOf(SavedRule(9, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT))), work.rules)
+        }
+    }
+
     private suspend fun routes(database: AppDatabase) =
         database.profileDao().getAll().single().routes.map { it.packageName to it.connectionType }.sortedBy { it.first }
 
@@ -376,7 +409,7 @@ class AppDatabaseUpgradeTest {
     fun anImportedBackupGetsTheSameCatalogRules() {
         val geo = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo"
         fun rule(value: String, target: String = "VPN", app: String? = null) =
-            RoutingRuleEntity(profileId = 1, type = "ruleset", value = value, target = target, app = app)
+            LegacyRule(type = "ruleset", value = value, target = target, app = app)
 
         val upgraded = CatalogMigrations.upgraded(
             listOf(rule("$geo/geosite/telegram.mrs"), rule("$geo/geoip/telegram.mrs"), rule("$geo/geoip/telegram.mrs", app = "org.app"))

@@ -8,8 +8,8 @@ import io.github.yulbax.erkin.data.profile.ProfileRepository
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.executableName
 import io.github.yulbax.erkin.data.server.ServerRepository
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.ProxyRef
 import io.github.yulbax.erkin.vpn.VpnStateRepository
@@ -95,15 +95,15 @@ class ConnectionsViewModel(
     val serverChoices: StateFlow<ServerChoices> = serverChoicesOf(stored, vpnStateRepository, probeResults)
 
     val ruleIndex: StateFlow<RuleIndex> = combine(stored.profile, serverRepository.groups, catalog.catalog) { profile, groups, current ->
-        RuleIndex(profile.rules.mapNotNull { it.toRule() }, groups.mapNotNull { it.appliedRules }, current)
+        RuleIndex(profile.rules.map { it.rule }, groups.mapNotNull { it.appliedRules }, current)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), RuleIndex.EMPTY)
 
-    val rulesByApp: StateFlow<Map<String, List<RoutingRuleEntity>>> = stored.profile
-        .map { profile -> profile.rules.mapNotNull { rule -> rule.app?.let { it to rule } }.groupBy({ it.first }, { it.second }) }
+    val rulesByApp: StateFlow<Map<String, List<SavedRule>>> = stored.profile
+        .map { profile -> profile.rules.mapNotNull { saved -> saved.rule.app?.let { it to saved } }.groupBy({ it.first }, { it.second }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
-    fun deleteRule(rule: RoutingRuleEntity) {
-        viewModelScope.launch(Dispatchers.IO) { rules.delete(listOf(rule)) }
+    fun deleteRule(saved: SavedRule) {
+        viewModelScope.launch(Dispatchers.IO) { rules.delete(listOf(saved.id)) }
     }
 
     private fun AppActivity.resolve(known: AppInfo?) = ConnectionApp(

@@ -2,7 +2,7 @@ package io.github.yulbax.erkin.cli.screens.connections
 
 import io.github.yulbax.erkin.cli.screens.apps.label
 import io.github.yulbax.erkin.cli.screens.formatBytes
-import io.github.yulbax.erkin.cli.screens.rules.ruleValueName
+import io.github.yulbax.erkin.cli.screens.rules.name
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.cli.screens.serverName
 import io.github.yulbax.erkin.cli.text.Plural
@@ -50,7 +50,7 @@ internal fun HostActivity.details(servers: ServerChoices, sharedRule: Boolean): 
 
 internal fun matchedRuleName(rule: MatchedRule?, ruleSets: Map<String, RuleListState>, catalog: Catalog): String? = when (rule) {
     null -> null
-    is MatchedRule.Own -> ruleValueName(rule.rule.match, rule.rule.value, ruleSets[rule.rule.value], catalog)
+    is MatchedRule.Own -> rule.condition.name(ruleSets, catalog)
     is MatchedRule.Subscription -> {
         val (type, value) = rule.rule.display
         Tr(Text.connections_subscription_rule_named, "$type $value")

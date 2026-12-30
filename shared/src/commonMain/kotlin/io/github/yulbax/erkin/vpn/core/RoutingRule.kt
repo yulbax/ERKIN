@@ -44,7 +44,29 @@ enum class RuleTarget(val wire: String, val channel: ConnectionType) {
     }
 }
 
-data class RoutingRule(val match: RuleMatch, val value: String, val target: RuleTarget, val serverId: Long? = null, val app: String? = null)
+data class RuleCondition(val match: RuleMatch, val value: String) {
+    companion object {
+        fun of(match: RuleMatch, raw: String): RuleCondition? = match.normalize(raw)?.let { RuleCondition(match, it) }
+    }
+}
+
+data class RoutingRule(val conditions: List<RuleCondition>, val target: RuleTarget, val serverId: Long? = null, val app: String? = null) {
+    fun normalized(): RoutingRule? {
+        val known = conditions.map { RuleCondition.of(it.match, it.value) ?: return null }
+        return copy(conditions = known.distinct()).takeIf { known.isNotEmpty() }
+    }
+}
+
+class ConditionInput private constructor(val conditions: List<RuleCondition>, val invalid: List<String>) {
+    companion object {
+        private val SEPARATORS = Regex("[\\s,;]+")
+
+        fun of(match: RuleMatch, text: String): ConditionInput {
+            val typed = (if (match == RuleMatch.RULE_SET) listOf(text.trim()) else text.split(SEPARATORS)).filter { it.isNotEmpty() }.distinct()
+            return ConditionInput(typed.mapNotNull { RuleCondition.of(match, it) }.distinct(), typed.filter { match.normalize(it) == null })
+        }
+    }
+}
 
 object RuleValues {
     private const val MAX_DOMAIN_LENGTH = 253

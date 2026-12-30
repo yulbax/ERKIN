@@ -369,6 +369,11 @@
     <string name="rule_presets_failed">无法加载预设。点按重试</string>
     <string name="rule_search_presets">搜索预设</string>
     <string name="rule_condition_choose">选择条件</string>
+    <string name="rule_condition_add">添加条件</string>
+    <string name="rule_conditions_more">再显示 %1$d 项</string>
+    <string name="rule_target_differs">所选预设建议的通道不同，请为此规则选择一个</string>
+    <string name="rule_values">值，每行一个</string>
+    <string name="rule_values_invalid">无法识别：%1$s</string>
     <string name="rule_condition_hint">预设、GeoSite、GeoIP、网络或手动</string>
     <string name="rule_condition_subtitle">此规则路由的内容</string>
     <string name="rule_condition_search">预设、网站、国家、网络</string>
@@ -407,7 +412,7 @@
     <string name="rename">重命名</string>
     <string name="rule_set_delete_title">删除规则集？</string>
     <string name="rule_set_delete_message">将删除“%1$s”。</string>
-    <string name="rule_set_delete_rules">所有配置方案中使用此规则集的规则（%1$d）也将被删除。</string>
+    <string name="rule_set_delete_rules">此规则集将从所有配置的规则（%1$d）中移除。没有其他条件的规则将被删除。</string>
     <string name="rule_list_entries">%1$s 条，更新于 %2$s</string>
     <string name="rule_list_downloading">正在下载…</string>
     <string name="rule_list_missing">未下载</string>

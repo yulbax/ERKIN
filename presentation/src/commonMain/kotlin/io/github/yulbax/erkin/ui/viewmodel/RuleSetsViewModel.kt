@@ -9,8 +9,8 @@ import io.github.yulbax.erkin.catalog.CatalogSetState
 import io.github.yulbax.erkin.catalog.CatalogStore
 import io.github.yulbax.erkin.data.InstalledAppsSource
 import io.github.yulbax.erkin.data.profile.ProfileRepository
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.rules.RoutingRuleRepository
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.geodata.GeoBase
 import io.github.yulbax.erkin.geodata.GeoBaseState
 import io.github.yulbax.erkin.geodata.GeoDatabase
@@ -20,8 +20,9 @@ import io.github.yulbax.erkin.vpn.ProbeResults
 import io.github.yulbax.erkin.vpn.VpnCommandBus
 import io.github.yulbax.erkin.vpn.VpnStateRepository
 import io.github.yulbax.erkin.vpn.core.RuleListSource
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.vpn.core.RuleMatch
-import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -60,7 +61,7 @@ class RuleSetsViewModel(
 
     val geoStates: StateFlow<Map<GeoBase, GeoBaseState>> = geo.states
 
-    val usage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byRuleSet
+    val usage: StateFlow<Map<String, List<SavedRule>>> = ruleRepository.byRuleSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
     val presets = PresetChoices(catalogStore, library, viewModelScope)
@@ -72,7 +73,7 @@ class RuleSetsViewModel(
 
     val catalogStates: StateFlow<Map<String, CatalogSetState>> = presets.downloads
 
-    val catalogUsage: StateFlow<Map<String, List<RoutingRuleEntity>>> = ruleRepository.byCatalogSet
+    val catalogUsage: StateFlow<Map<String, List<SavedRule>>> = ruleRepository.byCatalogSet
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000.milliseconds), emptyMap())
 
     fun normalizeLink(raw: String): String? = RuleValues.Link.normalize(raw)
@@ -93,9 +94,9 @@ class RuleSetsViewModel(
         }
     }
 
-    fun deleteCatalogSet(id: String, rules: List<RoutingRuleEntity>) {
+    fun deleteCatalogSet(id: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            ruleRepository.delete(rules)
+            ruleRepository.dropCondition(RuleCondition(RuleMatch.CATALOG, id))
             library.remove(id)
             commandBus.reload()
         }
@@ -115,17 +116,15 @@ class RuleSetsViewModel(
         viewModelScope.launch { ruleListDatabase.rename(url, name) }
     }
 
-    fun delete(url: String, rules: List<RoutingRuleEntity>) {
+    fun delete(url: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            ruleRepository.delete(rules)
+            ruleRepository.dropCondition(RuleCondition(RuleMatch.RULE_SET, url))
             ruleListDatabase.delete(url)
             commandBus.reload()
         }
     }
 
-    fun createRule(match: RuleMatch, raw: String, target: RuleTarget, serverId: Long?, app: String?) {
-        viewModelScope.launch(Dispatchers.IO) {
-            ruleRepository.add(profiles.active().id, match, raw, target, serverId, app)
-        }
+    fun createRule(rule: RoutingRule) {
+        viewModelScope.launch(Dispatchers.IO) { ruleRepository.add(profiles.active().id, rule) }
     }
 }

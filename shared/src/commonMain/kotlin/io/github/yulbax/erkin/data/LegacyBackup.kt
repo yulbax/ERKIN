@@ -3,7 +3,6 @@ package io.github.yulbax.erkin.data
 import io.github.yulbax.erkin.data.byedpi.SiteListBackup
 import io.github.yulbax.erkin.data.profile.ProfileEntity
 import io.github.yulbax.erkin.data.profile.ProfileSettings
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.server.ServerSort
 import io.github.yulbax.erkin.vpn.core.ServiceDns
 import kotlinx.serialization.SerialName
@@ -16,7 +15,7 @@ internal class LegacyBackup(
     private val version: Int = OLDEST_VERSION,
     private val apps: Map<String, String>? = null,
     private val appServers: Map<String, Long>? = null,
-    private val rules: List<RoutingRuleEntity>? = null,
+    private val rules: List<LegacyRule>? = null,
     private val settings: JsonObject? = null,
     @SerialName("profiles") private val servers: List<JsonObject>? = null,
     private val siteLists: List<SiteListBackup>? = null,
@@ -29,7 +28,7 @@ internal class LegacyBackup(
         val settings: ProfileSettings = ProfileSettings(),
         val apps: Map<String, String> = emptyMap(),
         val appServers: Map<String, Long>? = null,
-        val rules: List<RoutingRuleEntity> = emptyList(),
+        val rules: List<LegacyRule> = emptyList(),
         val serverId: Long? = null
     )
 
@@ -62,7 +61,7 @@ internal class LegacyBackup(
             settings = settings?.let { json.decodeFromJsonElement(ProfileSettings.serializer(), it) } ?: ProfileSettings(),
             apps = apps.orEmpty(),
             appServers = appServers.orEmpty(),
-            rules = rules.orEmpty()
+            rules = upgraded(rules.orEmpty())
         )
         val others = otherProfiles.orEmpty().map { other ->
             ProfileBackup(
@@ -72,7 +71,7 @@ internal class LegacyBackup(
                 settings = other.settings,
                 apps = other.apps,
                 appServers = other.appServers.orEmpty(),
-                rules = other.rules
+                rules = upgraded(other.rules)
             )
         }
         val holdsCurrent = apps != null || rules != null || settings != null
@@ -86,6 +85,8 @@ internal class LegacyBackup(
         )
     }
 
+    private fun upgraded(rules: List<LegacyRule>): List<RuleBackup> = LegacyRule.toBackup(rules.map(LegacyRule::upgraded))
+
     private fun ProfileBackup.upgraded(bypassed: Boolean): ProfileBackup {
         val ruledApps = rules.mapNotNullTo(HashSet()) { it.app }
         fun channel(app: String?, wire: String): String =
@@ -95,8 +96,7 @@ internal class LegacyBackup(
                 newAppsConnectionType = channel(null, settings.newAppsConnectionType),
                 dnsDirect = if (version < SYSTEM_RESOLVER_VERSION) ServiceDns.withSystem(settings.dnsDirect) else settings.dnsDirect
             ),
-            apps = apps.mapValues { (app, wire) -> channel(app, wire) },
-            rules = rules.map(RoutingRuleEntity::upgraded)
+            apps = apps.mapValues { (app, wire) -> channel(app, wire) }
         )
     }
 

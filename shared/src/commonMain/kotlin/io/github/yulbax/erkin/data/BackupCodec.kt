@@ -15,7 +15,6 @@ import io.github.yulbax.erkin.data.server.isLink
 import io.github.yulbax.erkin.data.server.kind
 import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.data.profile.ProfileSettings
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.proxy.LinkParser
 import io.github.yulbax.erkin.util.readBounded
 import io.github.yulbax.erkin.vpn.core.ByeDpiDns
@@ -25,12 +24,11 @@ import io.github.yulbax.erkin.vpn.core.Ipv6Mode
 import io.github.yulbax.erkin.vpn.core.NetworkOptions
 import io.github.yulbax.erkin.vpn.core.RemoteDns
 import io.github.yulbax.erkin.vpn.core.ServiceDns
-import io.github.yulbax.erkin.vpn.core.RuleMatch
-import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.TlsFingerprint
 import kotlinx.io.Source
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import io.github.yulbax.erkin.vpn.core.BalancerMode
 
 object BackupCodec {
@@ -54,10 +52,13 @@ object BackupCodec {
 
     fun decode(text: String, appsCanBypass: Boolean): AppConfigBackup? = runCatching {
         val version = json.decodeFromString(FormatVersion.serializer(), text).version
-        if (version in LegacyBackup.OLDEST_VERSION..LegacyBackup.LAST_VERSION) {
-            json.decodeFromString(LegacyBackup.serializer(), text).upgraded(json, appsCanBypass)
-        } else {
-            json.decodeFromString(AppConfigBackup.serializer(), text)
+        when (version) {
+            in LegacyBackup.OLDEST_VERSION..LegacyBackup.LAST_VERSION -> json.decodeFromString(LegacyBackup.serializer(), text).upgraded(json, appsCanBypass)
+            LegacyRule.LAST_BACKUP_VERSION -> {
+                val upgraded = LegacyRule.upgradedBackup(json, json.parseToJsonElement(text).jsonObject)
+                json.decodeFromJsonElement(AppConfigBackup.serializer(), upgraded)
+            }
+            else -> json.decodeFromString(AppConfigBackup.serializer(), text)
         }
     }.getOrNull()?.takeIf(::isValid)?.let { if (appsCanBypass) it else it.copy(profiles = it.profiles?.map(::withoutBypassForNewApps)) }
 
@@ -129,11 +130,8 @@ object BackupCodec {
             (settings.newAppsConnectionType.isBlank() || ConnectionType.fromWire(settings.newAppsConnectionType) != null) &&
             (settings.preferredFingerprint.isBlank() || TlsFingerprint.fromWire(settings.preferredFingerprint) != null)
 
-    private fun isValidRuleBackup(rule: RoutingRuleEntity): Boolean {
-        val match = RuleMatch.fromWire(rule.type) ?: return false
-        if (RuleTarget.fromWire(rule.target) == null) return false
-        return match.normalize(rule.value) == rule.value
-    }
+    private fun isValidRuleBackup(rule: RuleBackup): Boolean =
+        rule.conditions.size <= AppConfigBackup.MAX_ENTRIES_PER_SECTION && rule.toRule() != null
 
     private fun isValidServersBackup(backups: List<ServerBackup>): Boolean {
         val linkIds = backups.map { it.toEntity() }.filter { it.isLink && it.id != 0L }.map { it.id }

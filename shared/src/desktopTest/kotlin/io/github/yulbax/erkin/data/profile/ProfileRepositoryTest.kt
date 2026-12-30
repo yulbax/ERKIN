@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.data.profile
 
+import io.github.yulbax.erkin.vpn.ruleOf
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
 import io.github.yulbax.erkin.data.assign
@@ -45,7 +49,7 @@ class ProfileRepositoryTest {
         profiles.updateNetwork(home) { it.copy(mtu = 1400) }
         profiles.setByeDpiArgs(home, "-o1")
         database.assign(bank(ConnectionType.DIRECT))
-        rules.add(home, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
+        rules.add(home, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT))
 
         val work = requireNotNull(profiles.create(home, "  Work  "))
 
@@ -54,17 +58,17 @@ class ProfileRepositoryTest {
         assertEquals("Work", copy.name)
         assertNotEquals(profile(home).uid, copy.uid)
         assertEquals(profile(home).copy(id = work, uid = copy.uid, name = "Work", active = true, rules = copy.rules), copy)
-        assertEquals(listOf("ru"), copy.rules.map { it.value })
+        assertEquals(listOf("ru"), copy.rules.map { it.rule.conditions.single().value })
 
         database.assign(bank(ConnectionType.BYEDPI))
-        rules.add(work, RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.DIRECT)
+        rules.add(work, ruleOf(RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.DIRECT))
         profiles.updateNetwork(work) { it.copy(mtu = 1280) }
         profiles.activate(home)
 
         val original = profiles.active()
         assertEquals(1400, original.network.mtu)
         assertEquals(mapOf("org.bank" to Channel(ConnectionType.DIRECT)), original.channels)
-        assertEquals(listOf("ru"), original.rules.map { it.value })
+        assertEquals(listOf("ru"), original.rules.map { it.rule.conditions.single().value })
     }
 
     @Test
@@ -188,15 +192,15 @@ class ProfileRepositoryTest {
         val home = active()
         servers.select(home, server)
         database.assign(bank(ConnectionType.VPN, server.id))
-        rules.add(home, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, server.id)
+        rules.add(home, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, server.id))
         val work = requireNotNull(profiles.create(home, "Work"))
 
         profiles.replaceServer(work, from = server.id, to = null)
 
         assertEquals(Channel(ConnectionType.VPN), profile(work).channels["org.bank"])
-        assertEquals(listOf(null), profile(work).rules.map { it.serverId })
+        assertEquals(listOf(null), profile(work).rules.map { it.rule.serverId })
         assertEquals(Channel(ConnectionType.VPN, server.id), profile(home).channels["org.bank"])
-        assertEquals(listOf(server.id), profile(home).rules.map { it.serverId })
+        assertEquals(listOf(server.id), profile(home).rules.map { it.rule.serverId })
         assertEquals(MainRoute.Server(server.id), profile(work).main)
     }
 
@@ -206,16 +210,16 @@ class ProfileRepositoryTest {
         val new = server("new")
         val home = active()
         database.assign(bank(ConnectionType.VPN, old.id))
-        rules.add(home, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, old.id)
-        rules.add(home, RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN)
+        rules.add(home, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.VPN, old.id))
+        rules.add(home, ruleOf(RuleMatch.DOMAIN_SUFFIX, "by", RuleTarget.VPN))
         val work = requireNotNull(profiles.create(home, "Work"))
 
         profiles.replaceServer(work, from = old.id, to = new.id)
 
         assertEquals(Channel(ConnectionType.VPN, new.id), profile(work).channels["org.bank"])
-        assertEquals(listOf(new.id, null), profile(work).rules.map { it.serverId })
+        assertEquals(listOf(new.id, null), profile(work).rules.map { it.rule.serverId })
         assertEquals(Channel(ConnectionType.VPN, old.id), profile(home).channels["org.bank"])
-        assertEquals(listOf(old.id, null), profile(home).rules.map { it.serverId })
+        assertEquals(listOf(old.id, null), profile(home).rules.map { it.rule.serverId })
     }
 
     @Test
@@ -232,17 +236,32 @@ class ProfileRepositoryTest {
     @Test
     fun rulesOfASetAreFoundInEveryProfile() = runBlocking {
         val home = active()
-        rules.add(home, RuleMatch.RULE_SET, RULE_SET, RuleTarget.BLOCK)
+        rules.add(home, ruleOf(RuleMatch.RULE_SET, RULE_SET, RuleTarget.BLOCK))
         val work = requireNotNull(profiles.create(home, "Work"))
-        rules.delete(profile(work).rules)
-        rules.add(work, RuleMatch.DOMAIN, "a.example", RuleTarget.DIRECT)
+        rules.delete(profile(work).rules.map { it.id })
+        rules.add(work, ruleOf(RuleMatch.DOMAIN, "a.example", RuleTarget.DIRECT))
+        rules.add(work, RoutingRule(listOf(RuleCondition(RuleMatch.RULE_SET, RULE_SET), RuleCondition(RuleMatch.COUNTRY, "NL")), RuleTarget.VPN))
 
-        val using = rules.byRuleSet.first().getValue(RULE_SET)
-        assertEquals(listOf(home.value), using.map { it.profileId })
-        rules.delete(using)
+        assertEquals(profile(home).rules + profile(work).rules.drop(1), rules.byRuleSet.first().getValue(RULE_SET))
+        rules.dropCondition(RuleCondition(RuleMatch.RULE_SET, RULE_SET))
 
-        assertEquals(emptyList<String>(), profile(home).rules.map { it.value })
-        assertEquals(listOf("a.example"), profile(work).rules.map { it.value })
+        assertEquals(emptyList<SavedRule>(), profile(home).rules)
+        assertEquals(listOf("a.example", "NL"), profile(work).rules.map { it.rule.conditions.single().value })
+    }
+
+    @Test
+    fun aRuleKeepsItsConditionsInOrderAndACopiedProfileGetsItsOwn() = runBlocking {
+        val home = active()
+        val conditions = listOf(RuleCondition(RuleMatch.DOMAIN_SUFFIX, "ru"), RuleCondition(RuleMatch.COUNTRY, "NL"), RuleCondition(RuleMatch.DOMAIN_SUFFIX, "by"))
+        assertTrue(rules.add(home, RoutingRule(conditions + conditions.first(), RuleTarget.DIRECT)))
+        assertFalse(rules.add(home, RoutingRule(emptyList(), RuleTarget.DIRECT)))
+        assertFalse(rules.add(home, RoutingRule(conditions + RuleCondition(RuleMatch.COUNTRY, "nowhere"), RuleTarget.DIRECT)))
+
+        val work = requireNotNull(profiles.create(home, "Work"))
+        rules.update(profile(work).rules.single().id, RoutingRule(conditions.reversed(), RuleTarget.BLOCK))
+
+        assertEquals(listOf(RoutingRule(conditions, RuleTarget.DIRECT)), profile(home).rules.map { it.rule })
+        assertEquals(listOf(RoutingRule(conditions.reversed(), RuleTarget.BLOCK)), profile(work).rules.map { it.rule })
     }
 
     @Test
@@ -250,7 +269,7 @@ class ProfileRepositoryTest {
         val home = active()
         val work = requireNotNull(profiles.create(home, "Work"))
         database.assign(bank(ConnectionType.DIRECT))
-        rules.add(work, RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT)
+        rules.add(work, ruleOf(RuleMatch.DOMAIN_SUFFIX, "ru", RuleTarget.DIRECT))
 
         assertFalse(profiles.delete(work))
         profiles.activate(home)
@@ -289,7 +308,7 @@ class ProfileRepositoryTest {
             .filter { it.contains(Regex("(INSERT INTO|UPDATE|DELETE FROM) (app_routes|routing_rules)")) }
 
         assertTrue(writes.isNotEmpty())
-        assertEquals(emptyList<String>(), writes.filterNot { ":profileId" in it || "WHERE id = :id" in it })
+        assertEquals(emptyList<String>(), writes.filterNot { ":profileId" in it || "WHERE id = :id" in it || "WHERE id IN (:ids)" in it })
     }
 
     private suspend fun active(): ProfileId = profiles.active().id

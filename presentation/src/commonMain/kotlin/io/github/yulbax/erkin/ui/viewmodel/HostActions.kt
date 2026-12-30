@@ -1,8 +1,9 @@
 package io.github.yulbax.erkin.ui.viewmodel
 
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.vpn.connections.AddressActivity
 import io.github.yulbax.erkin.vpn.connections.HostActivity
+import io.github.yulbax.erkin.vpn.core.RoutingRule
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import io.github.yulbax.erkin.vpn.core.RuleMatch
 import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
@@ -39,17 +40,16 @@ object HostActions {
 
     fun of(address: AddressActivity, rules: Boolean): List<HostAction> = actions(address.name, null, rules)
 
-    fun ruleDraft(host: HostActivity, scope: RuleScope, app: ConnectionApp): RoutingRuleEntity {
+    fun ruleDraft(host: HostActivity, scope: RuleScope, app: ConnectionApp): RoutingRule {
         val match = when {
             RuleValues.isIpAddress(scope.value) -> RuleMatch.IP_CIDR
             scope is RuleScope.Site -> RuleMatch.DOMAIN_SUFFIX
             else -> RuleMatch.DOMAIN
         }
         val target = if (host.blocked) RuleTarget.DIRECT else RuleTarget.of(host.route.channel) ?: RuleTarget.DIRECT
-        return RoutingRuleEntity(
-            type = match.wire,
-            value = scope.value,
-            target = target.wire,
+        return RoutingRule(
+            conditions = listOf(RuleCondition(match, scope.value)),
+            target = target,
             serverId = host.route.serverId.takeIf { target == RuleTarget.VPN },
             app = app.ruleApp.takeIf { app.ruleReach == RuleReach.THIS_APP }
         )

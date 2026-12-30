@@ -1,5 +1,9 @@
 package io.github.yulbax.erkin.vpn
 
+import io.github.yulbax.erkin.vpn.core.RuleTarget
+import io.github.yulbax.erkin.vpn.core.RuleMatch
+import io.github.yulbax.erkin.vpn.core.RuleCondition
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.builtInCatalog
 import io.github.yulbax.erkin.data.App
 import io.github.yulbax.erkin.data.ConnectionType
@@ -7,7 +11,6 @@ import io.github.yulbax.erkin.data.channelsOf
 import io.github.yulbax.erkin.data.profile.MainRoute
 import io.github.yulbax.erkin.data.profile.Profile
 import io.github.yulbax.erkin.data.profile.ProfileId
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.server.AppliedSubscriptionRules
 import io.github.yulbax.erkin.data.server.ServerEntity
 import io.github.yulbax.erkin.data.server.ServerGroupEntity
@@ -42,9 +45,12 @@ internal fun SessionInputs.onNewApps(channel: ConnectionType) = copy(profile = p
 
 internal fun SessionInputs.withRules(rules: List<RoutingRule>) = copy(
     profile = profile.copy(
-        rules = rules.map { RoutingRuleEntity(type = it.match.wire, value = it.value, target = it.target.wire, serverId = it.serverId, app = it.app) }
+        rules = rules.mapIndexed { index, rule -> SavedRule(index + 1L, rule) }
     )
 )
+
+internal fun ruleOf(match: RuleMatch, value: String, target: RuleTarget, serverId: Long? = null, app: String? = null) =
+    RoutingRule(listOf(RuleCondition(match, value)), target, serverId, app)
 
 internal fun SessionInputs.withSubscription(applied: AppliedSubscriptionRules) = copy(
     servers = servers.map { it.copy(groupId = applied.groupId) },

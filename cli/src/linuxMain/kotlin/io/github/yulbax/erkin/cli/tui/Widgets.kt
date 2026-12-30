@@ -1,5 +1,8 @@
 package io.github.yulbax.erkin.cli.tui
 
+import io.github.yulbax.erkin.cli.text.Text
+import io.github.yulbax.erkin.cli.text.Tr
+
 object Glyph {
     const val BACK = "←"
     const val SEARCH = "⌕"
@@ -114,8 +117,9 @@ fun TuiFrame.pickerDialog(
     placeholder: String,
     onDismiss: () -> Unit,
     width: Int = DIALOG_WIDTH,
+    confirm: Pair<String, () -> Unit>? = null,
     content: TuiFrame.() -> Unit
-) = dialog(scope, title, onDismiss, width = width) {
+) = dialog(scope, title, onDismiss, confirm = confirm, width = width) {
     row(Look.Focusable("$scope.filter", initial = false, onInput = filter::handles, onActivate = {})) {
         text(" / ", Look.Foreground(theme.primary), Look.Bold)
         if (filter.query.isEmpty()) text(placeholder, Look.Foreground(theme.onSurfaceVariant)) else text(filter.query)
@@ -242,6 +246,14 @@ fun TuiFrame.note(value: String, vararg looks: Look) = row {
     paragraph(value, *looks)
 }
 
+fun TuiFrame.keyHints(hints: List<Pair<Key, Text>>) = row {
+    hints.forEach { (key, label) ->
+        text(" ${key.sign}", Look.Foreground(theme.primary), Look.Bold)
+        text(" ${Tr(label)} ", Look.Foreground(theme.onSurfaceVariant))
+    }
+    filler()
+}
+
 fun TuiFrame.sectionHeader(title: String) = text(" $title", Look.Foreground(theme.primary), Look.Bold)
 
 fun TuiFrame.dialog(
@@ -273,7 +285,7 @@ fun TuiFrame.dialog(
 fun TuiFrame.dialogListRows(otherRows: Int, withButtons: Boolean): Int =
     (size.rows - 2 * DIALOG_MARGIN_ROWS - DIALOG_BORDER_ROWS - otherRows - if (withButtons) DIALOG_BUTTON_ROWS else 0).coerceAtLeast(MIN_LIST_ROWS)
 
-fun TuiFrame.pickerListRows(): Int = dialogListRows(PICKER_FILTER_ROWS, withButtons = false)
+fun TuiFrame.pickerListRows(otherRows: Int = 0, withButtons: Boolean = false): Int = dialogListRows(PICKER_FILTER_ROWS + otherRows, withButtons)
 
 fun TuiFrame.pageRowWidth(): Int = size.columns - ROW_PADDING_COLUMNS
 

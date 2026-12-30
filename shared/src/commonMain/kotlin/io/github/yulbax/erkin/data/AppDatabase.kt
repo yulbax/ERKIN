@@ -36,6 +36,8 @@ import io.github.yulbax.erkin.data.profile.ProfileMigrations
 import io.github.yulbax.erkin.data.profile.ProfileRows
 import io.github.yulbax.erkin.data.rules.RoutingRuleDao
 import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.rules.RuleConditionEntity
+import io.github.yulbax.erkin.data.rules.RuleMigrations
 import io.github.yulbax.erkin.data.rules.RuleListDao
 import io.github.yulbax.erkin.data.rules.RuleListEntity
 import io.github.yulbax.erkin.vpn.ServerProbePolicy
@@ -48,7 +50,7 @@ import kotlinx.coroutines.IO
 import io.github.yulbax.erkin.data.server.ProxyChain
 
 @Database(
-    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class, GeoBaseEntity::class, CatalogSetEntity::class],
+    entities = [AppEntity::class, AppRouteEntity::class, ProfileEntity::class, SettingsEntity::class, ServerEntity::class, RoutingRuleEntity::class, RuleConditionEntity::class, RuleListEntity::class, ServerGroupEntity::class, ByeDpiArgsEntity::class, ByeDpiSiteResultEntity::class, SiteListEntity::class, GeoBaseEntity::class, CatalogSetEntity::class],
     version = AppDatabase.VERSION,
     exportSchema = true
 )
@@ -72,7 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "erkin.db"
-        const val VERSION = 49
+        const val VERSION = 50
 
         fun isNewerThanThisBuild(database: Path): Boolean {
             if (SystemFileSystem.metadataOrNull(database)?.isRegularFile != true) return false
@@ -154,8 +156,8 @@ abstract class AppDatabase : RoomDatabase() {
                 override fun migrate(connection: SQLiteConnection) {
                     val ruleSet = RuleMatch.RULE_SET.wire
                     val countryUrl = "'${GeoMigrations.LEGACY_COUNTRY_URL_PREFIX}' || lower(value) || '${GeoMigrations.LEGACY_COUNTRY_URL_SUFFIX}'"
-                    val country = RoutingRuleEntity.LEGACY_COUNTRY
-                    val list = RoutingRuleEntity.LEGACY_LIST
+                    val country = LegacyRule.LEGACY_COUNTRY
+                    val list = LegacyRule.LEGACY_LIST
                     connection.execSQL("ALTER TABLE rule_lists ADD COLUMN name TEXT")
                     connection.execSQL("ALTER TABLE rule_lists ADD COLUMN kind TEXT")
                     connection.execSQL(
@@ -434,7 +436,8 @@ abstract class AppDatabase : RoomDatabase() {
                 SUBSCRIPTION_NOTES_MIGRATION + SUBSCRIPTION_RULES_MIGRATION + THEME_MODE_MIGRATION +
                 WHOLE_GROUP_MIGRATION + SUBSCRIPTION_COPIES_MIGRATION + MISSES_TO_SWITCH_MIGRATION + SYSTEM_RESOLVER_MIGRATION + BALANCER_MODE_MIGRATION +
                 CHAIN_ORDER_MIGRATION + PALETTE_MIGRATION + SERVERS_TABLE_MIGRATION + ProfileMigrations.ALL + GeoMigrations.COUNTRY_RULES_ON_GEODATA +
-                CatalogMigrations.RULE_SETS_FROM_CATALOG + SUBSCRIPTION_INTERVAL_MIGRATION + inheritedChannelsMigration(channels)
+                CatalogMigrations.RULE_SETS_FROM_CATALOG + SUBSCRIPTION_INTERVAL_MIGRATION + inheritedChannelsMigration(channels) +
+                RuleMigrations.CONDITIONS_TABLE
 
         private fun bypassMigration(appsCanBypass: Boolean) = object : Migration(25, 26) {
             override fun migrate(connection: SQLiteConnection) {

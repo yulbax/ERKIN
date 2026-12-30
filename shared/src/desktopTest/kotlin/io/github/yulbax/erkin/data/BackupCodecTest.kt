@@ -1,7 +1,6 @@
 package io.github.yulbax.erkin.data
 
 import io.github.yulbax.erkin.data.profile.ProfileSettings
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.data.server.ChainEntry
 import io.github.yulbax.erkin.data.server.ProxyChain
 import io.github.yulbax.erkin.data.server.ServerSort
@@ -93,7 +92,7 @@ class BackupCodecTest {
 
     @Test
     fun rejectsAFileWithoutAnythingToImport() {
-        assertNull(BackupCodec.decode("""{"version":11}""", appsCanBypass = true))
+        assertNull(BackupCodec.decode("""{"version":12}""", appsCanBypass = true))
         assertFalse(BackupCodec.isValid(validBackup().copy(profiles = emptyList())))
     }
 
@@ -118,7 +117,7 @@ class BackupCodecTest {
 
     @Test
     fun onlyServerIdsLeaveTheDatabaseAsBackupKeys() {
-        val rule = RoutingRuleEntity(id = 5, profileId = 3, type = "suffix", value = "ru", target = "DIRECT", position = 2)
+        val rule = RuleBackup(listOf(ConditionBackup("suffix", "ru")), target = "DIRECT")
         val backup = validBackup().copy(
             servers = validBackup().servers?.map { it.copy(id = 7) },
             profiles = validBackup().profiles?.map { it.copy(rules = listOf(rule)) }
@@ -129,7 +128,21 @@ class BackupCodecTest {
 
         assertEquals(7, server.getValue("id").jsonPrimitive.int)
         assertFalse(server.containsKey("position"))
-        assertEquals(setOf("type", "value", "target"), stored.keys)
+        assertEquals(setOf("conditions", "target"), stored.keys)
+    }
+
+    @Test
+    fun aRuleNeedsKnownConditionsWithoutRepeats() {
+        fun valid(vararg conditions: ConditionBackup) = BackupCodec.isValid(
+            validBackup().copy(profiles = validBackup().profiles?.map { it.copy(rules = listOf(RuleBackup(conditions.toList(), "DIRECT"))) })
+        )
+
+        val ru = ConditionBackup("suffix", "ru")
+        assertTrue(valid(ru, ConditionBackup("catalog", "youtube")))
+        assertFalse(valid())
+        assertFalse(valid(ru, ru))
+        assertFalse(valid(ru, ConditionBackup("suffix", "RU.")))
+        assertFalse(valid(ru, ConditionBackup("unheard", "ru")))
     }
 
     @Test

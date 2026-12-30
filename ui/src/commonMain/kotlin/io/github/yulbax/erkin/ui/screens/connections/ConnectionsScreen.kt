@@ -1,5 +1,8 @@
 package io.github.yulbax.erkin.ui.screens.connections
 
+import io.github.yulbax.erkin.ui.screens.rules.title
+import io.github.yulbax.erkin.ui.screens.rules.name
+import io.github.yulbax.erkin.vpn.core.RoutingRule
 import io.github.yulbax.erkin.ui.components.serverName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,7 +56,6 @@ import io.github.yulbax.erkin.vpn.connections.ServicePurpose
 import io.github.yulbax.erkin.vpn.connections.AddressActivity
 import io.github.yulbax.erkin.vpn.connections.MatchedRule
 import io.github.yulbax.erkin.rulelist.RuleListState
-import io.github.yulbax.erkin.ui.screens.rules.ruleValueName
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yulbax.erkin.catalog.Catalog
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
 import io.github.yulbax.erkin.ui.components.AppDropdownMenu
 import io.github.yulbax.erkin.ui.components.groupItemShape
 import io.github.yulbax.erkin.ui.components.EmptyState
@@ -87,7 +88,6 @@ import io.github.yulbax.erkin.ui.components.formatBytes
 import io.github.yulbax.erkin.vpn.connections.ConnectionRoute
 import io.github.yulbax.erkin.vpn.connections.HostActivity
 import io.github.yulbax.erkin.vpn.connections.RouteOrigin
-import io.github.yulbax.erkin.vpn.core.RuleTarget
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -188,7 +188,7 @@ fun AppConnections(
                 )
             }
         } else {
-            items(rules, key = { it.id }) { rule -> AppRuleRow(rule, onDelete = { viewModel.deleteRule(rule) }) }
+            items(rules, key = { it.id }) { saved -> AppRuleRow(saved.rule, saved.rule.title(ruleSets, catalog), onDelete = { viewModel.deleteRule(saved) }) }
         }
     }
 
@@ -203,9 +203,9 @@ fun AppConnections(
             appSearch = rulesViewModel.appSearch,
             geo = rulesViewModel.geo,
             onDismiss = { ruleFor = null },
-            onSave = { match, raw, target, serverId, ruleApp ->
+            onSave = { rule ->
                 ruleFor = null
-                rulesViewModel.save(null, match, raw, target, serverId, ruleApp)
+                rulesViewModel.save(null, rule)
             },
             onDelete = null,
             onOpenRuleSets = { ruleFor = null },
@@ -459,7 +459,7 @@ private const val RULE_CHIP_ALPHA = 0.16f
 @Composable
 private fun matchedRuleName(rule: MatchedRule?, ruleSets: Map<String, RuleListState>, catalog: Catalog): String? = when (rule) {
     null -> null
-    is MatchedRule.Own -> ruleValueName(rule.rule.match, rule.rule.value, ruleSets[rule.rule.value], catalog)
+    is MatchedRule.Own -> rule.condition.name(ruleSets, catalog)
     is MatchedRule.Subscription -> {
         val (type, value) = rule.rule.display
         stringResource(Res.string.connections_subscription_rule_named, "$type $value")
@@ -499,14 +499,14 @@ private fun HostAction.label(): String = when (this) {
 }
 
 @Composable
-private fun AppRuleRow(rule: RoutingRuleEntity, onDelete: () -> Unit) {
-    val channel = RuleTarget.fromWire(rule.target)?.channel
+private fun AppRuleRow(rule: RoutingRule, title: String, onDelete: () -> Unit) {
+    val channel = rule.target.channel
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        channel?.let { ConnectionTypeIcon(it, Modifier.size(20.dp)) }
+        ConnectionTypeIcon(channel, Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(rule.value, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            channel?.let { Text(it.label(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channel.label(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)

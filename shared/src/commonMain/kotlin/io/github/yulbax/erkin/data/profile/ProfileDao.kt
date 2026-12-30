@@ -101,10 +101,4 @@ interface ProfileDao {
             "SELECT :profileId, packageName, connectionType, serverId FROM app_routes WHERE profileId = :source"
     )
     suspend fun copyRoutes(source: Long, profileId: Long)
-
-    @Query(
-        "INSERT INTO routing_rules (profileId, type, value, target, position, serverId, app) " +
-            "SELECT :profileId, type, value, target, position, serverId, app FROM routing_rules WHERE profileId = :source"
-    )
-    suspend fun copyRules(source: Long, profileId: Long)
 }

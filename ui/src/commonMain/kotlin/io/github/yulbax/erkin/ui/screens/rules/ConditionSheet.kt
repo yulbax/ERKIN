@@ -1,5 +1,14 @@
 package io.github.yulbax.erkin.ui.screens.rules
 
+import io.github.yulbax.erkin.ui.components.SelectionBar
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import io.github.yulbax.erkin.ui.viewmodel.replacing
+import io.github.yulbax.erkin.ui.viewmodel.toggling
+import io.github.yulbax.erkin.vpn.core.RuleCondition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -53,11 +62,7 @@ import io.github.yulbax.erkin.ui.viewmodel.GeoChoices
 import io.github.yulbax.erkin.ui.viewmodel.PresetChoices
 import io.github.yulbax.erkin.ui.viewmodel.PresetFetch
 import io.github.yulbax.erkin.ui.viewmodel.PresetsState
-import io.github.yulbax.erkin.ui.viewmodel.RuleCondition
 import io.github.yulbax.erkin.ui.viewmodel.RuleOrigin
-import io.github.yulbax.erkin.vpn.core.RuleMatch
-import io.github.yulbax.erkin.vpn.core.RuleSource
-import io.github.yulbax.erkin.vpn.core.RuleTarget
 import io.github.yulbax.erkin.vpn.core.RuleValues
 import java.text.NumberFormat
 import org.jetbrains.compose.resources.StringResource
@@ -66,18 +71,21 @@ import org.jetbrains.compose.resources.stringResource
 private val ROW_PADDING = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
 private val ROW_HEIGHT = 60.dp
 private val LEADING_WIDTH = 32.dp
+private val BAR_ROOM = 88.dp
+private const val BAR_ROOM_KEY = "bar-room"
 
 private class PageHeader(val title: String, val subtitle: String, val search: StringResource)
 
 @Composable
 internal fun ConditionSheet(
-    current: RuleCondition?,
+    present: List<RuleCondition>,
+    editing: RuleCondition?,
     geo: GeoChoices,
     presets: PresetChoices,
     ruleSets: Map<String, RuleListState>,
     catalogSets: List<CatalogRuleSet>,
     onOpenRuleSets: () -> Unit,
-    onPick: (RuleCondition, RuleTarget?) -> Unit,
+    onChange: (List<RuleCondition>) -> Unit,
     onDismiss: () -> Unit
 ) {
     val inventory by geo.inventory.collectAsStateWithLifecycle()
@@ -86,10 +94,12 @@ internal fun ConditionSheet(
     val presetLoad by presets.load.collectAsStateWithLifecycle()
     val downloads by presets.downloads.collectAsStateWithLifecycle()
     LaunchedEffect(presets) { presets.ensure() }
+    var selected by remember { mutableStateOf<List<RuleCondition>?>(null) }
+    val chosen = selected ?: editing?.let(::listOf) ?: present
     val countries = remember { RuleValues.Country.CODES.map { Country(it, countryName(it)) }.sortedBy { it.name } }
-    val choices = remember(current, catalog, presetLoad, inventory, downloads) { ConditionChoices(current, catalog, presetLoad, inventory, countries, downloads) }
-    val manualStart = current?.match?.ui?.input == RuleInput.Text || current?.match?.ui?.input == RuleInput.RuleSet && catalog.preset(current.match, current.value) == null
-    var page by remember { mutableStateOf<ConditionPage>(if (manualStart) ConditionPage.Manual else ConditionPage.Kinds) }
+    val choices = remember(chosen, catalog, presetLoad, inventory, downloads) { ConditionChoices(chosen.toSet(), catalog, presetLoad, inventory, countries, downloads) }
+    val manual = editing?.takeIf { ConditionPage.of(it, catalog) == ConditionPage.Manual }
+    var page by remember { mutableStateOf<ConditionPage>(if (manual != null) ConditionPage.Manual else ConditionPage.Kinds) }
     var query by remember { mutableStateOf("") }
     fun open(next: ConditionPage) {
         page = next
@@ -110,29 +120,54 @@ internal fun ConditionSheet(
         onBack = shown.parent?.let { parent -> { open(parent) } },
         searchable = shown.searchable
     ) { visible, close ->
-        val pick: (RuleCondition, RuleTarget?) -> Unit = { condition, target -> close { onPick(condition, target) } }
+        val finish = { changed: List<RuleCondition> ->
+            presets.fetchAdded(present, changed)
+            onChange(changed)
+            close {}
+        }
+        val toggle = { condition: RuleCondition, current: List<RuleCondition> ->
+            selected = current.toggling(condition).ifEmpty { null }
+        }
         if (visible == ConditionPage.Manual) {
             ManualCondition(
-                initial = current?.takeIf { manualStart },
+                initial = manual,
                 ruleSets = ruleSets,
                 catalogSets = catalogSets,
                 onOpenRuleSets = { close(onOpenRuleSets) },
-                onDone = { pick(it, null) }
+                onDone = { typed ->
+                    val current = selected
+                    if (current == null) {
+                        finish(present.replacing(editing, typed))
+                    } else {
+                        selected = current.replacing(null, typed)
+                        open(ConditionPage.Kinds)
+                    }
+                }
             )
             return@PickerSheet
         }
         val rows = remember(choices, visible, query) { choices.rows(visible, query) }
-        PickerList {
-            items(rows, key = { it.key }) { row ->
-                ConditionRowView(
-                    row = row,
-                    states = states,
-                    onOpen = ::open,
-                    onPick = pick,
-                    onRetry = presets::retry,
-                    onDownload = { base -> geo.download(base) },
-                    onFetch = presets::fetch
-                )
+        val selecting = selected != null
+        Box(Modifier.fillMaxWidth()) {
+            PickerList {
+                items(rows, key = { it.key }) { row ->
+                    ConditionRowView(
+                        row = row,
+                        states = states,
+                        selecting = selecting,
+                        onOpen = ::open,
+                        onPick = { condition -> selected?.let { toggle(condition, it) } ?: finish(present.replacing(editing, listOf(condition))) },
+                        onSelect = if (editing != null) null else ({ condition ->
+                            selected?.let { toggle(condition, it) } ?: run { selected = present.replacing(null, listOf(condition)) }
+                        }),
+                        onRetry = presets::retry,
+                        onDownload = { base -> geo.download(base) }
+                    )
+                }
+                if (selecting) item(key = BAR_ROOM_KEY) { Spacer(Modifier.height(BAR_ROOM)) }
+            }
+            SelectionBar(visible = selecting, count = chosen.size, onClear = { selected = null }, onSelectAll = null, onDelete = null) {
+                Button(onClick = { finish(chosen) }, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(Res.string.done)) }
             }
         }
     }
@@ -162,12 +197,14 @@ private fun pageHeader(page: ConditionPage, choices: ConditionChoices, siteState
 private fun ConditionRowView(
     row: ConditionRow,
     states: Map<GeoBase, GeoBaseState>,
+    selecting: Boolean,
     onOpen: (ConditionPage) -> Unit,
-    onPick: (RuleCondition, RuleTarget?) -> Unit,
+    onPick: (RuleCondition) -> Unit,
+    onSelect: ((RuleCondition) -> Unit)?,
     onRetry: () -> Unit,
-    onDownload: (GeoBase) -> Unit,
-    onFetch: (CatalogRuleSet) -> Unit
+    onDownload: (GeoBase) -> Unit
 ) {
+    val pressOf = { condition: RuleCondition -> ConditionPress(selecting, { onPick(condition) }, onSelect?.let { { it(condition) } }) }
     when (row) {
         is ConditionRow.Presets -> PresetsKindRow(row.state, onRetry) { onOpen(ConditionPage.Presets) }
         is ConditionRow.Kind -> KindRow(row.kind) { onOpen(row.kind.page) }
@@ -177,19 +214,41 @@ private fun ConditionRowView(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
-        is ConditionRow.Preset -> PresetRow(row) {
-            onFetch(row.set)
-            onPick(RuleCondition(RuleMatch.CATALOG, row.set.id), row.set.target)
+        is ConditionRow.Preset -> PresetRow(row, pressOf(row.condition))
+        is ConditionRow.CountryCode -> CountryRow(row, pressOf(row.condition))
+        is ConditionRow.Network -> NetworkRow(row, pressOf(row.condition))
+        is ConditionRow.Site -> {
+            val whole = pressOf(row.condition)
+            if (row.code.attributes.isEmpty()) SiteRow(row, whole)
+            else SiteRow(row, ConditionPress(selecting = false, { onOpen(ConditionPage.Attributes(row.code)) }, whole.onLongClick))
         }
-        is ConditionRow.CountryCode -> CountryRow(row) { onPick(RuleCondition(RuleMatch.COUNTRY, row.country.code), null) }
-        is ConditionRow.Network -> NetworkRow(row) { onPick(RuleCondition(RuleMatch.GEOIP, row.code), null) }
-        is ConditionRow.Site -> SiteRow(row) {
-            if (row.code.attributes.isEmpty()) onPick(RuleCondition(RuleMatch.GEOSITE, row.code.name), null)
-            else onOpen(ConditionPage.Attributes(row.code))
-        }
-        is ConditionRow.Attribute -> AttributeRow(row) { onPick(row.condition, null) }
+        is ConditionRow.Attribute -> AttributeRow(row, pressOf(row.condition))
         is ConditionRow.MissingBase -> MissingBaseRow(row.base, states[row.base] ?: GeoBaseState()) { onDownload(row.base) }
     }
+}
+
+private class ConditionPress(val selecting: Boolean, val onClick: () -> Unit, val onLongClick: (() -> Unit)?)
+
+@Composable
+private fun ConditionChoice(
+    title: String,
+    checked: Boolean,
+    press: ConditionPress,
+    subtitle: String?,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    ChoiceRow(
+        title = title,
+        checked = checked,
+        onClick = press.onClick,
+        subtitle = subtitle,
+        padding = ROW_PADDING,
+        minHeight = ROW_HEIGHT,
+        leading = leading,
+        trailing = if (press.selecting) ({ Checkbox(checked = checked, onCheckedChange = null) }) else trailing,
+        onLongClick = press.onLongClick
+    )
 }
 
 @Composable
@@ -240,20 +299,18 @@ private fun KindRow(kind: ConditionKind, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PresetRow(row: ConditionRow.Preset, onClick: () -> Unit) {
+private fun PresetRow(row: ConditionRow.Preset, press: ConditionPress) {
     val list = stringResource(Res.string.rule_preset_list)
     val parts = when (row.fetch) {
         PresetFetch.NONE -> presetParts(row.set)
         PresetFetch.ON_PICK -> "$list · ${stringResource(Res.string.rule_preset_on_pick)}"
         PresetFetch.DOWNLOADING, PresetFetch.READY -> "$list · ${row.download.text()}"
     }
-    ChoiceRow(
+    ConditionChoice(
         title = row.set.name,
         checked = row.checked,
-        onClick = onClick,
+        press = press,
         subtitle = if (row.found) "${stringResource(Res.string.rule_preset)} · $parts" else parts,
-        padding = ROW_PADDING,
-        minHeight = ROW_HEIGHT,
         leading = {
             LeadingSlot {
                 if (row.found) Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) else RuleTargetIcon(row.set.target)
@@ -268,57 +325,49 @@ private fun PresetRow(row: ConditionRow.Preset, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CountryRow(row: ConditionRow.CountryCode, onClick: () -> Unit) {
+private fun CountryRow(row: ConditionRow.CountryCode, press: ConditionPress) {
     val code = row.country.code
-    ChoiceRow(
+    ConditionChoice(
         title = row.country.name,
         checked = row.checked,
-        onClick = onClick,
+        press = press,
         subtitle = if (row.found) "${stringResource(Res.string.rule_type_country_short)} · $code" else code,
-        padding = ROW_PADDING,
-        minHeight = ROW_HEIGHT,
         leading = { LeadingSlot { CountryFlag(code, 20.sp) } }
     )
 }
 
 @Composable
-private fun NetworkRow(row: ConditionRow.Network, onClick: () -> Unit) {
-    ChoiceRow(
+private fun NetworkRow(row: ConditionRow.Network, press: ConditionPress) {
+    ConditionChoice(
         title = row.code,
         checked = row.checked,
-        onClick = onClick,
+        press = press,
         subtitle = if (row.found) "${stringResource(Res.string.rule_type_geoip_short)} · ${stringResource(Res.string.geo_network)}" else null,
-        padding = ROW_PADDING,
-        minHeight = ROW_HEIGHT,
         leading = if (row.found) ({ LeadingSlot { Icon(Icons.Default.Lan, null, tint = MaterialTheme.colorScheme.primary) } }) else null
     )
 }
 
 @Composable
-private fun SiteRow(row: ConditionRow.Site, onClick: () -> Unit) {
+private fun SiteRow(row: ConditionRow.Site, press: ConditionPress) {
     val attributes = row.code.attributes.takeIf { it.isNotEmpty() }?.joinToString("  ") { "${GeoCode.ATTRIBUTE}$it" }
-    ChoiceRow(
+    ConditionChoice(
         title = row.code.name,
         checked = row.checked,
-        onClick = onClick,
+        press = press,
         subtitle = if (row.found) listOfNotNull(stringResource(Res.string.rule_type_geosite_short), attributes).joinToString(" · ") else attributes,
-        padding = ROW_PADDING,
-        minHeight = ROW_HEIGHT,
         leading = if (row.found) ({ LeadingSlot { Icon(Icons.Default.Language, null, tint = MaterialTheme.colorScheme.primary) } }) else null,
         trailing = if (row.code.attributes.isEmpty()) null else ({ NextIcon() })
     )
 }
 
 @Composable
-private fun AttributeRow(row: ConditionRow.Attribute, onClick: () -> Unit) {
+private fun AttributeRow(row: ConditionRow.Attribute, press: ConditionPress) {
     val attribute = row.attribute
-    ChoiceRow(
+    ConditionChoice(
         title = attribute?.let { "${GeoCode.ATTRIBUTE}$it" } ?: stringResource(Res.string.geo_attribute_all),
         checked = row.checked,
-        onClick = onClick,
-        subtitle = if (attribute == null) row.code.name else GeoAttribute.fromWire(attribute)?.let { stringResource(it.meaning) },
-        padding = ROW_PADDING,
-        minHeight = ROW_HEIGHT
+        press = press,
+        subtitle = if (attribute == null) row.code.name else GeoAttribute.fromWire(attribute)?.let { stringResource(it.meaning) }
     )
 }
 
@@ -372,16 +421,6 @@ internal fun geoTypeName(type: GeoRuleType): String = when (type) {
 @Composable
 internal fun presetParts(set: CatalogRuleSet): String =
     set.sources.filterIsInstance<CatalogSource.Geo>().map { "${geoTypeName(it.type)} ${it.code}" }.joinToString(", ")
-
-@Composable
-internal fun sourceParts(sources: List<RuleSource>): String = sources.map { source ->
-    when (source) {
-        is RuleSource.Geo -> "${geoTypeName(source.type)} ${source.code}"
-        is RuleSource.Listed -> linkName(source.url)
-        is RuleSource.Plain -> source.match.display(source.value)
-    }
-}.joinToString(", ")
-
 
 private val GeoAttribute.meaning: StringResource
     get() = when (this) {

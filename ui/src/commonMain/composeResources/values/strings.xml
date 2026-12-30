@@ -386,6 +386,11 @@
     <string name="rule_presets_failed">Could not load presets. Tap to retry</string>
     <string name="rule_search_presets">Search presets</string>
     <string name="rule_condition_choose">Choose a condition</string>
+    <string name="rule_condition_add">Add condition</string>
+    <string name="rule_conditions_more">Show %1$d more</string>
+    <string name="rule_target_differs">Presets suggest different channels. Choose one for this rule</string>
+    <string name="rule_values">Values, one per line</string>
+    <string name="rule_values_invalid">Not recognized: %1$s</string>
     <string name="rule_condition_hint">Preset, GeoSite, GeoIP, network or manual</string>
     <string name="rule_condition_subtitle">What this rule routes</string>
     <string name="rule_condition_search">Presets, sites, countries, networks</string>
@@ -424,7 +429,7 @@
     <string name="rename">Rename</string>
     <string name="rule_set_delete_title">Delete the rule set?</string>
     <string name="rule_set_delete_message">“%1$s” will be deleted.</string>
-    <string name="rule_set_delete_rules">Rules with this set in all profiles (%1$d) will be deleted too.</string>
+    <string name="rule_set_delete_rules">This set will be removed from rules in all profiles (%1$d). Rules with no other conditions will be deleted.</string>
     <string name="rule_set_link_example">https://example.com/list.txt</string>
     <string name="rule_list_entries">%1$s entries, updated %2$s</string>
     <string name="rule_list_downloading">Downloading…</string>

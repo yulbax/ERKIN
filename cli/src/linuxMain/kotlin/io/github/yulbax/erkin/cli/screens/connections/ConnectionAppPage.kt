@@ -1,5 +1,6 @@
 package io.github.yulbax.erkin.cli.screens.connections
 
+import io.github.yulbax.erkin.cli.screens.rules.title
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,7 +42,7 @@ import io.github.yulbax.erkin.cli.tui.PageHeader
 import io.github.yulbax.erkin.cli.tui.inset
 import io.github.yulbax.erkin.cli.tui.pageMessage
 import io.github.yulbax.erkin.data.ConnectionType
-import io.github.yulbax.erkin.data.rules.RoutingRuleEntity
+import io.github.yulbax.erkin.data.rules.SavedRule
 import io.github.yulbax.erkin.ui.viewmodel.ConnectionApp
 import io.github.yulbax.erkin.ui.viewmodel.HostAction
 import io.github.yulbax.erkin.ui.viewmodel.HostActions
@@ -49,7 +50,6 @@ import io.github.yulbax.erkin.ui.viewmodel.RuleReach
 import io.github.yulbax.erkin.ui.viewmodel.ServerChoices
 import io.github.yulbax.erkin.vpn.connections.AddressActivity
 import io.github.yulbax.erkin.vpn.connections.HostActivity
-import io.github.yulbax.erkin.vpn.core.RuleTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
 
@@ -91,7 +91,7 @@ class ConnectionAppPage private constructor(
 
     override val changes: Flow<Any?> = merge(
         models.connections.apps, models.connections.serverChoices, models.connections.ruleIndex, models.connections.rulesByApp,
-        models.rules.listStates, models.rules.catalogSets, models.rules.catalog, models.rules.presets.load, models.rules.geo.inventory, models.rules.geo.states, models.rules.apps, models.rules.serverChoices, models.rules.appSearch.programs
+        models.rules.listStates, models.rules.catalogSets, models.rules.catalog, models.rules.presets.load, models.rules.presets.downloads, models.rules.geo.inventory, models.rules.geo.states, models.rules.apps, models.rules.serverChoices, models.rules.appSearch.programs
     )
 
     override val keys: Keys get() = keysOf()
@@ -119,9 +119,9 @@ class ConnectionAppPage private constructor(
         }
         draft?.let { current ->
             val environment = RuleEnvironment(models.rules.serverChoices.value, models.rules.apps.value, models.rules.appSearch, models.rules.listStates.value, models.rules.catalogSets.value, models.rules.catalog.value, models.rules.presets, models.rules.geo)
-            ruleDialog(current, environment, navigator, onDismiss = { draft = null }) { saved, raw ->
+            ruleDialog(current, environment, navigator, onDismiss = { draft = null }) { rule ->
                 draft = null
-                models.rules.save(null, saved.match, raw, saved.target, saved.serverId, saved.app)
+                models.rules.save(null, rule)
             }
         }
     }
@@ -236,7 +236,7 @@ class ConnectionAppPage private constructor(
 
     private fun perform(app: ConnectionApp, host: HostActivity, action: HostAction) {
         when (action) {
-            is HostAction.AddRule -> draft = RuleDraft.of(HostActions.ruleDraft(host, action.scope, app), isNew = true)
+            is HostAction.AddRule -> draft = RuleDraft(HostActions.ruleDraft(host, action.scope, app), existing = null)
             is HostAction.CopyAddress -> copy(action.address)
             is HostAction.CopySite -> copy(action.site)
         }
@@ -247,26 +247,28 @@ class ConnectionAppPage private constructor(
         navigator.show(Snackbar(Tr(message)))
     }
 
-    private fun ruleRow(rule: RoutingRuleEntity): TableItem.Row {
-        val channel = RuleTarget.fromWire(rule.target)?.channel
+    private fun ruleRow(rule: SavedRule): TableItem.Row {
+        val channel = rule.rule.target.channel
         return TableItem.Row(
             ruleKey(rule),
             listOf(
-                Cell(listOf(Span("${Glyph.DOT} ", Look.Foreground(channel?.color() ?: theme.onSurfaceVariant)), Span(rule.value))),
-                channel?.let { Cell(Tr(it.label), Look.Foreground(theme.onSurfaceVariant)) } ?: Cell.EMPTY
+                Cell(listOf(Span("${Glyph.DOT} ", Look.Foreground(channel.color())), Span(titleOf(rule)))),
+                Cell(Tr(channel.label), Look.Foreground(theme.onSurfaceVariant))
             ),
             keys = { keysOf(onDelete = { delete(rule) }) }
         )
     }
 
-    private fun delete(rule: RoutingRuleEntity) =
-        navigator.ask(Ask.Confirm(Tr(Text.delete_rule_message, rule.value)) { models.connections.deleteRule(rule) })
+    private fun delete(rule: SavedRule) =
+        navigator.ask(Ask.Confirm(Tr(Text.delete_rule_message, titleOf(rule))) { models.connections.deleteRule(rule) })
+
+    private fun titleOf(rule: SavedRule) = rule.rule.title(models.rules.listStates.value, models.rules.catalog.value)
 
     private fun hostKey(line: HostLine) = "host.${line.key}"
 
     private fun addressKey(line: HostLine, address: AddressActivity) = "address.${line.key}|${address.name}"
 
-    private fun ruleKey(rule: RoutingRuleEntity) = "rule.${rule.id}"
+    private fun ruleKey(rule: SavedRule) = "rule.${rule.id}"
 
     companion object {
         private const val HOSTS_KEY = "hosts"
