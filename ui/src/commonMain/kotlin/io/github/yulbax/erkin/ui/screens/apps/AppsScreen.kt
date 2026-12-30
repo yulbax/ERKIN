@@ -75,7 +75,7 @@ import io.github.yulbax.erkin.ui.screens.erkin.ServerSheet
 
 private sealed interface ServerPickTarget {
     data class App(val app: AppInfo) : ServerPickTarget
-    data object Selection : ServerPickTarget
+    data class Selection(val count: Int) : ServerPickTarget
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -165,7 +165,7 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                             vpnEnabled = choices.vpnEnabled,
                             canChooseServer = choices.canChoose,
                             onSelect = { type -> offerUndo(type, viewModel.setConnectionTypeForSelection(type)) },
-                            onChooseServer = { picking = ServerPickTarget.Selection },
+                            onChooseServer = { picking = ServerPickTarget.Selection(selectedCount) },
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                             onInherit = { offerUndoAs(inheritLabel, viewModel.inheritForSelection()) }.takeIf { viewModel.inheritsChannels }
                         )
@@ -218,12 +218,12 @@ fun Apps(viewModel: AppsViewModel = koinViewModel()) {
                     onDismiss = { picking = null },
                     subtitle = target.app.name
                 )
-                ServerPickTarget.Selection -> ServerSheet(
+                is ServerPickTarget.Selection -> ServerSheet(
                     folder = ServerFolder.Root,
                     choices = choices,
                     mode = ServerSheetMode.Pick(CurrentServer.None, onPick = { serverId -> offerUndo(ConnectionType.VPN, viewModel.setServerForSelection(serverId)) }),
                     onDismiss = { picking = null },
-                    subtitle = stringResource(Res.string.servers_selected, selectedCount)
+                    subtitle = stringResource(Res.string.servers_selected, target.count)
                 )
             }
         }

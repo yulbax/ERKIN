@@ -102,7 +102,10 @@ private fun PickSheet(folder: ServerFolder, choices: ServerChoices, mode: Server
         PickerList(state = rememberLazyListState(initialFirstVisibleItemIndex = shown.firstShownRow)) {
             serverPickerRows(
                 page = shown,
-                onPick = { id -> close { mode.onPick(id) } },
+                onPick = { id ->
+                    mode.onPick(id)
+                    close {}
+                },
                 onOpenGroup = { browsed = ServerFolder.Group(it) }
             )
         }

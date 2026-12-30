@@ -51,18 +51,22 @@ internal fun RuleAppPickerSheet(
         onQueryChange = appSearch::search,
         onDismiss = onDismiss
     ) { close ->
+        val pick = { id: String? ->
+            onPick(id)
+            close {}
+        }
         if (query.isBlank()) {
             item(key = ALL_APPS_KEY) {
                 ChoiceRow(
                     title = stringResource(Res.string.rule_app_all),
                     checked = current == null,
-                    onClick = { close { onPick(null) } },
+                    onClick = { pick(null) },
                     padding = APP_ROW_PADDING,
                     leading = { AllAppsIcon(40.dp, Modifier.padding(end = 12.dp)) }
                 )
             }
         }
-        appRows(regular, current, close, onPick)
+        appRows(regular, current, pick)
         if (system.isNotEmpty()) {
             val systemShown = systemOpened || query.isNotBlank()
             item(key = SYSTEM_HEADER_KEY) {
@@ -72,11 +76,11 @@ internal fun RuleAppPickerSheet(
                     expanded = systemShown
                 ) { systemOpened = !systemShown }
             }
-            if (systemShown) appRows(system, current, close, onPick)
+            if (systemShown) appRows(system, current, pick)
         }
         if (query.isNotBlank() && programs.isNotEmpty()) {
             item(key = PROGRAMS_HEADER_KEY) { ProgramsHeader() }
-            appRows(programs, current, close, onPick) { it.path }
+            appRows(programs, current, pick) { it.path }
         }
     }
 }
@@ -84,7 +88,6 @@ internal fun RuleAppPickerSheet(
 private fun LazyListScope.appRows(
     apps: List<RuleAppChoice>,
     current: String?,
-    close: (then: () -> Unit) -> Unit,
     onPick: (String?) -> Unit,
     subtitle: @Composable (RuleAppChoice) -> String? = { app -> stringResource(Res.string.rule_app_bypass_hint).takeIf { app.bypassed } }
 ) {
@@ -92,7 +95,7 @@ private fun LazyListScope.appRows(
         ChoiceRow(
             title = app.name,
             checked = current == app.packageName,
-            onClick = { close { onPick(app.packageName) } },
+            onClick = { onPick(app.packageName) },
             subtitle = subtitle(app),
             padding = APP_ROW_PADDING,
             leading = { AppIcon(app.packageName, app.path, app.name, 40.dp, Modifier.padding(end = 12.dp)) }
